@@ -1,0 +1,22 @@
+# Third-party notices
+
+litecom is licensed under the MIT License (see [LICENSE](./LICENSE)). The server binary includes
+the following Go modules, each under its own licence. Regenerate the list after dependency
+changes with `go version -m <binary>`.
+
+| Module | Licence | Notes |
+|---|---|---|
+| [modernc.org/sqlite](https://gitlab.com/cznic/sqlite) | BSD-3-Clause | Pure-Go translation of SQLite, which is public domain. |
+| modernc.org/libc, modernc.org/mathutil, modernc.org/memory | BSD-3-Clause | Runtime support for modernc.org/sqlite. |
+| [google.golang.org/protobuf](https://github.com/protocolbuffers/protobuf-go) | BSD-3-Clause | Protocol Buffers runtime for the generated code in `gen/`. |
+| [golang.org/x/sys](https://cs.opensource.google/go/x/sys) | BSD-3-Clause | |
+| [github.com/dustin/go-humanize](https://github.com/dustin/go-humanize) | MIT | |
+| [github.com/mattn/go-isatty](https://github.com/mattn/go-isatty) | MIT | |
+| [github.com/ncruces/go-strftime](https://github.com/ncruces/go-strftime) | MIT | |
+| [github.com/remyoudompheng/bigfft](https://github.com/remyoudompheng/bigfft) | BSD-3-Clause | |
+
+Build-time tools that are not distributed: [buf](https://github.com/bufbuild/buf) (Apache-2.0) and
+`protoc-gen-go` (BSD-3-Clause).
+
+The container image is based on Google's distroless `static-debian12` image, whose packages carry
+their own licences.

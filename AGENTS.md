@@ -33,6 +33,14 @@ Run `/catch-up` (Claude Code; defined in `.claude/commands/catch-up.md`), or rea
 
 | Path | Purpose |
 |---|---|
+| `cmd/litecomd` | Server entry point: configuration from the environment, HTTP server, graceful shutdown, `healthcheck` subcommand. |
+| `internal/server` | HTTP and (from phase 1) WebSocket endpoints. |
+| `internal/store` | The `Store` interface; `storetest` is the conformance suite every implementation passes. |
+| `internal/store/sqlite` | Default store (decision 0004): embedded migrations, single writer, read pool. |
+| `protocol/` | Protocol Buffers schema (`litecom/v1`) and the delivery rules in its README (decision 0005). |
+| `gen/` | Go code generated from `protocol/`; committed, never edited by hand. |
+| `tools/` | Separate Go module pinning `buf`. |
+| `docs/` | Developer documentation. |
 | `plans/` | Proposed designs and sequencing, one numbered file per topic. |
 | `designs/` | UI, interaction and protocol designs: layouts, behaviours, mockups. |
 | `decisions/` | Architecture decision records, one numbered file per decision. Accepted ones are binding. |
@@ -40,13 +48,21 @@ Run `/catch-up` (Claude Code; defined in `.claude/commands/catch-up.md`), or rea
 | `memory/` | Machine-portable continuity: `project-state.md` and the dated `session-log.md`. |
 | `tmp/` | Gitignored scratch (logs, output, experiments). Never committed. |
 
-No code exists yet. The proposed layout (`server/`, `web/`, `tui/`, `protocol/`, `docs/`) is in
-plan 001; update this map as each part is created.
+One Go module at the root (`github.com/dankennedy/litecom`), so the server and a future Go TUI share
+the generated protocol package. `web/` and `tui/` arrive in later phases.
 
 ## Build, run, test
 
-Not yet applicable. Requires Go (version to be pinned in `server/go.mod` when the module is
-created) and Docker.
+Requires Go at the version in `go.mod`, and Docker for the image.
+
+```sh
+go test ./...                                   # unit tests and the storage conformance suite
+go run ./cmd/litecomd                           # :8080, data in ./data
+go tool -modfile=tools/go.mod buf generate      # after changing protocol/
+docker build -t litecom:dev .
+```
+
+More in [docs/development.md](./docs/development.md).
 
 ## Engineering rules
 
