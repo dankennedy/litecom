@@ -1,0 +1,9 @@
+# Plans
+
+Proposed designs and sequencing, one numbered file per topic. A plan states its status at the
+top (Proposed, Accepted, Superseded). When the owner accepts a choice in a plan, record it in
+`decisions/` and link back.
+
+| # | Plan | Status |
+|---|---|---|
+| 001 | [Architecture and roadmap](./001-architecture-and-roadmap.md) | Proposed |

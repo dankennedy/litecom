@@ -1,0 +1,25 @@
+# Go build output
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Local data from running the server
+/data/
+
+# Environment and editor files
+.env
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Web client dependencies and builds
+node_modules/
+
+# Local scratch and agent memory (see AGENTS.md)
+tmp/
