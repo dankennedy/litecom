@@ -10,3 +10,5 @@ Format: Status, Date, Context, Decision, Consequences. Keep each short.
 | 0001 | [Go for the server](./0001-go-server.md) | Accepted |
 | 0002 | [MVP feature scope](./0002-mvp-scope.md) | Accepted |
 | 0003 | [Repository hosting and licence](./0003-repository-hosting-and-licence.md) | Accepted |
+| 0004 | [SQLite is the default store](./0004-sqlite-default-store.md) | Accepted |
+| 0005 | [Protocol Buffers on the wire](./0005-protobuf-wire-format.md) | Accepted |

@@ -1,7 +1,7 @@
 # 001: Architecture and roadmap
 
 - **Status:** Proposed (2026-12-09). Backend language and MVP scope accepted 2026-12-09
-  (decisions 0001, 0002). Open points are in [questions/README.md](../questions/README.md).
+  (decisions 0001, 0002); SQLite default and protobuf wire format accepted 2026-12-09 (decisions 0004, 0005). Open points are in [questions/README.md](../questions/README.md).
 - **Scope:** the whole system, at the level needed to sequence work. Topic plans (002+) go deeper
   as each phase starts.
 
@@ -90,8 +90,9 @@ The **MVP** rows are accepted (decision 0002). Principle: the core is channels, 
 ## Protocol
 
 - **Transport:** one WebSocket per client session for realtime events and sending messages; REST for history paging, uploads, admin, and bots. A long-poll/SSE fallback can come later for networks that block WebSockets.
-- **Encoding:** JSON over the wire with `permessage-deflate`, versioned envelope `{v, type, id, ...}`. Easy for TUI and script authors. MessagePack can be negotiated later if bandwidth measurements justify it.
-- **Spec first:** the protocol is documented (`docs/protocol.md`, plus an OpenAPI spec for REST) before clients are built, so any client can be written against it.
+- **Encoding** *(Decided: 0005)*: Protocol Buffers (proto3). The `.proto` files in `protocol/` are the single schema for WebSocket frames and REST bodies. Binary protobuf is the default (WebSocket subprotocol `litecom.v1.proto`, `application/x-protobuf`); the canonical protobuf JSON mapping is available from the same schema for debugging and scripts (`litecom.v1.json`, `application/json`). `permessage-deflate` is negotiable, off by default for small binary frames.
+- **Integration surfaces stay JSON:** incoming and outgoing webhooks and HTTP slash-command extensions use Slack-compatible JSON, so existing tooling works unchanged.
+- **Spec first:** the `.proto` files plus `protocol/README.md` (message flows, error codes, versioning) are written before clients are built. `buf` lints them and fails CI on breaking changes.
 
 ## Reliable delivery and reconciliation
 
@@ -111,7 +112,7 @@ A per-user global event cursor (one number for "everything I can see") is simple
 ## Storage abstraction
 
 - `Store` interface covering users, channels, memberships, the event log, read markers, webhooks and the outbox. Two implementations:
-  - **SQLite (default):** WAL mode, single writer goroutine/task, FTS5 for search. Ideal for one-box deployments and comfortably handles this team size.
+  - **SQLite (default, decision 0004):** WAL mode, single writer goroutine/task, FTS5 for search. Ideal for one-box deployments and comfortably handles this team size.
   - **PostgreSQL (optional):** for teams that already run it or want managed backups.
 - A shared conformance test suite runs against every implementation, so adding a store (e.g. MySQL) means passing the suite.
 - Schema migrations embedded and applied on start.
@@ -158,7 +159,7 @@ Desktop: wrap the web client (Tauri, small footprint) rather than writing a sepa
 
 | Phase | Content | Exit criterion |
 |---|---|---|
-| 0 | Protocol spec (`protocol/`), Go module skeleton, `Store` interface and conformance suite, SQLite store, Dockerfile, CI | Container starts, health check passes, conformance suite green on SQLite |
+| 0 | Protocol spec (`.proto` files in `protocol/`, `buf` lint), Go module skeleton, `Store` interface and conformance suite, SQLite store, Dockerfile, CI | Container starts, health check passes, conformance suite green on SQLite |
 | 1 | Accounts, sessions, channels, DMs, send/edit/delete, sequencing, resume and gap fill, read markers, presence | Two scripted clients exchange messages across forced disconnects with no loss, duplicates or reordering |
 | 2 | Threads, reactions, mentions, markdown, avatars, slash-command framework, incoming and outgoing webhooks | MVP feature table complete at the protocol level |
 | 3 | Web client (MVP surface) | Team can use it day to day in a browser |

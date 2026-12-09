@@ -18,18 +18,19 @@ dates.
 - **Design phase.** No code yet.
 - [Plan 001](../plans/001-architecture-and-roadmap.md) holds the feature survey, architecture,
   delivery guarantees, storage abstraction, extensions, security, deployment and roadmap.
-- **Decided:** Go server (0001), MVP scope (0002), public repo with MIT licence (0003).
-- **Open before phase 0:** Q-01, Q-10, Q-11, Q-13, Q-14 (all have defaults).
+- **Decided:** Go server (0001), MVP scope (0002), public repo with MIT licence (0003), SQLite
+  default store (0004), Protocol Buffers on the wire (0005).
+- **Open before phase 0:** Q-01, Q-13, Q-14 (all have defaults).
 
 ## Next
 
 1. Owner: review plan 001 and the phase 0 questions, or accept the defaults.
-2. Phase 0: protocol spec in `protocol/`, Go module skeleton in `server/`, `Store` interface with
+2. Phase 0: `.proto` schema and protocol notes in `protocol/`, Go module skeleton in `server/`, `Store` interface with
    its conformance suite, SQLite store, Dockerfile, CI.
 
 ## Environment notes
 
-- Development machine: Windows 11. Go is not installed yet (2026-12-09); install the latest
-  stable Go before phase 0.
+- Development machine: Windows 11. Go install started with `winget install GoLang.Go` on
+  2026-12-09; confirm `go version` before phase 0.
 - Docker runs inside WSL2 on the development machine, not on the Windows host.
 - `gh` on this machine has two logins; use `gh auth token --user dankennedy` for this repo.

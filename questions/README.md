@@ -16,8 +16,6 @@ section with the date, and any resulting decision goes in `decisions/`.
 
 | # | Question | Blocks | Recommended default |
 |---|---|---|---|
-| Q-10 | Storage: SQLite as the default with PostgreSQL optional, as in plan 001? | phase 0 | Yes; PostgreSQL in phase 4 |
-| Q-11 | Wire encoding: JSON with permessage-deflate, MessagePack only if measurements justify it? | phase 0 | JSON |
 | Q-12 | Resume model: per-channel sequence for ordering plus a per-user change cursor for resume? | phase 1 | Yes |
 | Q-13 | Confirm the footprint targets in plan 001 §Deployment (image under ~30 MB, idle RSS under ~50 MB), or adjust. | phase 0 | As written |
 | Q-14 | Minimum hardware to support, for example a Raspberry Pi or a small VM? Drives arm64 builds and budgets. | phase 0 | 1 vCPU, 512 MB RAM, amd64 and arm64 |
@@ -47,3 +45,5 @@ section with the date, and any resulting decision goes in `decisions/`.
 | Q-90 | Backend language: Go | decision 0001 |
 | Q-91 | MVP scope: the proposed core | decision 0002 |
 | Q-92 | Public repository under `dankennedy`, MIT licence as in the owner's other projects | decision 0003 |
+| Q-10 | SQLite is the default store; storage stays pluggable | decision 0004 |
+| Q-11 | Efficient binary wire format: Protocol Buffers (owner suggested MessagePack or protobuf) | decision 0005 |

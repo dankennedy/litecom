@@ -22,6 +22,7 @@ Distil the session; never paste raw transcripts, credentials or real data.
   - Created the public repository and the dataui-style continuity structure (AGENTS.md, plans,
     decisions, questions, designs, memory, `/catch-up`), MIT licence.
 - **Owner decisions:** Go (0001), the proposed MVP core (0002), public `dankennedy/litecom` with
-  MIT (0003).
+  MIT (0003), SQLite as the default store (0004), an efficient binary wire format (0005:
+  protobuf, chosen over MessagePack because one schema keeps independent clients compatible).
 - **Next:** owner reviews plan 001 and the phase 0 questions; then phase 0.
-- **Environment:** Go is not installed on the development machine yet.
+- **Environment:** Go install started via winget; not yet confirmed.
