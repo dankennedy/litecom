@@ -1,0 +1,418 @@
+// Package sqlite is the default store.Store, an embedded SQLite database (decision 0004).
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/url"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"time"
+
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
+
+	"github.com/dankennedy/litecom/internal/store"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+// Store implements store.Store. Writes go through a single connection, so SQLite never sees
+// competing writers and per-channel sequence numbers are assigned without contention; reads use a
+// separate read-only pool and run alongside writes under WAL.
+type Store struct {
+	write *sql.DB
+	read  *sql.DB
+}
+
+var _ store.Store = (*Store)(nil)
+
+// Open opens or creates the database file at path and applies pending migrations.
+func Open(ctx context.Context, path string) (*Store, error) {
+	// synchronous(FULL) makes every commit durable against power loss, not only process crashes;
+	// acks promise durability, and write volume for a small team is low enough to afford it.
+	pragmas := []string{"foreign_keys(1)", "journal_mode(WAL)", "synchronous(FULL)", "busy_timeout(10000)"}
+	dsn := func(extra ...string) string {
+		q := url.Values{}
+		for _, p := range append(pragmas, extra...) {
+			q.Add("_pragma", p)
+		}
+		q.Set("_txlock", "immediate")
+		return "file:" + filepath.ToSlash(path) + "?" + q.Encode()
+	}
+
+	write, err := sql.Open("sqlite", dsn())
+	if err != nil {
+		return nil, err
+	}
+	write.SetMaxOpenConns(1)
+	write.SetConnMaxIdleTime(0)
+	if err := migrate(ctx, write); err != nil {
+		_ = write.Close()
+		return nil, fmt.Errorf("sqlite: migrate: %w", err)
+	}
+
+	read, err := sql.Open("sqlite", dsn("query_only(1)"))
+	if err != nil {
+		_ = write.Close()
+		return nil, err
+	}
+	read.SetMaxOpenConns(max(4, runtime.GOMAXPROCS(0)))
+	return &Store{write: write, read: read}, nil
+}
+
+func migrate(ctx context.Context, db *sql.DB) error {
+	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY) STRICT`); err != nil {
+		return err
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		return err
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		version := strings.TrimSuffix(filepath.Base(name), ".sql")
+		var applied int
+		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations WHERE version = ?`, version).Scan(&applied); err != nil {
+			return err
+		}
+		if applied > 0 {
+			continue
+		}
+		body, err := migrations.ReadFile(name)
+		if err != nil {
+			return err
+		}
+		err = inTx(ctx, db, func(tx *sql.Tx) error {
+			if _, err := tx.ExecContext(ctx, string(body)); err != nil {
+				return fmt.Errorf("%s: %w", version, err)
+			}
+			_, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations (version) VALUES (?)`, version)
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func inTx(ctx context.Context, db *sql.DB, fn func(*sql.Tx) error) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if err := fn(tx); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+// mapErr translates SQLite constraint failures into the store's sentinel errors.
+func mapErr(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return store.ErrNotFound
+	}
+	var se *sqlite.Error
+	if errors.As(err, &se) {
+		switch se.Code() {
+		case sqlite3.SQLITE_CONSTRAINT_UNIQUE, sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY:
+			return fmt.Errorf("%w: %v", store.ErrExists, err)
+		case sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY:
+			return fmt.Errorf("%w: %v", store.ErrNotFound, err)
+		}
+	}
+	return err
+}
+
+func ms(t time.Time) int64     { return t.UnixMilli() }
+func fromMS(v int64) time.Time { return time.UnixMilli(v) }
+
+func nullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+func (s *Store) Ping(ctx context.Context) error {
+	if err := s.write.PingContext(ctx); err != nil {
+		return err
+	}
+	return s.read.PingContext(ctx)
+}
+
+func (s *Store) Close() error {
+	return errors.Join(s.read.Close(), s.write.Close())
+}
+
+// Users
+
+const userCols = `id, username, display_name, password_hash, role, avatar_version, created_unix_ms`
+
+func scanUser(row interface{ Scan(...any) error }) (store.User, error) {
+	var u store.User
+	var created int64
+	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &u.Role, &u.AvatarVersion, &created)
+	u.CreatedAt = fromMS(created)
+	return u, err
+}
+
+func (s *Store) CreateUser(ctx context.Context, n store.NewUser) (store.User, error) {
+	row := s.write.QueryRowContext(ctx,
+		`INSERT INTO users (username, display_name, password_hash, role, created_unix_ms) VALUES (?, ?, ?, ?, ?) RETURNING `+userCols,
+		n.Username, n.DisplayName, n.PasswordHash, n.Role, ms(time.Now()))
+	u, err := scanUser(row)
+	return u, mapErr(err)
+}
+
+func (s *Store) UserByID(ctx context.Context, id int64) (store.User, error) {
+	u, err := scanUser(s.read.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE id = ?`, id))
+	return u, mapErr(err)
+}
+
+func (s *Store) UserByUsername(ctx context.Context, username string) (store.User, error) {
+	u, err := scanUser(s.read.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE username = ?`, username))
+	return u, mapErr(err)
+}
+
+func (s *Store) ListUsers(ctx context.Context) ([]store.User, error) {
+	rows, err := s.read.QueryContext(ctx, `SELECT `+userCols+` FROM users ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.User
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+// Sessions
+
+func (s *Store) CreateSession(ctx context.Context, sess store.Session) error {
+	_, err := s.write.ExecContext(ctx,
+		`INSERT INTO sessions (token_hash, user_id, created_unix_ms, expires_unix_ms) VALUES (?, ?, ?, ?)`,
+		sess.TokenHash, sess.UserID, ms(sess.CreatedAt), ms(sess.ExpiresAt))
+	return mapErr(err)
+}
+
+func (s *Store) SessionByTokenHash(ctx context.Context, tokenHash []byte) (store.Session, error) {
+	sess := store.Session{TokenHash: tokenHash}
+	var created, expires int64
+	err := s.read.QueryRowContext(ctx,
+		`SELECT user_id, created_unix_ms, expires_unix_ms FROM sessions WHERE token_hash = ?`, tokenHash).
+		Scan(&sess.UserID, &created, &expires)
+	sess.CreatedAt, sess.ExpiresAt = fromMS(created), fromMS(expires)
+	return sess, mapErr(err)
+}
+
+func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) error {
+	_, err := s.write.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, tokenHash)
+	return err
+}
+
+// Channels and membership
+
+const channelCols = `id, kind, coalesce(name, ''), topic, created_by, created_unix_ms, last_seq`
+
+func scanChannel(row interface{ Scan(...any) error }, extra ...any) (store.Channel, error) {
+	var c store.Channel
+	var created int64
+	err := row.Scan(append([]any{&c.ID, &c.Kind, &c.Name, &c.Topic, &c.CreatedBy, &created, &c.LastSeq}, extra...)...)
+	c.CreatedAt = fromMS(created)
+	return c, err
+}
+
+func (s *Store) CreateChannel(ctx context.Context, n store.NewChannel) (store.Channel, error) {
+	var c store.Channel
+	err := inTx(ctx, s.write, func(tx *sql.Tx) error {
+		now := ms(time.Now())
+		var err error
+		c, err = scanChannel(tx.QueryRowContext(ctx,
+			`INSERT INTO channels (kind, name, topic, created_by, created_unix_ms) VALUES (?, ?, ?, ?, ?) RETURNING `+channelCols,
+			n.Kind, nullIfEmpty(n.Name), n.Topic, n.CreatedBy, now))
+		if err != nil {
+			return err
+		}
+		for _, uid := range n.MemberIDs {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO members (channel_id, user_id, joined_unix_ms) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`,
+				c.ID, uid, now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return c, mapErr(err)
+}
+
+func (s *Store) ChannelByID(ctx context.Context, id int64) (store.Channel, error) {
+	c, err := scanChannel(s.read.QueryRowContext(ctx, `SELECT `+channelCols+` FROM channels WHERE id = ?`, id))
+	return c, mapErr(err)
+}
+
+func (s *Store) ChannelsForUser(ctx context.Context, userID int64) ([]store.Channel, []store.Member, error) {
+	rows, err := s.read.QueryContext(ctx,
+		`SELECT `+channelCols+`, m.joined_unix_ms, m.read_seq
+		   FROM members m JOIN channels c ON c.id = m.channel_id
+		  WHERE m.user_id = ? ORDER BY id`, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var chans []store.Channel
+	var members []store.Member
+	for rows.Next() {
+		m := store.Member{UserID: userID}
+		var joined int64
+		c, err := scanChannel(rows, &joined, &m.ReadSeq)
+		if err != nil {
+			return nil, nil, err
+		}
+		m.ChannelID, m.JoinedAt = c.ID, fromMS(joined)
+		chans, members = append(chans, c), append(members, m)
+	}
+	return chans, members, rows.Err()
+}
+
+func (s *Store) AddMember(ctx context.Context, channelID, userID int64) error {
+	_, err := s.write.ExecContext(ctx,
+		`INSERT INTO members (channel_id, user_id, joined_unix_ms) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`,
+		channelID, userID, ms(time.Now()))
+	return mapErr(err)
+}
+
+func (s *Store) RemoveMember(ctx context.Context, channelID, userID int64) error {
+	_, err := s.write.ExecContext(ctx, `DELETE FROM members WHERE channel_id = ? AND user_id = ?`, channelID, userID)
+	return err
+}
+
+func (s *Store) Members(ctx context.Context, channelID int64) ([]store.Member, error) {
+	rows, err := s.read.QueryContext(ctx,
+		`SELECT user_id, joined_unix_ms, read_seq FROM members WHERE channel_id = ? ORDER BY user_id`, channelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Member
+	for rows.Next() {
+		m := store.Member{ChannelID: channelID}
+		var joined int64
+		if err := rows.Scan(&m.UserID, &joined, &m.ReadSeq); err != nil {
+			return nil, err
+		}
+		m.JoinedAt = fromMS(joined)
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) SetReadMarker(ctx context.Context, channelID, userID, seq int64) (int64, error) {
+	var effective int64
+	err := s.write.QueryRowContext(ctx,
+		`UPDATE members SET read_seq = max(read_seq, ?) WHERE channel_id = ? AND user_id = ? RETURNING read_seq`,
+		seq, channelID, userID).Scan(&effective)
+	return effective, mapErr(err)
+}
+
+// Events
+
+const eventCols = `pos, channel_id, seq, author_id, coalesce(client_msg_id, ''), kind, thread_root_seq, target_seq, payload, created_unix_ms`
+
+func scanEvent(row interface{ Scan(...any) error }) (store.Event, error) {
+	var e store.Event
+	var created int64
+	err := row.Scan(&e.Pos, &e.ChannelID, &e.Seq, &e.AuthorID, &e.ClientMsgID, &e.Kind, &e.ThreadRootSeq, &e.TargetSeq, &e.Payload, &created)
+	e.CreatedAt = fromMS(created)
+	return e, err
+}
+
+func (s *Store) AppendEvent(ctx context.Context, n store.NewEvent) (store.Event, bool, error) {
+	var ev store.Event
+	var duplicate bool
+	err := inTx(ctx, s.write, func(tx *sql.Tx) error {
+		if n.ClientMsgID != "" {
+			existing, err := scanEvent(tx.QueryRowContext(ctx,
+				`SELECT `+eventCols+` FROM events WHERE author_id = ? AND client_msg_id = ?`, n.AuthorID, n.ClientMsgID))
+			switch {
+			case err == nil && existing.ChannelID != n.ChannelID:
+				return store.ErrConflict
+			case err == nil:
+				ev, duplicate = existing, true
+				return nil
+			case !errors.Is(err, sql.ErrNoRows):
+				return err
+			}
+		}
+		var seq int64
+		if err := tx.QueryRowContext(ctx,
+			`UPDATE channels SET last_seq = last_seq + 1 WHERE id = ? RETURNING last_seq`, n.ChannelID).Scan(&seq); err != nil {
+			return err
+		}
+		payload := n.Payload
+		if payload == nil {
+			payload = []byte{}
+		}
+		var err error
+		ev, err = scanEvent(tx.QueryRowContext(ctx,
+			`INSERT INTO events (channel_id, seq, author_id, client_msg_id, kind, thread_root_seq, target_seq, payload, created_unix_ms)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING `+eventCols,
+			n.ChannelID, seq, n.AuthorID, nullIfEmpty(n.ClientMsgID), n.Kind, n.ThreadRootSeq, n.TargetSeq, payload, ms(time.Now())))
+		return err
+	})
+	return ev, duplicate, mapErr(err)
+}
+
+func (s *Store) queryEvents(ctx context.Context, query string, args ...any) ([]store.Event, error) {
+	rows, err := s.read.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Event
+	for rows.Next() {
+		e, err := scanEvent(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Events(ctx context.Context, channelID, afterSeq int64, limit int) ([]store.Event, error) {
+	return s.queryEvents(ctx,
+		`SELECT `+eventCols+` FROM events WHERE channel_id = ? AND seq > ? ORDER BY seq LIMIT ?`, channelID, afterSeq, limit)
+}
+
+func (s *Store) EventsBefore(ctx context.Context, channelID, beforeSeq int64, limit int) ([]store.Event, error) {
+	return s.queryEvents(ctx,
+		`SELECT `+eventCols+` FROM events WHERE channel_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?`, channelID, beforeSeq, limit)
+}
+
+func (s *Store) EventsSince(ctx context.Context, userID, afterPos int64, limit int) ([]store.Event, error) {
+	return s.queryEvents(ctx,
+		`SELECT `+eventCols+` FROM events
+		  WHERE pos > ? AND channel_id IN (SELECT channel_id FROM members WHERE user_id = ?)
+		  ORDER BY pos LIMIT ?`, afterPos, userID, limit)
+}
+
+func (s *Store) HeadPos(ctx context.Context) (int64, error) {
+	var head int64
+	err := s.read.QueryRowContext(ctx, `SELECT coalesce(max(pos), 0) FROM events`).Scan(&head)
+	return head, err
+}
