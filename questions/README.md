@@ -9,7 +9,6 @@ section with the date, and any resulting decision goes in `decisions/`.
 
 | # | Question | Blocks | Recommended default |
 |---|---|---|---|
-| Q-01 | CI: GitHub Actions running tests, the conformance suite and an image build on each PR? | phase 0 | Yes, Linux only |
 | Q-02 | Publish the image to GitHub Container Registry on a `v*` tag? | phase 3 | Yes, `ghcr.io/dankennedy/litecom`, amd64 and arm64 |
 
 ## Architecture
@@ -17,8 +16,6 @@ section with the date, and any resulting decision goes in `decisions/`.
 | # | Question | Blocks | Recommended default |
 |---|---|---|---|
 | Q-12 | Resume model: per-channel sequence for ordering plus a per-user change cursor for resume? | phase 1 | Yes |
-| Q-13 | Confirm the footprint targets in plan 001 §Deployment (image under ~30 MB, idle RSS under ~50 MB), or adjust. | phase 0 | As written |
-| Q-14 | Minimum hardware to support, for example a Raspberry Pi or a small VM? Drives arm64 builds and budgets. | phase 0 | 1 vCPU, 512 MB RAM, amd64 and arm64 |
 
 ## Features
 
@@ -47,3 +44,6 @@ section with the date, and any resulting decision goes in `decisions/`.
 | Q-92 | Public repository under `dankennedy`, MIT licence as in the owner's other projects | decision 0003 |
 | Q-10 | SQLite is the default store; storage stays pluggable | decision 0004 |
 | Q-11 | Efficient binary wire format: Protocol Buffers (owner suggested MessagePack or protobuf) | decision 0005 |
+| Q-01 | CI on GitHub Actions for each PR, Linux only (default) | decision 0006 |
+| Q-13 | Footprint targets as written in plan 001 (default) | decision 0007 |
+| Q-14 | 1 vCPU, 512 MB RAM, amd64 and arm64 (default) | decision 0007 |
