@@ -25,4 +25,4 @@ Distil the session; never paste raw transcripts, credentials or real data.
   MIT (0003), SQLite as the default store (0004), an efficient binary wire format (0005:
   protobuf, chosen over MessagePack because one schema keeps independent clients compatible).
 - **Next:** owner reviews plan 001 and the phase 0 questions; then phase 0.
-- **Environment:** Go install started via winget; not yet confirmed.
+- **Environment:** Go 1.27.4 installed with winget.

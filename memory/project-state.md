@@ -30,7 +30,7 @@ dates.
 
 ## Environment notes
 
-- Development machine: Windows 11. Go install started with `winget install GoLang.Go` on
-  2026-12-09; confirm `go version` before phase 0.
+- Development machine: Windows 11 with Go 1.27.4 (installed with winget on 2026-12-09, in
+  `C:\Program Files\Go\bin`; shells opened before the install need restarting to see it on PATH).
 - Docker runs inside WSL2 on the development machine, not on the Windows host.
 - `gh` on this machine has two logins; use `gh auth token --user dankennedy` for this repo.
