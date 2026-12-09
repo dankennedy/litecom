@@ -6,6 +6,25 @@ Distil the session; never paste raw transcripts, credentials or real data.
 
 > New machine: clone, then follow `memory/project-state.md` → "▶ Start here".
 
+## 2026-12-09 (evening): Phase 0 skeleton
+
+- **Owner:** install Go; SQLite as the default store; an efficient wire format such as MessagePack
+  or protobuf; then "continue with the defaults" for the phase 0 questions.
+- **Decisions:** 0004 SQLite, 0005 protobuf (chosen over MessagePack for one schema across
+  clients), 0006 CI, 0007 footprint and hardware.
+- **Built on `feat/phase-0-skeleton` (PR #1, not merged):** protocol schema, storage interface and
+  conformance suite, SQLite store, `litecomd`, Dockerfile, CI, docs, third-party notices.
+- **Layout change from plan 001:** one Go module at the root instead of `server/`, so a Go TUI can
+  share the generated protocol package. `buf` is pinned in a separate `tools/` module;
+  `protoc-gen-go` is a tool of the main module so it matches the runtime.
+- **Findings:**
+  - Adding `protoc-gen-go@latest` to the tools module downgraded buf's prerelease protobuf
+    dependency and broke buf's build; hence the split above.
+  - Durable append is fsync-bound (5.5 ms on Linux in Docker); the cgo driver was 6% faster,
+    not worth cgo. Group commit is the lever if throughput ever matters.
+- **Next:** owner merges PR #1; then plan 002 for phase 1.
+- **Environment:** Go 1.27.4 on Windows; images build in WSL2 Docker.
+
 ## 2026-12-09: Project created, initial design
 
 - **Owner's brief:** a lightweight Slack-style chat for teams under 100, for use where standard

@@ -15,18 +15,30 @@ dates.
 
 ## Where things are
 
-- **Design phase.** No code yet.
-- [Plan 001](../plans/001-architecture-and-roadmap.md) holds the feature survey, architecture,
-  delivery guarantees, storage abstraction, extensions, security, deployment and roadmap.
-- **Decided:** Go server (0001), MVP scope (0002), public repo with MIT licence (0003), SQLite
-  default store (0004), Protocol Buffers on the wire (0005).
-- **Open before phase 0:** Q-01, Q-13, Q-14 (all have defaults).
+- **Phase 0 built** on `feat/phase-0-skeleton`, PR #1, not merged (2026-12-09):
+  - `litecom.v1` protobuf schema and delivery rules (`protocol/`), generated Go in `gen/`.
+  - `store.Store`, the `storetest` conformance suite (15 tests, including concurrent appends and
+    retries) and the SQLite store.
+  - `litecomd` with `/healthz`, `/readyz`, `/version`; distroless image with a health check.
+  - CI workflow (decision 0006); all three jobs (go, protocol, image) passed on PR #1.
+- **Measured:** image 13.7 MB; idle memory 5.8 MiB; durable append about 5.5 ms on Linux in
+  Docker on WSL2 (2.8 ms on Windows), fsync-bound.
+- **Decided:** 0001 Go, 0002 MVP scope, 0003 public repo and MIT, 0004 SQLite default (pure-Go
+  driver, benchmarked), 0005 protobuf, 0006 CI, 0007 footprint and hardware.
+- **Not yet:** any messaging over the wire; there is no WebSocket endpoint or authentication.
+
+## Branches
+
+- `main`: docs and decisions only.
+- `feat/phase-0-skeleton`: phase 0, PR #1, awaiting the owner's go-ahead to merge.
 
 ## Next
 
-1. Owner: review plan 001 and the phase 0 questions, or accept the defaults.
-2. Phase 0: `.proto` schema and protocol notes in `protocol/`, Go module skeleton in `server/`, `Store` interface with
-   its conformance suite, SQLite store, Dockerfile, CI.
+1. Owner: review and merge PR #1.
+2. Phase 1 plan (002): accounts and sessions (Argon2id, invite links per Q-22's default), the
+   WebSocket gateway, the send pipeline (validate, append, ack, fan-out), resume and gap fill,
+   read markers, presence; and a fault-injection harness proving no loss, duplication or
+   reordering across forced disconnects. Q-12 and Q-21 block phase 1 but have defaults.
 
 ## Environment notes
 
