@@ -1,0 +1,9 @@
+.git
+.github
+.claude
+tmp
+data
+dist
+bin
+*.md
+!protocol/README.md
