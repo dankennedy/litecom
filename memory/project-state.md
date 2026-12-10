@@ -15,32 +15,32 @@ dates.
 
 ## Where things are
 
-- **Phase 1 complete** (2026-12-10; PRs #2, #3, #4 merged at the owner's instruction), on top of
-  phase 0 (PR #1):
-  - Accounts (decision 0010): setup URL in the logs, invites with optional SMTP email, Argon2id
-    passwords, 30-day sliding sessions, login rate limits; optional built-in TLS.
-  - Realtime: WebSocket gateway, sequencer, channels (public, private, direct), post, edit and
-    delete, resume and gap fill, read markers, presence, paced sends.
-  - `client/` Go client; `internal/harness` fault-injection test (20 clients, connection cuts,
-    lost acks, restarts): every send exactly once, every client log equal to the server's.
-  - Details and measurements: [plan 002 §12](../plans/002-phase-1-messaging.md).
-- **Measured:** image 13.7 MB, idle memory 5.8 MiB (phase 0); durable append about 5.5 ms on Linux;
-  fan-out to 100 members 15 µs.
-- **Decided:** 0001 to 0011; see [decisions/](../decisions/README.md).
-- **Not yet:** threads, reactions, mentions, slash commands, webhooks, avatars (phase 2); any UI
-  (web client is phase 3). The server is usable only through the API or the Go client.
+- **Phases 0 to 2 complete** (2026-12-10; PRs #1 to #8 merged). The MVP feature table of plan 001
+  is complete at the protocol level:
+  - accounts (setup URL, invites, passwords, sessions), channels and DMs, post/edit/delete,
+    resume and gap fill, read markers, presence (phases 0 and 1, plan 002);
+  - threads, reactions, mentions with unread counts, notification levels, profiles and avatars,
+    slash commands with `/giphy` and signed extension commands, incoming and outgoing webhooks with
+    a transactional outbox (phase 2, plan 003).
+- **Proof:** `internal/harness` runs 20 clients plus an outgoing webhook through hundreds of
+  connection cuts, lost acks and two restarts per run: exactly-once in-order delivery to clients,
+  at-least-once to webhooks. CI runs it under `-race`.
+- **Measured:** image 17.5 MB; idle memory 6.9 MiB; durable append about 5.5 ms on Linux; fan-out
+  to 100 members 15 µs.
+- **Decided:** 0001 to 0011; open questions with defaults in [questions/](../questions/README.md).
+- **Not yet:** any UI. The server is usable through the API, the Go client and webhooks only.
 
 ## Branches
 
-- `main` only. Phase PRs merge with merge commits once CI passes; the owner authorised merging
-  the phase 1 PRs on 2026-12-10.
+- `main` only. Phase PRs merge with merge commits once CI passes, as the owner asked for phases 1
+  and 2 (2026-12-10).
 
 ## Next
 
-1. Phase 2 per [plan 003](../plans/003-phase-2-conversation-features.md) (accepted 2026-12-10), in
-   four PRs: 2a threads, reactions, mentions; 2b avatars; 2c slash commands; 2d webhooks. The
-   owner asked to continue in the phase 1 way of working (build, merge each PR after CI).
-2. Phase 3 web client follows; passkeys land with it (decision 0010).
+1. Phase 3, the web client (plan 004 to write): Vue 3 or Svelte (Q-40), served by the server,
+   passkeys (decision 0010), markdown rendering, avatars via authenticated fetch.
+2. v1 items deferred in plan 003 §10: file uploads, search, pins, bots with API tokens, thread
+   follow and unread, delayed command responses.
 
 ## Environment notes
 

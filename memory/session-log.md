@@ -6,6 +6,23 @@ Distil the session; never paste raw transcripts, credentials or real data.
 
 > New machine: clone, then follow `memory/project-state.md` → "▶ Start here".
 
+## 2026-12-10 (evening): Phase 2 built and merged
+
+- **Owner:** Slack-style threads (decision 0011), "continue": plan 003 written and phase 2 built
+  in the same way as phase 1, each PR merged after CI.
+- **PR #5 (2a):** threads, reactions, mentions with unread counts, notification levels.
+- **PR #6 (2b):** profiles, avatars (crop, resize, identicons), blob store.
+- **PR #7 (2c):** slash commands, optional `/giphy`, signed extension commands.
+- **PR #8 (2d):** bot users, incoming webhooks (Slack dialect), outgoing webhooks via a
+  transactional outbox with retries; harness covers them under faults.
+- **Found and fixed:** a client stall that only CI's slower runner exposed (four stall paths, close
+  code 4001 for bad sessions); duplicate reactions misreported; blob keys allowed `..`; idle memory
+  28 MiB from an eager Argon2 decoy hash (now lazy, 6.9 MiB); the harness stopping faults on a
+  timer so slow runners proved less (now runs faults until all sends are acked).
+- **One unexplained race report** (2a, seen once, not reproduced in 25+ runs); a likely test-only
+  cause was fixed.
+- **Next:** plan 004, the web client (Q-40 framework).
+
 ## 2026-12-10 (later): Phase 1 built and merged
 
 - **Owner:** "merge the PRs and continue": build phase 1 and merge each PR after CI.
