@@ -19,8 +19,16 @@ changes with `go version -m <binary>`.
 | [github.com/ncruces/go-strftime](https://github.com/ncruces/go-strftime) | MIT | |
 | [github.com/remyoudompheng/bigfft](https://github.com/remyoudompheng/bigfft) | BSD-3-Clause | |
 
+The web client bundle (served by the server) includes:
+
+| Package | Licence |
+|---|---|
+| [vue](https://github.com/vuejs/core) | MIT |
+| [@bufbuild/protobuf](https://github.com/bufbuild/protobuf-es) | Apache-2.0 |
+
 Build-time tools that are not distributed: [buf](https://github.com/bufbuild/buf) (Apache-2.0) and
-`protoc-gen-go` (BSD-3-Clause).
+`protoc-gen-go` (BSD-3-Clause), and the web client's development dependencies (Vite, TypeScript,
+Vitest and `protoc-gen-es`).
 
 The container image is based on Google's distroless `static-debian12` image, whose packages carry
 their own licences.

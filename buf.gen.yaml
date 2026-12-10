@@ -8,3 +8,7 @@ plugins:
   - local: ["go", "tool", "protoc-gen-go"]
     out: gen
     opt: paths=source_relative
+  - local: ["node", "clients/web/node_modules/@bufbuild/protoc-gen-es/bin/protoc-gen-es"]
+    out: clients/web/src/gen
+    opt: target=ts
+    include_imports: false

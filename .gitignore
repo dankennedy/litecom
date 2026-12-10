@@ -23,3 +23,9 @@ node_modules/
 
 # Local scratch and agent memory (see AGENTS.md)
 tmp/
+
+# Web client dependencies and build output; the embedded copy keeps only its .gitkeep
+clients/web/node_modules/
+clients/web/dist/
+internal/webui/dist/*
+!internal/webui/dist/.gitkeep
