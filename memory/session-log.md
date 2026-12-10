@@ -24,6 +24,10 @@ Distil the session; never paste raw transcripts, credentials or real data.
   thread before replying stopped auto-follow (follow rows gained an "undecided" state). Owner
   asked for a default `#general` everyone is in and cannot leave, and the channel controls moved
   into a toolbar beside search with a labelled Pinned button. All shipped in #20.
+- **Then:** #21 channel name and topic moved into the toolbar beside search (and the web test
+  setup now waits for `/healthz`: the setup token is logged before the listener opens). #22: the
+  file sweep never deleted blobs (`os.Remove` on a non-empty directory); fixed, file store sharded
+  as `files/<2 hex>/<id>/`, upload writes the record before the blobs, sweep drains its backlog.
 - **Next:** owner's choice; the parked clients (TUI, Avalonia, Capacitor) are the open track.
 
 ## 2026-12-10 (late night): Rich editor
