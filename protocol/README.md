@@ -64,6 +64,9 @@ what the schema cannot say: transport, ordering and delivery rules.
 - A client's sends are applied in the order it sent them on a connection. A client that retries
   must resend unacked sends in their original order and not send past one that is waiting to
   retry.
+- A connection whose `Hello` has a missing, invalid or expired session is closed with WebSocket
+  close code 4001; clients should stop reconnecting and sign in again. Other closes are
+  transient.
 - `Hello` must arrive within 10 seconds. The server pings every 30 seconds and closes connections
   that stop answering.
 

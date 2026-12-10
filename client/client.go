@@ -21,6 +21,9 @@ import (
 	litecomv1 "github.com/dankennedy/litecom/gen/litecom/v1"
 )
 
+// closeUnauthenticated mirrors the server's close code for a bad session.
+const closeUnauthenticated websocket.StatusCode = 4001
+
 // ErrNotConnected is returned by requests made while the client is between connections.
 var ErrNotConnected = errors.New("client: not connected")
 
@@ -170,7 +173,7 @@ func (c *Client) session(ctx context.Context) (connected bool, err error) {
 	for {
 		_, data, err := ws.Read(sessCtx)
 		if err != nil {
-			if websocket.CloseStatus(err) == websocket.StatusPolicyViolation {
+			if websocket.CloseStatus(err) == closeUnauthenticated {
 				var ce websocket.CloseError
 				errors.As(err, &ce)
 				return connected, &ServerError{Code: litecomv1.ErrorCode_ERROR_CODE_UNAUTHENTICATED, Message: ce.Reason}
@@ -243,6 +246,10 @@ func (c *Client) receive(ctx context.Context, ws *websocket.Conn, f *litecomv1.S
 	switch k := f.GetKind().(type) {
 	case *litecomv1.ServerFrame_Welcome:
 		c.welcomeLocked(k.Welcome)
+		if k.Welcome.GetResumeTruncated() {
+			// Nothing is replayed after a truncated Welcome, so fill every channel now.
+			c.replayDoneLocked(ctx, ws)
+		}
 		return
 	case *litecomv1.ServerFrame_EventBatch:
 		if id == c.helloID {
@@ -370,7 +377,21 @@ func (c *Client) fillLocked(ctx context.Context, ws *websocket.Conn, channelID i
 			return
 		}
 		st.filling = false
-		if !ok || f.GetEventBatch() == nil {
+		if !ok {
+			return
+		}
+		if f.GetEventBatch() == nil {
+			// The fetch failed on a live connection: retry shortly so held events are not
+			// stranded when no further event arrives to trigger another fill.
+			st.filling = true
+			go func() {
+				time.Sleep(500 * time.Millisecond)
+				c.mu.Lock()
+				defer c.mu.Unlock()
+				if c.channels[channelID] == st && c.ws == ws && st.filling {
+					c.fillLocked(ctx, ws, channelID, st)
+				}
+			}()
 			return
 		}
 		held := st.held
@@ -584,6 +605,15 @@ func (v View) Log(channelID int64) []*litecomv1.Event {
 		return st.log
 	}
 	return nil
+}
+
+// ChannelDebug describes a channel's sync state, for diagnosing a client that is behind.
+func (v View) ChannelDebug(channelID int64) string {
+	st := v.c.channels[channelID]
+	if st == nil {
+		return "not a member"
+	}
+	return fmt.Sprintf("local last seq %d, membership last seq %d, filling %v, %d held", st.lastSeq(), st.membership.GetChannel().GetLastSeq(), st.filling, len(st.held))
 }
 
 func (v View) Ack(clientMsgID string) *litecomv1.SendAck { return v.c.acks[clientMsgID] }

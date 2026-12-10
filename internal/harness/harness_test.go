@@ -227,7 +227,13 @@ func TestNoLossDuplicationOrReordering(t *testing.T) {
 	defer waitCancel()
 	for _, pt := range parts {
 		if err := pt.client.WaitFor(waitCtx, func(v client.View) bool { return caughtUp(waitCtx, cl.store(), pt, v) }); err != nil {
+			chans, _, _ := cl.store().ChannelsForUser(ctx, pt.id)
 			pt.client.Inspect(func(v client.View) {
+				for _, ch := range chans {
+					if lastSeq(v.Log(ch.ID)) != ch.LastSeq {
+						t.Errorf("%s channel %d: server last seq %d; %s", pt.name, ch.ID, ch.LastSeq, v.ChannelDebug(ch.ID))
+					}
+				}
 				t.Fatalf("%s did not converge: %d pending, cursor %d", pt.name, v.Pending(), v.Cursor())
 			})
 		}
@@ -382,12 +388,18 @@ func caughtUp(ctx context.Context, st store.Store, pt *participant, v client.Vie
 		return false
 	}
 	for _, ch := range chans {
-		log := v.Log(ch.ID)
-		if len(log) == 0 || log[len(log)-1].GetSeq() != ch.LastSeq {
+		if lastSeq(v.Log(ch.ID)) != ch.LastSeq {
 			return false
 		}
 	}
 	return true
+}
+
+func lastSeq(log []*litecomv1.Event) int64 {
+	if len(log) == 0 {
+		return 0
+	}
+	return log[len(log)-1].GetSeq()
 }
 
 func verify(t *testing.T, ctx context.Context, st store.Store, parts []*participant) {

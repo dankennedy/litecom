@@ -533,8 +533,8 @@ func TestSendsOverTheRateAreDelayedInOrder(t *testing.T) {
 
 func TestBadTokenIsRejected(t *testing.T) {
 	e := newEnv(t, chat.Config{})
-	if _, err := e.dial("not-a-token", 0, false); err == nil || websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
-		t.Fatalf("got %v, want a policy-violation close", err)
+	if _, err := e.dial("not-a-token", 0, false); err == nil || websocket.CloseStatus(err) != chat.CloseUnauthenticated {
+		t.Fatalf("got %v, want close code %d", err, chat.CloseUnauthenticated)
 	}
 }
 

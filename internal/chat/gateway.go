@@ -21,6 +21,10 @@ const (
 	SubprotocolProto = "litecom.v1.proto"
 	SubprotocolJSON  = "litecom.v1.json"
 
+	// CloseUnauthenticated is the WebSocket close code for a missing, invalid or expired session.
+	// Clients stop reconnecting on it; every other close is worth a retry.
+	CloseUnauthenticated websocket.StatusCode = 4001
+
 	maxFrameBytes = 64 << 10
 	helloTimeout  = 10 * time.Second
 	writeTimeout  = 10 * time.Second
@@ -49,6 +53,9 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		code, reason := websocket.StatusInternalError, "internal error"
 		if e := apierr.As(err); e != nil {
 			code, reason = websocket.StatusPolicyViolation, e.Message
+			if e.Code == litecomv1.ErrorCode_ERROR_CODE_UNAUTHENTICATED {
+				code = CloseUnauthenticated
+			}
 		}
 		ws.Close(code, reason)
 		return
