@@ -71,7 +71,7 @@ func newEnv(t *testing.T, cfg chat.Config, names ...string) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(server.New(server.Deps{Store: st, Auth: a, Chat: e.chat, Blobs: blobs}).Handler())
+	srv := httptest.NewServer(server.New(server.Deps{Store: st, Auth: a, Chat: e.chat, Blobs: cfg.Blobs}).Handler())
 	e.url = "ws" + strings.TrimPrefix(srv.URL, "http") + "/v1/ws"
 	e.httpURL = srv.URL
 	t.Cleanup(func() {

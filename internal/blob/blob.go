@@ -95,9 +95,23 @@ func (d *Dir) DeletePrefix(_ context.Context, prefix string) error {
 	}
 	var errs []error
 	for _, m := range matches {
-		if err := os.Remove(m); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// A prefix can name a directory (a file's original and preview), so remove recursively.
+		if err := os.RemoveAll(m); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// FileKey is where an uploaded file's variant ("original" or "preview") is stored. Files are
+// spread over 256 directories by the first two characters of their random hex id, so no single
+// directory grows with the number of uploads.
+func FileKey(id, variant string) string { return FilePrefix(id) + "/" + variant }
+
+// FilePrefix covers every variant of an uploaded file, for DeletePrefix.
+func FilePrefix(id string) string {
+	if len(id) < 2 {
+		return "files/" + id
+	}
+	return "files/" + id[:2] + "/" + id
 }

@@ -523,19 +523,33 @@ func (s *Service) sweepFiles() {
 		case <-s.stop:
 			return
 		case <-t.C:
-			ctx := context.Background()
-			files, err := s.store.FilesToSweep(ctx, time.Now().Add(-24*time.Hour), 100)
-			if err != nil {
-				s.log.Debug("file sweep failed", "error", err)
-				continue
+			s.sweepFilesOnce(context.Background())
+		}
+	}
+}
+
+// sweepFilesOnce works through the whole backlog in batches, stopping early if a batch fails so
+// a persistent error cannot spin on the same files.
+func (s *Service) sweepFilesOnce(ctx context.Context) {
+	const batch = 100
+	for {
+		files, err := s.store.FilesToSweep(ctx, time.Now().Add(-24*time.Hour), batch)
+		if err != nil {
+			s.log.Warn("file sweep failed", "error", err)
+			return
+		}
+		for _, f := range files {
+			if err := s.cfg.Blobs.DeletePrefix(ctx, blob.FilePrefix(f.ID)); err != nil {
+				s.log.Warn("could not delete file", "file", f.ID, "error", err)
+				return
 			}
-			for _, f := range files {
-				if err := s.cfg.Blobs.DeletePrefix(ctx, "files/"+f.ID); err != nil {
-					s.log.Warn("could not delete file", "file", f.ID, "error", err)
-					continue
-				}
-				_ = s.store.DeleteFileRecord(ctx, f.ID)
+			if err := s.store.DeleteFileRecord(ctx, f.ID); err != nil {
+				s.log.Warn("could not delete file record", "file", f.ID, "error", err)
+				return
 			}
+		}
+		if len(files) < batch {
+			return
 		}
 	}
 }

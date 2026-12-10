@@ -17,6 +17,7 @@ import (
 	litecomv1 "github.com/dankennedy/litecom/gen/litecom/v1"
 	"github.com/dankennedy/litecom/internal/apierr"
 	"github.com/dankennedy/litecom/internal/avatar"
+	"github.com/dankennedy/litecom/internal/blob"
 	"github.com/dankennedy/litecom/internal/chat"
 	"github.com/dankennedy/litecom/internal/store"
 )
@@ -69,20 +70,26 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
 		ID: hex.EncodeToString(idBytes), UploaderID: u.ID, Name: cleanFileName(r.URL.Query().Get("name")),
 		MimeType: http.DetectContentType(data), Size: int64(len(data)), CreatedAt: time.Now(),
 	}
+	var preview []byte
 	if previewable[f.MimeType] {
-		if preview, width, height, err := avatar.Preview(data, previewSide); err == nil {
-			if err := s.blobs.Put(r.Context(), "files/"+f.ID+"/preview", preview); err != nil {
-				s.writeErr(w, r, err)
-				return
-			}
-			f.Width, f.Height, f.HasPreview = width, height, true
+		if p, width, height, err := avatar.Preview(data, previewSide); err == nil {
+			preview, f.Width, f.Height, f.HasPreview = p, width, height, true
 		}
 	}
-	if err := s.blobs.Put(r.Context(), "files/"+f.ID+"/original", data); err != nil {
+	// The record goes first: if writing the blobs fails or the server stops part-way, the record
+	// stays unattached and the file sweep removes it and any blobs within a day. Blobs written
+	// without a record could never be found again.
+	if err := s.store.CreateFile(r.Context(), f); err != nil {
 		s.writeErr(w, r, err)
 		return
 	}
-	if err := s.store.CreateFile(r.Context(), f); err != nil {
+	if preview != nil {
+		if err := s.blobs.Put(r.Context(), blob.FileKey(f.ID, "preview"), preview); err != nil {
+			s.writeErr(w, r, err)
+			return
+		}
+	}
+	if err := s.blobs.Put(r.Context(), blob.FileKey(f.ID, "original"), data); err != nil {
 		s.writeErr(w, r, err)
 		return
 	}
@@ -113,9 +120,9 @@ func (s *Server) getFile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	key, mime := "files/"+f.ID+"/original", f.MimeType
+	key, mime := blob.FileKey(f.ID, "original"), f.MimeType
 	if preview {
-		key = "files/" + f.ID + "/preview"
+		key = blob.FileKey(f.ID, "preview")
 		mime = "image/png"
 		if f.MimeType == "image/jpeg" {
 			mime = "image/jpeg"

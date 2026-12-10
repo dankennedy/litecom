@@ -2,17 +2,21 @@ package chat_test
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"google.golang.org/protobuf/proto"
 
 	litecomv1 "github.com/dankennedy/litecom/gen/litecom/v1"
+	"github.com/dankennedy/litecom/internal/blob"
 	"github.com/dankennedy/litecom/internal/chat"
 )
 
@@ -34,7 +38,12 @@ func pngBytes(w, h int) []byte {
 }
 
 func TestFiles(t *testing.T) {
-	e := newEnv(t, chat.Config{FileSweep: 30 * time.Millisecond}, "bob", "carol")
+	dir := t.TempDir()
+	blobs, err := blob.NewDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newEnv(t, chat.Config{FileSweep: 30 * time.Millisecond, Blobs: blobs}, "bob", "carol")
 	root, bob := e.connect("root", 0, false), e.connect("bob", 0, false)
 	ch := root.createChannel("general", litecomv1.ChannelKind_CHANNEL_KIND_PUBLIC)
 	bob.join(ch)
@@ -42,6 +51,10 @@ func TestFiles(t *testing.T) {
 	img := e.upload(e.tokens["root"], "../../holiday photo.png", pngBytes(1200, 600))
 	if img.GetName() != "holiday photo.png" || img.GetMimeType() != "image/png" || img.GetWidth() != 1200 || !img.GetHasPreview() {
 		t.Fatalf("image upload: %v", img)
+	}
+	// Stored under a two-character shard so no directory grows with the number of uploads.
+	if _, err := os.Stat(filepath.Join(dir, "files", img.GetId()[:2], img.GetId(), "preview")); err != nil {
+		t.Fatalf("sharded layout: %v", err)
 	}
 	page := e.upload(e.tokens["root"], "page.html", []byte("<html><script>alert(1)</script></html>"))
 	if page.GetMimeType() != "text/html; charset=utf-8" || page.GetHasPreview() {
@@ -91,6 +104,17 @@ func TestFiles(t *testing.T) {
 	for e.http("GET", "/v1/files/"+img.GetId(), e.tokens["root"], "", nil).StatusCode != http.StatusNotFound {
 		if time.Now().After(deadline) {
 			t.Fatal("the deleted message's file is still served")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	// ...and its blobs leave the disk, not just the API.
+	for {
+		_, err := blobs.Get(t.Context(), blob.FileKey(img.GetId(), "original"))
+		if errors.Is(err, blob.ErrNotFound) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the deleted file's blob is still stored: %v", err)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
