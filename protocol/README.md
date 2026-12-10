@@ -38,8 +38,11 @@ what the schema cannot say: transport, ordering and delivery rules.
 4. **Gap fill:** a client tracks the highest `seq` per channel. A pushed event whose `seq` is more
    than one above it means events were missed; the client sends `FetchEvents` for the range.
 5. **Resume:** `Hello.resume_after_pos` is the highest `pos` the client has stored. After
-   `Welcome`, the server replays every event visible to the user with a higher `pos` (in
-   `EventBatch` frames, oldest first) up to `Welcome.head_pos`, then pushes live events.
+   `Welcome`, the server replays every event visible to the user with a higher `pos` up to
+   `Welcome.head_pos`, oldest first, in `EventBatch` frames carrying the Hello's `request_id`. The
+   last batch has `more = false` (it is empty when there was nothing to replay). Live events
+   follow. A channel whose local `seq` is still below its `Membership.channel.last_seq` after the
+   replay has an older gap, which the client fills with `FetchEvents`.
 6. **Truncated resume:** if the client is more than the server's replay limit (10,000 events)
    behind, or ahead of the server, `Welcome.resume_truncated` is set and nothing is replayed. The
    client discards local history, fetches recent events per channel with `FetchEvents`
@@ -57,7 +60,10 @@ what the schema cannot say: transport, ordering and delivery rules.
 - Every request with a non-zero `request_id` gets exactly one reply frame with that id: the
   natural result (`SendAck`, `EventBatch`, `Membership`, ...), `Ok`, or `Error`.
 - Message text: 1 byte to 16 KiB of valid UTF-8. Frames: 64 KiB. Sends: 10 a second per
-  connection with bursts of 20, beyond which `ERROR_CODE_RATE_LIMITED`.
+  connection with bursts of 20; faster sends are delayed, not rejected, so they stay in order.
+- A client's sends are applied in the order it sent them on a connection. A client that retries
+  must resend unacked sends in their original order and not send past one that is waiting to
+  retry.
 - `Hello` must arrive within 10 seconds. The server pings every 30 seconds and closes connections
   that stop answering.
 - Threads and reactions are rejected with `ERROR_CODE_INVALID` until phase 2.

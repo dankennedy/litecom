@@ -649,7 +649,8 @@ type Hello struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
 	// Highest Event.pos the client has stored; 0 for a client with no local history. The server
-	// replies with Welcome and then replays every visible event after it.
+	// replies with Welcome and then replays every visible event after it in EventBatch frames with
+	// this frame's request_id, the last with more = false.
 	ResumeAfterPos int64  `protobuf:"varint,2,opt,name=resume_after_pos,json=resumeAfterPos,proto3" json:"resume_after_pos,omitempty"`
 	ClientName     string `protobuf:"bytes,3,opt,name=client_name,json=clientName,proto3" json:"client_name,omitempty"`
 	ClientVersion  string `protobuf:"bytes,4,opt,name=client_version,json=clientVersion,proto3" json:"client_version,omitempty"`

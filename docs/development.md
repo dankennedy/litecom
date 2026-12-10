@@ -13,7 +13,7 @@
 go build ./...
 go run ./cmd/litecomd                      # listens on :8080, data in ./data
 go test ./...                              # includes the storage conformance suite
-go test -run '^$' -bench . ./internal/store/sqlite/
+go test -run '^$' -bench . ./internal/store/sqlite/ ./internal/chat/
 ```
 
 Configuration is by environment variable; the full list is at the top of
@@ -48,6 +48,18 @@ go tool -modfile=tools/go.mod buf generate   # writes gen/, which is committed
 `protoc-gen-go` is a tool of the main module, so the generator always matches the protobuf runtime
 the server links. `buf` lives in a separate tools module so its many dependencies stay out of the
 server's module graph.
+
+## Delivery guarantees harness
+
+`internal/harness` runs as part of `go test ./...` (skipped with `-short`). It takes flags after
+`-args`: `-seed` (default 1; 0 picks one and logs it), `-users`, `-messages`, `-restarts`,
+`-lost-acks` and `-cut-every`. Goroutine scheduling varies between runs, so a seed fixes the
+workload and fault choices but not every interleaving; run several seeds when changing the
+message path:
+
+```sh
+for s in $(seq 1 20); do go test -count=1 ./internal/harness -args -seed=$s || break; done
+```
 
 ## Docker image
 

@@ -47,7 +47,8 @@ type Config struct {
 	PresenceGrace time.Duration
 	// ReplayLimit is the most events a resume replays; further behind, the client resets.
 	ReplayLimit int64
-	// SendRate and SendBurst limit sends per connection (default 10 a second, bursts of 20).
+	// SendRate and SendBurst pace sends per connection (default 10 a second, bursts of 20); sends
+	// beyond the rate wait.
 	SendRate  float64
 	SendBurst int
 	// AfterAppend, when set, runs in the sequencer after an event is committed and before it is
@@ -205,6 +206,20 @@ func (s *Service) send(ctx context.Context, c *conn, requestID uint64, u store.U
 	n := store.NewEvent{ChannelID: req.GetChannelId(), AuthorID: u.ID, ClientMsgID: req.GetClientMsgId()}
 	body := &litecomv1.Event{}
 	return s.inSequence(ctx, func() error {
+		// A retry of a stored send gets its original ack before any validation: an edit or delete
+		// that already happened would otherwise fail its own check (the target is now deleted),
+		// and the client would never learn it succeeded.
+		if prior, err := s.store.EventByClientMsgID(ctx, u.ID, n.ClientMsgID); err == nil {
+			if prior.ChannelID != n.ChannelID {
+				return storeErr(store.ErrConflict)
+			}
+			c.reply(requestID, &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_SendAck{SendAck: &litecomv1.SendAck{
+				ClientMsgId: n.ClientMsgID, ChannelId: prior.ChannelID, Seq: prior.Seq, Pos: prior.Pos, Duplicate: true,
+			}}})
+			return nil
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
 		if err := s.requireMember(n.ChannelID, u.ID); err != nil {
 			return err
 		}

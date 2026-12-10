@@ -468,6 +468,10 @@ func TestEditAndDeleteRules(t *testing.T) {
 		t.Fatalf("admin delete: %v", f)
 	}
 	bob.expectError(edit(bob, "b-edit3", msg.GetSeq()), litecomv1.ErrorCode_ERROR_CODE_NOT_FOUND)
+	// Retrying the delete after it succeeded (a lost ack) is a duplicate, not an error.
+	if f := root.reply(del(root, "r-del", msg.GetSeq())); !f.GetSendAck().GetDuplicate() {
+		t.Fatalf("retried delete: %v", f)
+	}
 	bob.expectError(bob.send(post(ch, "big", strings.Repeat("x", chat.MaxTextBytes+1))), litecomv1.ErrorCode_ERROR_CODE_INVALID)
 }
 
@@ -504,22 +508,26 @@ func TestPresence(t *testing.T) {
 	root.await("bob offline after the grace period", isPresence(litecomv1.Presence_PRESENCE_OFFLINE))
 }
 
-func TestSendsAreRateLimited(t *testing.T) {
-	e := newEnv(t, chat.Config{SendRate: 1, SendBurst: 3})
+func TestSendsOverTheRateAreDelayedInOrder(t *testing.T) {
+	e := newEnv(t, chat.Config{SendRate: 20, SendBurst: 2})
 	root := e.connect("root", 0, false)
 	ch := root.createChannel("general", litecomv1.ChannelKind_CHANNEL_KIND_PUBLIC)
+	start := time.Now()
 	var ids []uint64
-	for i := range 5 {
-		ids = append(ids, root.send(post(ch, fmt.Sprint(i), "spam")))
+	for i := range 6 {
+		ids = append(ids, root.send(post(ch, fmt.Sprint(i), fmt.Sprint("burst ", i))))
 	}
-	limited := 0
+	var last int64
 	for _, id := range ids {
-		if root.reply(id).GetError().GetCode() == litecomv1.ErrorCode_ERROR_CODE_RATE_LIMITED {
-			limited++
+		ack := root.reply(id).GetSendAck()
+		if ack == nil || ack.GetSeq() <= last {
+			t.Fatalf("send %d: ack %v after seq %d", id, ack, last)
 		}
+		last = ack.GetSeq()
 	}
-	if limited != 2 {
-		t.Fatalf("%d of 5 sends were rate limited, want 2", limited)
+	// Two go through at once; the other four wait 50 ms each.
+	if elapsed := time.Since(start); elapsed < 180*time.Millisecond {
+		t.Fatalf("6 sends at 20/s with a burst of 2 took %v; they were not paced", elapsed)
 	}
 }
 

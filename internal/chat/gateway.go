@@ -116,8 +116,10 @@ func (s *Service) handshake(ctx context.Context, ws *websocket.Conn, json bool) 
 		return fail(err)
 	}
 
+	// Replay batches answer the Hello (same request_id), so a client can tell them from live
+	// events; the last has more=false, and is sent even when empty, to mark the end.
 	if !welcome.ResumeTruncated {
-		for after < head {
+		for {
 			evs, err := s.store.EventsSince(ctx, u.ID, after, replayBatch)
 			if err != nil {
 				return fail(err)
@@ -134,11 +136,9 @@ func (s *Service) handshake(ctx context.Context, ws *websocket.Conn, json bool) 
 				batch.Events = append(batch.Events, pe)
 				after = ev.Pos
 			}
-			if len(batch.Events) == 0 {
-				break
-			}
-			batch.More = after < head && len(evs) == replayBatch
-			if err := writeFrame(ctx, ws, json, &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_EventBatch{EventBatch: batch}}); err != nil {
+			batch.More = len(batch.Events) == replayBatch && after < head
+			frame := &litecomv1.ServerFrame{RequestId: first.GetRequestId(), Kind: &litecomv1.ServerFrame_EventBatch{EventBatch: batch}}
+			if err := writeFrame(ctx, ws, json, frame); err != nil {
 				return fail(err)
 			}
 			if !batch.More {
@@ -212,9 +212,13 @@ func (s *Service) readLoop(ctx context.Context, ws *websocket.Conn, c *conn, u s
 			c.reply(0, errorFrame(apierr.Invalid("malformed frame")))
 			continue
 		}
-		if f.GetSend() != nil && !limiter.Allow() {
-			c.reply(f.GetRequestId(), errorFrame(apierr.RateLimited))
-			continue
+		// Sends over the rate are delayed, not rejected. Rejecting one while accepting the next
+		// would let a client's messages overtake each other when it retries; waiting keeps them
+		// in order and pushes back on a flooding client through TCP.
+		if f.GetSend() != nil {
+			if err := limiter.Wait(ctx); err != nil {
+				return
+			}
 		}
 		if err := s.handle(ctx, c, u, &f); err != nil {
 			e := apierr.As(err)

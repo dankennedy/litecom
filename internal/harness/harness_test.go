@@ -1,0 +1,442 @@
+// Package harness is the phase 1 exit test (plan 002 §8): many real clients send, edit and delete
+// messages while the network is cut at random, acks are lost after commit, and the server
+// restarts; afterwards every client's history must equal the server's exactly.
+package harness
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"math/rand/v2"
+	"net"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/dankennedy/litecom/client"
+	litecomv1 "github.com/dankennedy/litecom/gen/litecom/v1"
+	"github.com/dankennedy/litecom/internal/auth"
+	"github.com/dankennedy/litecom/internal/chat"
+	"github.com/dankennedy/litecom/internal/server"
+	"github.com/dankennedy/litecom/internal/store"
+	"github.com/dankennedy/litecom/internal/store/sqlite"
+)
+
+var (
+	seed      = flag.Uint64("seed", 1, "random seed for the workload and faults; 0 picks one")
+	users     = flag.Int("users", 20, "number of clients")
+	perUser   = flag.Int("messages", 25, "messages each client posts")
+	restarts  = flag.Int("restarts", 2, "server restarts during the run")
+	lostAcks  = flag.Float64("lost-acks", 0.03, "fraction of appends after which every connection is cut before the ack")
+	cutEvery  = flag.Duration("cut-every", 60*time.Millisecond, "mean interval between random connection cuts")
+	converged = flag.Duration("converge-timeout", 90*time.Second, "how long clients get to catch up after the faults stop")
+)
+
+// lockedRand is a seeded source shared by goroutines.
+type lockedRand struct {
+	mu sync.Mutex
+	r  *rand.Rand
+}
+
+func (l *lockedRand) float() float64 { l.mu.Lock(); defer l.mu.Unlock(); return l.r.Float64() }
+func (l *lockedRand) intN(n int) int { l.mu.Lock(); defer l.mu.Unlock(); return l.r.IntN(n) }
+func (l *lockedRand) cut(p *proxy, frac float64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	p.cut(frac, l.r)
+}
+
+// node is one running server instance over the shared database file.
+type node struct {
+	store store.Store
+	chat  *chat.Service
+	http  *http.Server
+}
+
+type cluster struct {
+	t      *testing.T
+	dbPath string
+	proxy  *proxy
+	rng    *lockedRand
+	faults atomic.Bool
+	// Counters proving the faults happened.
+	restarted, ackCuts atomic.Int64
+	mu                 sync.Mutex
+	current            *node
+}
+
+func (c *cluster) start(ctx context.Context) error {
+	st, err := sqlite.Open(ctx, c.dbPath)
+	if err != nil {
+		return err
+	}
+	quiet := slog.New(slog.DiscardHandler)
+	a := auth.New(st, auth.Config{PublicURL: "http://harness", Log: quiet})
+	cs, err := chat.New(ctx, st, a, chat.Config{
+		Log:           quiet,
+		PresenceGrace: 50 * time.Millisecond,
+		// The hook runs after commit and before the ack: cutting every connection here is the
+		// "ack lost" case, whose retry must come back as a duplicate.
+		AfterAppend: func(store.Event) {
+			if c.faults.Load() && c.rng.float() < *lostAcks {
+				c.ackCuts.Add(1)
+				c.rng.cut(c.proxy, 1)
+			}
+		},
+	})
+	if err != nil {
+		return err
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{Handler: server.New(st, a, cs, quiet).Handler()}
+	go srv.Serve(ln)
+	c.mu.Lock()
+	c.current = &node{store: st, chat: cs, http: srv}
+	c.mu.Unlock()
+	c.proxy.setTarget(ln.Addr().String())
+	return nil
+}
+
+func (c *cluster) stop() {
+	c.mu.Lock()
+	n := c.current
+	c.mu.Unlock()
+	n.chat.Close()
+	n.http.Close()
+	n.store.Close()
+}
+
+func (c *cluster) restart(ctx context.Context) error {
+	c.restarted.Add(1)
+	c.stop()
+	return c.start(ctx)
+}
+
+func (c *cluster) store() store.Store {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.current.store
+}
+
+type participant struct {
+	name   string
+	id     int64
+	client *client.Client
+	sent   []string // client_msg_ids, in send order
+	failed atomic.Int64
+}
+
+func TestNoLossDuplicationOrReordering(t *testing.T) {
+	if testing.Short() {
+		t.Skip("fault-injection run")
+	}
+	s := *seed
+	if s == 0 {
+		s = rand.Uint64()
+	}
+	t.Logf("seed %d (rerun with -seed=%d; goroutine scheduling still varies between runs)", s, s)
+	rng := &lockedRand{r: rand.New(rand.NewPCG(s, s^0x9e3779b97f4a7c15))}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	p, err := newProxy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.close()
+	cl := &cluster{t: t, dbPath: filepath.Join(t.TempDir(), "litecom.db"), proxy: p, rng: rng}
+	if err := cl.start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { cl.stop() }()
+
+	parts := createAccounts(t, ctx, cl, *users)
+	url := "ws://" + p.addr() + "/v1/ws"
+	var runs sync.WaitGroup
+	for _, pt := range parts {
+		pt.client = client.New(client.Config{URL: url, Token: tokens[pt.name], JSON: pt.id%2 == 0,
+			OnSendFailed: func(id string, err error) {
+				pt.failed.Add(1)
+				t.Errorf("%s: send %s rejected: %v", pt.name, id, err)
+			}})
+		runs.Go(func() { pt.client.Run(ctx) })
+	}
+	defer runs.Wait()
+	defer cancel()
+
+	channels := setUpChannels(t, ctx, parts)
+
+	// Workload and faults run together.
+	cl.faults.Store(true)
+	var work sync.WaitGroup
+	for _, pt := range parts {
+		work.Go(func() { workload(ctx, pt, channels[pt.name], rng) })
+	}
+	faultsDone := make(chan struct{})
+	go func() {
+		defer close(faultsDone)
+		restartAt := map[int]bool{}
+		for i := range *restarts {
+			restartAt[3+i*5] = true
+		}
+		for tick := 0; ; tick++ {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(*cutEvery/2 + time.Duration(rng.intN(int(*cutEvery)))):
+			}
+			if !cl.faults.Load() {
+				return
+			}
+			if restartAt[tick] {
+				if err := cl.restart(ctx); err != nil {
+					t.Errorf("restart: %v", err)
+					return
+				}
+				continue
+			}
+			rng.cut(p, 0.3)
+		}
+	}()
+	work.Wait()
+	// Keep the faults going until every planned restart has happened and outboxes have had time
+	// to drain under them, then stop them and wait for convergence.
+	for cl.restarted.Load() < int64(*restarts) && ctx.Err() == nil {
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(500 * time.Millisecond)
+	cl.faults.Store(false)
+	<-faultsDone
+	t.Logf("faults: %d connections cut, all connections cut at %d lost-ack points, %d server restarts", p.cuts, cl.ackCuts.Load(), cl.restarted.Load())
+	if cl.restarted.Load() != int64(*restarts) || (*lostAcks > 0 && cl.ackCuts.Load() == 0) {
+		t.Fatal("the planned faults did not all happen; the run proves less than it claims")
+	}
+
+	waitCtx, waitCancel := context.WithTimeout(ctx, *converged)
+	defer waitCancel()
+	for _, pt := range parts {
+		if err := pt.client.WaitFor(waitCtx, func(v client.View) bool { return caughtUp(waitCtx, cl.store(), pt, v) }); err != nil {
+			pt.client.Inspect(func(v client.View) {
+				t.Fatalf("%s did not converge: %d pending, cursor %d", pt.name, v.Pending(), v.Cursor())
+			})
+		}
+	}
+	verify(t, ctx, cl.store(), parts)
+}
+
+var tokens = map[string]string{}
+
+func createAccounts(t *testing.T, ctx context.Context, cl *cluster, n int) []*participant {
+	t.Helper()
+	st := cl.store()
+	a := auth.New(st, auth.Config{Log: slog.New(slog.DiscardHandler)})
+	setup, err := a.PrepareSetup(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := a.Setup(ctx, &litecomv1.SetupRequest{SetupToken: setup, Username: "user00", Password: "long enough"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens["user00"] = root.Token
+	parts := []*participant{{name: "user00", id: root.User.ID}}
+	for i := 1; i < n; i++ {
+		name := fmt.Sprintf("user%02d", i)
+		inv, err := a.CreateInvite(ctx, root.User, name+"@example.com")
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := a.Register(ctx, &litecomv1.RegisterRequest{InviteToken: inv.Token, Username: name, Password: "long enough"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tokens[name] = res.Token
+		parts = append(parts, &participant{name: name, id: res.User.ID})
+	}
+	return parts
+}
+
+// request retries a request across reconnects; setup happens before faults start, but a
+// client may still be connecting.
+func request(ctx context.Context, c *client.Client, f *litecomv1.ClientFrame) (*litecomv1.ServerFrame, error) {
+	for {
+		r, err := c.Request(ctx, proto.CloneOf(f))
+		if !errors.Is(err, client.ErrNotConnected) {
+			return r, err
+		}
+	}
+}
+
+// setUpChannels creates three public channels everyone joins and a DM between each pair of
+// neighbours, returning the channels each participant posts in.
+func setUpChannels(t *testing.T, ctx context.Context, parts []*participant) map[string][]int64 {
+	t.Helper()
+	out := map[string][]int64{}
+	var public []int64
+	for i := range 3 {
+		r, err := request(ctx, parts[0].client, &litecomv1.ClientFrame{Kind: &litecomv1.ClientFrame_CreateChannel{CreateChannel: &litecomv1.CreateChannel{
+			Kind: litecomv1.ChannelKind_CHANNEL_KIND_PUBLIC, Name: fmt.Sprintf("room-%d", i),
+		}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		public = append(public, r.GetMembership().GetChannel().GetId())
+	}
+	for _, pt := range parts {
+		for _, ch := range public {
+			if _, err := request(ctx, pt.client, &litecomv1.ClientFrame{Kind: &litecomv1.ClientFrame_JoinChannel{JoinChannel: &litecomv1.JoinChannel{ChannelId: ch}}}); err != nil {
+				t.Fatalf("%s join: %v", pt.name, err)
+			}
+		}
+		out[pt.name] = slices.Clone(public)
+	}
+	for i, pt := range parts {
+		next := parts[(i+1)%len(parts)]
+		r, err := request(ctx, pt.client, &litecomv1.ClientFrame{Kind: &litecomv1.ClientFrame_OpenDirect{OpenDirect: &litecomv1.OpenDirect{UserIds: []int64{next.id}}}})
+		if err != nil {
+			t.Fatalf("%s open DM: %v", pt.name, err)
+		}
+		dm := r.GetMembership().GetChannel().GetId()
+		out[pt.name] = append(out[pt.name], dm)
+		out[next.name] = append(out[next.name], dm)
+	}
+	return out
+}
+
+// workload posts messages at random intervals and sometimes edits or deletes an acked one.
+func workload(ctx context.Context, pt *participant, channels []int64, rng *lockedRand) {
+	var deleted = map[string]bool{}
+	var posts []string
+	for i := range *perUser {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Duration(rng.intN(25)) * time.Millisecond):
+		}
+		ch := channels[rng.intN(len(channels))]
+		id := pt.client.Post(ch, fmt.Sprintf("%s message %d", pt.name, i))
+		pt.sent = append(pt.sent, id)
+		posts = append(posts, id)
+
+		if r := rng.float(); r < 0.3 && len(posts) > 1 {
+			target := posts[rng.intN(len(posts)-1)]
+			var ack *litecomv1.SendAck
+			pt.client.Inspect(func(v client.View) { ack = v.Ack(target) })
+			if ack == nil || deleted[target] {
+				continue
+			}
+			s := &litecomv1.Send{ChannelId: ack.GetChannelId()}
+			if r < 0.2 {
+				s.Body = &litecomv1.Send_MessageEdited{MessageEdited: &litecomv1.MessageEdited{TargetSeq: ack.GetSeq(), Text: fmt.Sprintf("%s edit %d", pt.name, i)}}
+			} else {
+				s.Body = &litecomv1.Send_MessageDeleted{MessageDeleted: &litecomv1.MessageDeleted{TargetSeq: ack.GetSeq()}}
+				deleted[target] = true
+			}
+			pt.sent = append(pt.sent, pt.client.Send(s))
+		}
+	}
+}
+
+func caughtUp(ctx context.Context, st store.Store, pt *participant, v client.View) bool {
+	if v.Pending() > 0 {
+		return false
+	}
+	chans, _, err := st.ChannelsForUser(ctx, pt.id)
+	if err != nil {
+		return false
+	}
+	for _, ch := range chans {
+		log := v.Log(ch.ID)
+		if len(log) == 0 || log[len(log)-1].GetSeq() != ch.LastSeq {
+			return false
+		}
+	}
+	return true
+}
+
+func verify(t *testing.T, ctx context.Context, st store.Store, parts []*participant) {
+	counts := map[string]int{} // author/client_msg_id -> stored events
+	logs := map[int64][]store.Event{}
+	users, _ := st.ListUsers(ctx)
+	seen := map[int64]bool{}
+	for _, u := range users {
+		chans, _, _ := st.ChannelsForUser(ctx, u.ID)
+		for _, ch := range chans {
+			if seen[ch.ID] {
+				continue
+			}
+			seen[ch.ID] = true
+			evs, err := st.Events(ctx, ch.ID, 0, 1_000_000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, ev := range evs {
+				if ev.Seq != int64(i+1) {
+					t.Fatalf("channel %d: event %d has seq %d", ch.ID, i, ev.Seq)
+				}
+				if ev.ClientMsgID != "" {
+					counts[fmt.Sprint(ev.AuthorID, "/", ev.ClientMsgID)]++
+				}
+			}
+			logs[ch.ID] = evs
+		}
+	}
+
+	total, duplicates := 0, 0
+	for _, pt := range parts {
+		if pt.failed.Load() > 0 {
+			t.Fatalf("%s had %d sends rejected", pt.name, pt.failed.Load())
+		}
+		for _, id := range pt.sent {
+			if n := counts[fmt.Sprint(pt.id, "/", id)]; n != 1 {
+				t.Fatalf("%s: message %s stored %d times", pt.name, id, n)
+			}
+		}
+		total += len(pt.sent)
+		pt.client.Inspect(func(v client.View) {
+			for _, id := range pt.sent {
+				if v.Ack(id).GetDuplicate() {
+					duplicates++
+				}
+			}
+			for _, chID := range v.Channels() {
+				local, server := v.Log(chID), logs[chID]
+				if len(local) != len(server) {
+					t.Fatalf("%s channel %d: %d events locally, %d on the server", pt.name, chID, len(local), len(server))
+				}
+				for i, ev := range local {
+					want, err := decode(server[i])
+					if err != nil {
+						t.Fatal(err)
+					}
+					if !proto.Equal(ev, want) {
+						t.Fatalf("%s channel %d seq %d differs:\n local  %v\n server %v", pt.name, chID, i+1, ev, want)
+					}
+				}
+			}
+		})
+	}
+	t.Logf("%d clients sent %d messages, edits and deletes across %d channels; all delivered exactly once, in order", len(parts), total, len(logs))
+	t.Logf("%d sends were retried after a lost ack and acknowledged as duplicates", duplicates)
+}
+
+func decode(ev store.Event) (*litecomv1.Event, error) {
+	var out litecomv1.Event
+	if err := proto.Unmarshal(ev.Payload, &out); err != nil {
+		return nil, err
+	}
+	out.ChannelId, out.Seq, out.Pos, out.AuthorId = ev.ChannelID, ev.Seq, ev.Pos, ev.AuthorID
+	out.CreatedUnixMs, out.ClientMsgId, out.ThreadRootSeq = ev.CreatedAt.UnixMilli(), ev.ClientMsgID, ev.ThreadRootSeq
+	return &out, nil
+}

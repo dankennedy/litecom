@@ -554,6 +554,11 @@ func (s *Store) EventBySeq(ctx context.Context, channelID, seq int64) (store.Eve
 	return ev, mapErr(err)
 }
 
+func (s *Store) EventByClientMsgID(ctx context.Context, authorID int64, clientMsgID string) (store.Event, error) {
+	ev, err := scanEvent(s.read.QueryRowContext(ctx, `SELECT `+eventCols+` FROM events WHERE author_id = ? AND client_msg_id = ?`, authorID, clientMsgID))
+	return ev, mapErr(err)
+}
+
 func (s *Store) Events(ctx context.Context, channelID, afterSeq int64, limit int) ([]store.Event, error) {
 	return s.queryEvents(ctx,
 		`SELECT `+eventCols+` FROM events WHERE channel_id = ? AND seq > ? ORDER BY seq LIMIT ?`, channelID, afterSeq, limit)
