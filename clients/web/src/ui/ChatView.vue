@@ -117,6 +117,7 @@ onBeforeUnmount(() => {
     <Sidebar :client="client" :selected="selected" :token="session.token" :is-admin="isAdmin" @select="select" @dialog="dialog = $event" @sign-out="signOut()" @threads="(thread = null), (searchQuery = null), (list = { kind: 'threads' })" />
     <main>
       <div class="toolbar">
+        <div id="channel-title" class="channel-title"></div>
         <form class="searchbar" role="search" @submit.prevent="runSearch">
           <input v-model="searchInput" type="search" :placeholder="strings.searchPlaceholder" :aria-label="strings.search" />
         </form>

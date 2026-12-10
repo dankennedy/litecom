@@ -211,7 +211,12 @@ label.button { display: inline-block; border: 1px solid var(--border); backgroun
 /* Search */
 /* Top toolbar: search, then the open channel's controls, all one height. */
 .toolbar { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1rem; border-bottom: 1px solid var(--border); }
-.searchbar { flex: 1 1 18rem; max-width: 28rem; }
+.channel-title { display: flex; align-items: baseline; gap: 0.6rem; min-width: 0; flex: 0 1 auto; }
+.channel-title h1 { font-size: 1.05rem; margin: 0; white-space: nowrap; }
+.channel-title .topic { color: var(--fg-muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 32rem; }
+.channel-title .topic > * { display: inline; margin: 0; }
+.channel-title .topic > * + *::before { content: ' · '; }
+.searchbar { flex: 1 1 14rem; max-width: 24rem; }
 .channel-tools { display: flex; gap: 0.5rem; margin-left: auto; }
 .toolbar input, .toolbar select, .toolbar button { height: 2rem; font-size: 0.85rem; padding: 0 0.6rem; width: auto; box-sizing: border-box; }
 .toolbar .searchbar input { width: 100%; }

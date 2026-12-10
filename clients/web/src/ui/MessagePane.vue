@@ -35,6 +35,12 @@ const ch = computed(() => {
   void state.tick
   return props.client.channels.get(props.channelId)
 })
+// The topic and retention note, as plain text for the tooltip when the line is cut short.
+const subtitle = computed(() => {
+  const info = ch.value?.membership.channel
+  return [info?.topic, info?.retentionDays ? strings.keptFor(info.retentionDays) : ''].filter(Boolean).join(' · ')
+})
+
 const title = computed(() => {
   const info = ch.value?.membership.channel
   if (!info) return ''
@@ -128,14 +134,14 @@ function setLevel(e: globalThis.Event) {
 
 <template>
   <section v-if="ch" class="pane">
-    <header class="pane-header">
-      <div>
-        <h1>{{ title }}</h1>
-        <Markdown v-if="ch.membership.channel?.topic" class="topic" :text="ch.membership.channel.topic" />
-        <p v-if="ch.membership.channel?.retentionDays" class="topic">{{ strings.keptFor(ch.membership.channel.retentionDays) }}</p>
+    <!-- The channel's name, topic and controls sit in the top toolbar, around search. -->
+    <Teleport defer to="#channel-title">
+      <h1>{{ title }}</h1>
+      <div v-if="subtitle" class="topic" :title="subtitle">
+        <Markdown v-if="ch.membership.channel?.topic" :text="ch.membership.channel.topic" />
+        <span v-if="ch.membership.channel?.retentionDays">{{ strings.keptFor(ch.membership.channel.retentionDays) }}</span>
       </div>
-    </header>
-    <!-- The channel's controls sit in the top toolbar, beside search. -->
+    </Teleport>
     <Teleport defer to="#channel-tools">
       <button :title="strings.pinnedMessages" @click="emit('pins')">📌 {{ strings.pinned }}</button>
       <select v-if="isAdmin && ch.membership.channel?.kind !== ChannelKind.DIRECT" :value="ch.membership.channel?.retentionDays ?? 0" :title="strings.keepFor" :aria-label="strings.keepFor" @change="setRetention">
