@@ -4,6 +4,8 @@ package litecom.v1;
 
 // REST bodies for /v1/integrations/*. Admins only.
 
+import "litecom/v1/types.proto";
+
 // An extension slash command: litecom POSTs invocations to url, signed with the secret.
 message ExtensionCommand {
   int64 id = 1;
@@ -91,3 +93,21 @@ message ListOutgoingWebhooksResponse {
 }
 
 // DELETE /v1/integrations/incoming/{id} and /v1/integrations/outgoing/{id} return an empty body.
+
+// POST /v1/integrations/bots creates a bot account; POST /v1/integrations/bots/{id}/token
+// replaces its token (revoking the old one); DELETE /v1/integrations/bots/{id}/token revokes it.
+// A bot signs in by sending its token as the session token, over WebSocket or REST.
+message CreateBotRequest {
+  string name = 1;
+}
+
+message BotTokenResponse {
+  User bot = 1;
+  // Shown once. It does not expire; revoke or replace it if it leaks.
+  string token = 2;
+}
+
+// GET /v1/integrations/bots
+message ListBotsResponse {
+  repeated User bots = 1;
+}

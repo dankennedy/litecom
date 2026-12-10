@@ -122,13 +122,17 @@ export interface Integration {
 const authed = (token: string) => ({ Authorization: `Bearer ${token}`, Accept: 'application/json' })
 
 export const integrations = {
-  async list(token: string, kind: 'incoming' | 'outgoing' | 'commands'): Promise<Integration[]> {
+  async list(token: string, kind: 'incoming' | 'outgoing' | 'commands' | 'bots'): Promise<Integration[]> {
     const r = await fetch(`/v1/integrations/${kind}`, { headers: authed(token) })
     if (!r.ok) return []
-    const body = (await r.json()) as { webhooks?: Integration[]; commands?: Integration[] }
-    return body.webhooks ?? body.commands ?? []
+    const body = (await r.json()) as { webhooks?: Integration[]; commands?: Integration[]; bots?: (Integration & { displayName: string; username: string })[] }
+    return body.webhooks ?? body.commands ?? body.bots?.map((b) => ({ ...b, name: `${b.displayName} (@${b.username})` })) ?? []
   },
-  create: <T>(token: string, kind: 'incoming' | 'outgoing' | 'commands', body: unknown) => call<T>(`/v1/integrations/${kind}`, body, token),
+  botToken: (token: string, id: string, revoke: boolean) =>
+    fetch(`/v1/integrations/bots/${id}/token`, { method: revoke ? 'DELETE' : 'POST', headers: authed(token) }).then(async (r) =>
+      r.status === 200 ? ((await r.json()) as { token: string }).token : '',
+    ),
+  create: <T>(token: string, kind: 'incoming' | 'outgoing' | 'commands' | 'bots', body: unknown) => call<T>(`/v1/integrations/${kind}`, body, token),
   remove: (token: string, kind: 'incoming' | 'outgoing' | 'commands', id: string) =>
     fetch(`/v1/integrations/${kind}/${id}`, { method: 'DELETE', headers: authed(token) }),
 }

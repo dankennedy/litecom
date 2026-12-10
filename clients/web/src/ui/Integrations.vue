@@ -9,9 +9,9 @@ import { state } from './store'
 
 const props = defineProps<{ client: LitecomClient; token: string }>()
 const emit = defineEmits<{ close: [] }>()
-type Kind = 'incoming' | 'outgoing' | 'commands'
+type Kind = 'incoming' | 'outgoing' | 'commands' | 'bots'
 
-const lists = ref<Record<Kind, Integration[]>>({ incoming: [], outgoing: [], commands: [] })
+const lists = ref<Record<Kind, Integration[]>>({ incoming: [], outgoing: [], commands: [], bots: [] })
 const secret = ref('')
 const error = ref('')
 
@@ -25,13 +25,17 @@ const channels = computed(() => {
 const channelName = (id?: string) => (id && id !== '0' ? `#${channels.value.find((c) => String(c.id) === id)?.name ?? id}` : strings.allPublic)
 
 async function load() {
-  for (const k of ['incoming', 'outgoing', 'commands'] as Kind[]) lists.value[k] = await integrations.list(props.token, k)
+  for (const k of ['incoming', 'outgoing', 'commands', 'bots'] as Kind[]) lists.value[k] = await integrations.list(props.token, k)
 }
 onMounted(load)
 
 const incoming = ref({ name: '', channelId: '' })
 const outgoing = ref({ name: '', channelId: '0', url: '', triggers: '' })
 const command = ref({ name: '', url: '', description: '' })
+const botName = ref('')
+async function botToken(id: string, revoke: boolean) {
+  secret.value = await integrations.botToken(props.token, id, revoke)
+}
 
 async function create(kind: Kind, body: unknown, reveal: (r: Record<string, string>) => string) {
   error.value = ''
@@ -43,7 +47,7 @@ async function create(kind: Kind, body: unknown, reveal: (r: Record<string, stri
   }
 }
 
-async function remove(kind: Kind, id: string) {
+async function remove(kind: Exclude<Kind, 'bots'>, id: string) {
   await integrations.remove(props.token, kind, id)
   await load()
 }
@@ -109,6 +113,22 @@ async function remove(kind: Kind, id: string) {
       <label>{{ strings.commandName }}<input v-model="command.name" required pattern="/?[a-z0-9][a-z0-9_-]{0,31}" /></label>
       <label>{{ strings.receiverUrl }}<input v-model="command.url" type="url" required /></label>
       <label>{{ strings.description }}<input v-model="command.description" /></label>
+      <button type="submit">{{ strings.create }}</button>
+    </form>
+
+    <h3>{{ strings.bots }}</h3>
+    <p class="muted">{{ strings.botsIntro }}</p>
+    <ul class="choices">
+      <li v-for="b in lists.bots" :key="b.id">
+        <span>{{ b.name }}</span>
+        <span>
+          <button @click="botToken(b.id, false)">{{ strings.newToken }}</button>
+          <button @click="botToken(b.id, true)">{{ strings.revoke }}</button>
+        </span>
+      </li>
+    </ul>
+    <form @submit.prevent="create('bots', { name: botName }, (r) => r.token)">
+      <label>{{ strings.channelName }}<input v-model="botName" required maxlength="64" /></label>
       <button type="submit">{{ strings.create }}</button>
     </form>
   </Modal>

@@ -77,6 +77,11 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /v1/integrations/outgoing", s.listWebhooks(store.WebhookOutgoing))
 		mux.HandleFunc("DELETE /v1/integrations/outgoing/{id}", s.deleteWebhook(store.WebhookOutgoing))
 		mux.HandleFunc("POST /hooks/{token}", s.postHook)
+		mux.HandleFunc("POST /hooks/response/{token}", s.respond)
+		mux.HandleFunc("POST /v1/integrations/bots", s.createBot)
+		mux.HandleFunc("GET /v1/integrations/bots", s.listBots)
+		mux.HandleFunc("POST /v1/integrations/bots/{id}/token", s.botToken)
+		mux.HandleFunc("DELETE /v1/integrations/bots/{id}/token", s.botToken)
 	}
 	if s.passkeys != nil {
 		mux.HandleFunc("POST /v1/passkeys/register/begin", s.passkeyRegisterBegin)

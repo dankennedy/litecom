@@ -145,6 +145,16 @@ it posts in.
   per delivery however many times it is retried. Bot messages are never delivered, so integrations
   cannot loop through each other.
 
+## Bots and delayed command responses
+
+- **Bot accounts** (admins, `/v1/integrations/bots`) sign in with a token that does not expire and
+  use the same WebSocket and REST protocol as people. Replacing or revoking a token disconnects
+  anything using the old one. Bots cannot sign in with a password.
+- **`response_url`:** extension commands receive a `response_url` form field. POSTing
+  `{"response_type": "in_channel" | "ephemeral", "text", "attachments"}` to it posts a follow-up
+  (as the user who ran the command) or shows it to them alone, up to five times within 30 minutes.
+  The URLs live in server memory, so a restart ends them.
+
 ## Signed requests to integrations
 
 Every request litecom sends to an integration carries `X-Litecom-Request-Timestamp` (Unix

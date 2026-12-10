@@ -152,7 +152,7 @@ func (s *Service) Login(ctx context.Context, req *litecomv1.LoginRequest, remote
 	case err != nil:
 		return Result{}, err
 	}
-	if !VerifyPassword(u.PasswordHash, req.GetPassword()) {
+	if u.Role == store.RoleBot || !VerifyPassword(u.PasswordHash, req.GetPassword()) {
 		return Result{}, apierr.New(litecomv1.ErrorCode_ERROR_CODE_UNAUTHENTICATED, "wrong username or password")
 	}
 	return s.startSession(ctx, u)
@@ -220,16 +220,39 @@ func (s *Service) Authenticate(ctx context.Context, token string) (store.User, e
 		_ = s.store.DeleteSession(ctx, hash)
 		return store.User{}, apierr.Unauthenticated
 	}
-	if now.Sub(sess.LastUsedAt) >= touchInterval {
-		if err := s.store.TouchSession(ctx, hash, now, now.Add(SessionLifetime)); err != nil {
-			s.log.Warn("could not extend session", "user_id", sess.UserID, "error", err)
-		}
-	}
 	u, err := s.store.UserByID(ctx, sess.UserID)
 	if errors.Is(err, store.ErrNotFound) {
 		return store.User{}, apierr.Unauthenticated
 	}
-	return u, err
+	if err != nil {
+		return store.User{}, err
+	}
+	// Bot tokens do not expire, so they are never "extended" to a 30-day expiry.
+	if u.Role != store.RoleBot && now.Sub(sess.LastUsedAt) >= touchInterval {
+		if err := s.store.TouchSession(ctx, hash, now, now.Add(SessionLifetime)); err != nil {
+			s.log.Warn("could not extend session", "user_id", sess.UserID, "error", err)
+		}
+	}
+	return u, nil
+}
+
+// botTokenExpiry is far enough away to mean "never" while keeping the session model unchanged.
+var botTokenExpiry = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
+
+// IssueBotToken revokes a bot's existing tokens and returns a new one that does not expire.
+func (s *Service) IssueBotToken(ctx context.Context, bot store.User) (string, error) {
+	if bot.Role != store.RoleBot {
+		return "", apierr.Invalid("only bot accounts have tokens")
+	}
+	if err := s.store.DeleteSessionsForUser(ctx, bot.ID); err != nil {
+		return "", err
+	}
+	token, hash := NewToken()
+	now := s.now()
+	if err := s.store.CreateSession(ctx, store.Session{TokenHash: hash, UserID: bot.ID, CreatedAt: now, LastUsedAt: now, ExpiresAt: botTokenExpiry}); err != nil {
+		return "", err
+	}
+	return token, nil
 }
 
 func (s *Service) Logout(ctx context.Context, token string) error {
