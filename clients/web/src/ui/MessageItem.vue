@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import type { LitecomClient } from '../core/client'
 import type { MessageView } from '../core/fold'
 import { UserRole } from '../gen/litecom/v1/types_pb'
 import { strings } from '../strings'
 import Avatar from './Avatar.vue'
 import Markdown from './Markdown.vue'
+import RichEditor from './editor/RichEditor.vue'
 import { shortcode } from './markdown'
 import { displayName } from './store'
 
@@ -31,32 +32,9 @@ const time = computed(() => new Date(props.msg.createdAt).toLocaleTimeString([],
 const fullTime = computed(() => new Date(props.msg.createdAt).toLocaleString())
 const showPicker = ref(false)
 
-const draft = ref('')
-const editor = ref<HTMLTextAreaElement>()
-watch(
-  () => props.editing,
-  async (on) => {
-    if (!on) return
-    draft.value = props.msg.text
-    await nextTick()
-    editor.value?.focus()
-  },
-  { immediate: true },
-)
-
-function saveEdit() {
-  const text = draft.value.trim()
-  if (text && text !== props.msg.text) props.client.edit(props.channelId, props.msg.seq, text)
+function saveEdit(markdown: string) {
+  if (markdown && markdown !== props.msg.text) props.client.edit(props.channelId, props.msg.seq, markdown)
   emit('edit', null)
-}
-
-function onEditKey(e: KeyboardEvent) {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault()
-    saveEdit()
-  } else if (e.key === 'Escape') {
-    emit('edit', null)
-  }
 }
 
 function toggle(emoji: string) {
@@ -105,7 +83,7 @@ const reactions = computed(() =>
       </header>
       <p v-if="msg.deleted" class="muted">{{ strings.deleted }}</p>
       <div v-else-if="editing" class="edit">
-        <textarea ref="editor" v-model="draft" rows="2" :placeholder="strings.editPlaceholder" @keydown="onEditKey" @blur="emit('edit', null)" />
+        <RichEditor :client="client" :placeholder="strings.editPlaceholder" :initial="msg.text" mode="edit" @submit="saveEdit" @cancel="emit('edit', null)" />
       </div>
       <template v-else>
         <div :class="{ action: msg.action }">

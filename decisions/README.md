@@ -20,3 +20,4 @@ Format: Status, Date, Context, Decision, Consequences. Keep each short.
 | 0011 | [Slack-style threads](./0011-slack-style-threads.md) | Accepted |
 | 0012 | [Vue 3 for the web client](./0012-vue-web-client.md) | Accepted |
 | 0013 | [Clients grouped under clients/](./0013-client-layout.md) | Accepted |
+| 0014 | [A format-as-you-type message editor](./0014-rich-editor.md) | Accepted |

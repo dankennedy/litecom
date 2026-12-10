@@ -14,6 +14,7 @@ export type Block =
   | { t: 'pre'; lang: string; text: string }
   | { t: 'quote'; blocks: Block[] }
   | { t: 'ul' | 'ol'; items: Inline[][] }
+  | { t: 'hr' }
 
 const emoji: Record<string, string> = {
   '+1': '👍', thumbsup: '👍', thumbs_up: '👍', '-1': '👎', smile: '😄', grin: '😁', joy: '😂', wink: '😉',
@@ -36,7 +37,11 @@ export function safeHref(url: string): string | null {
   }
 }
 
+// Characters a backslash makes literal, so text can contain them without becoming formatting.
+export const ESCAPABLE = '\\`*_~[]()>#+-.!|@:'
+
 const inlineRules: { re: RegExp; make: (m: RegExpExecArray) => Inline }[] = [
+  { re: /\\([\\`*_~[\]()>#+\-.!|@:])/, make: (m) => ({ t: 'text', text: m[1] }) },
   { re: /`([^`\n]+)`/, make: (m) => ({ t: 'code', text: m[1] }) },
   { re: /\*\*(?=\S)([\s\S]*?\S)\*\*/, make: (m) => ({ t: 'strong', children: parseInline(m[1]) }) },
   { re: /~~(?=\S)([\s\S]*?\S)~~/, make: (m) => ({ t: 'del', children: parseInline(m[1]) }) },
@@ -77,7 +82,12 @@ export function parseInline(text: string): Inline[] {
     out.push(best.make(best.m))
     rest = rest.slice(best.index + best.m[0].length)
   }
-  return out
+  return out.reduce<Inline[]>((acc, n) => {
+    const last = acc[acc.length - 1]
+    if (n.t === 'text' && last?.t === 'text') last.text += n.text
+    else acc.push(n.t === 'text' ? { ...n } : n)
+    return acc
+  }, [])
 }
 
 export function parseBlocks(text: string): Block[] {
@@ -96,6 +106,11 @@ export function parseBlocks(text: string): Block[] {
       const body: string[] = []
       for (i++; i < lines.length && !/^```\s*$/.test(lines[i]); i++) body.push(lines[i])
       blocks.push({ t: 'pre', lang: fence[1], text: body.join('\n') })
+      continue
+    }
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+      endPara()
+      blocks.push({ t: 'hr' })
       continue
     }
     if (/^>\s?/.test(line)) {

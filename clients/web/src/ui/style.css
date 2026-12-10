@@ -137,10 +137,29 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .ephemeral { margin: 0.3rem 1rem 0.3rem 4rem; padding: 0.4rem 0.6rem; background: var(--accent-soft); border-radius: 6px; }
 .edit textarea { min-height: 3rem; }
 
-/* Composer */
+/* Composer and editor */
 .composer { position: relative; padding: 0 1rem 0.8rem; }
-.composer textarea { min-height: 2.6rem; max-height: 12rem; field-sizing: content; }
-.suggestions { position: absolute; bottom: 100%; left: 1rem; right: 1rem; list-style: none; margin: 0; padding: 0.25rem; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 16px #0002; }
+hr { border: none; border-top: 1px solid var(--border); margin: 0.5rem 0; }
+.rich-editor { position: relative; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.rich-editor:focus-within { border-color: var(--accent); }
+.rich-editor .editor-body { max-height: 14rem; overflow-y: auto; }
+.rich-editor .ProseMirror { padding: 0.5rem 0.7rem; min-height: 2.4rem; outline: none; }
+.rich-editor .ProseMirror p { margin: 0; }
+.rich-editor .ProseMirror ul, .rich-editor .ProseMirror ol { margin: 0.2rem 0; padding-left: 1.4rem; }
+.rich-editor .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--fg-muted); float: left; height: 0; pointer-events: none; }
+.rich-editor .toolbar { display: flex; align-items: center; gap: 0.1rem; padding: 0.15rem 0.35rem; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.rich-editor .toolbar .icon { font-size: 0.85rem; min-width: 1.8rem; color: var(--fg-muted); }
+.rich-editor .toolbar .icon.on { background: var(--accent-soft); color: var(--accent); }
+.rich-editor .toolbar .bold { font-weight: 700; }
+.rich-editor .toolbar .italic { font-style: italic; }
+.rich-editor .toolbar .strike { text-decoration: line-through; }
+.rich-editor .toolbar .spacer { flex: 1; }
+.rich-editor .toolbar .primary, .card button[type='submit'] { background: var(--accent); color: #fff; border: none; }
+.rich-editor .toolbar .send { padding: 0.2rem 0.7rem; }
+.rich-editor .link-input { display: flex; gap: 0.4rem; padding: 0.4rem; border-top: 1px solid var(--border); }
+.rich-editor .emoji-grid { display: grid; grid-template-columns: repeat(12, 1fr); padding: 0.3rem; border-top: 1px solid var(--border); }
+.rich-editor.edit { margin-top: 0.2rem; }
+.suggestions { position: absolute; bottom: 100%; left: 0; right: 0; z-index: 3; list-style: none; margin: 0; padding: 0.25rem; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 16px #0002; }
 .suggestions li { padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; }
 .suggestions li.active { background: var(--accent-soft); }
 

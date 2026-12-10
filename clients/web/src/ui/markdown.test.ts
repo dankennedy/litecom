@@ -22,7 +22,7 @@ describe('markdown', () => {
   })
 
   it('only links http, https and mailto', () => {
-    expect(parseInline('[x](javascript:alert(1))')).toEqual([{ t: 'text', text: '[x](javascript:alert(1)' }, { t: 'text', text: ')' }])
+    expect(parseInline('[x](javascript:alert(1))')).toEqual([{ t: 'text', text: '[x](javascript:alert(1))' }])
     expect(parseInline('[site](https://example.com/a)')).toEqual([{ t: 'link', href: 'https://example.com/a', children: [{ t: 'text', text: 'site' }] }])
     expect(parseInline('see https://example.com/x.')).toEqual([
       { t: 'text', text: 'see ' },
@@ -39,8 +39,16 @@ describe('markdown', () => {
     expect(parseInline('hi @Bob, mail me@example.com :tada:')).toEqual([
       { t: 'text', text: 'hi ' },
       { t: 'mention', name: 'bob' },
-      { t: 'text', text: ', mail me@example.com ' },
-      { t: 'text', text: '🎉' },
+      { t: 'text', text: ', mail me@example.com 🎉' },
+    ])
+  })
+
+  it('honours backslash escapes and dividers', () => {
+    expect(parseInline('\\*not em\\* \\@bob')).toEqual([{ t: 'text', text: '*not em* @bob' }])
+    expect(parseBlocks('a\n---\nb')).toEqual([
+      { t: 'p', lines: [[{ t: 'text', text: 'a' }]] },
+      { t: 'hr' },
+      { t: 'p', lines: [[{ t: 'text', text: 'b' }]] },
     ])
   })
 
