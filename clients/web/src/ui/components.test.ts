@@ -22,6 +22,7 @@ function fakeClient(extra: Partial<LitecomClient> = {}) {
     edit: vi.fn(),
     remove: vi.fn(),
     runCommand: vi.fn(async () => {}),
+    typing: vi.fn(),
     loadCommands: vi.fn(async () => []),
     ...extra,
   } as unknown as LitecomClient
@@ -30,7 +31,7 @@ function fakeClient(extra: Partial<LitecomClient> = {}) {
 function message(over: Partial<MessageView> = {}): MessageView {
   return {
     kind: 'message', seq: 5n, authorId: 2n, createdAt: Date.now(), clientMsgId: 'x', text: 'hello', action: false, senderName: '',
-    attachments: [], threadRootSeq: 0n, edited: false, deleted: false, reactions: new Map(), replyCount: 0, lastReplyAt: 0, ...over,
+    attachments: [], threadRootSeq: 0n, alsoInChannel: false, edited: false, deleted: false, reactions: new Map(), replyCount: 0, lastReplyAt: 0, ...over,
   }
 }
 
@@ -58,7 +59,7 @@ describe('Composer', () => {
     const { client, w, editor, press } = setup()
     editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ship ' }, { type: 'text', text: 'it', marks: [{ type: 'bold' }] }, { type: 'text', text: ' 2*3' }] }] })
     press('Enter')
-    expect(client.post).toHaveBeenCalledWith(7n, 'ship **it** 2\\*3', 0n)
+    expect(client.post).toHaveBeenCalledWith(7n, 'ship **it** 2\\*3', 0n, false)
     expect(editor.isEmpty).toBe(true)
     w.unmount()
   })
@@ -71,7 +72,7 @@ describe('Composer', () => {
     expect(client.post).not.toHaveBeenCalled()
     expect(editor.getJSON().content?.[0].content).toHaveLength(2) // a new, empty item
     press('Enter', { ctrlKey: true })
-    expect(client.post).toHaveBeenCalledWith(7n, '- one', 4n) // the new, empty item is not sent
+    expect(client.post).toHaveBeenCalledWith(7n, '- one', 4n, false) // the new, empty item is not sent
     w.unmount()
   })
 
@@ -91,7 +92,7 @@ describe('Composer', () => {
     editor.commands.selectAll()
     await w.find('button.bold').trigger('click')
     await w.find('button.send').trigger('click')
-    expect(client.post).toHaveBeenCalledWith(7n, '**loud**', 0n)
+    expect(client.post).toHaveBeenCalledWith(7n, '**loud**', 0n, false)
     w.unmount()
   })
 })

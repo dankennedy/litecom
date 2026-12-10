@@ -3,6 +3,7 @@ package chat
 import (
 	"sync"
 	"sync/atomic"
+	"time"
 
 	litecomv1 "github.com/dankennedy/litecom/gen/litecom/v1"
 )
@@ -21,6 +22,9 @@ type conn struct {
 	queue     chan outbound
 	// replayedTo is the head_pos the resume replay covered; set before the writer starts.
 	replayedTo int64
+
+	mu      sync.Mutex
+	typedAt map[[2]int64]time.Time // last typing report per channel and thread
 
 	closeOnce sync.Once
 	closed    chan struct{}

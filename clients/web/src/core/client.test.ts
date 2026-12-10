@@ -121,6 +121,16 @@ describe('LitecomClient against litecomd', () => {
     await until(bob, () => bob.messages(ch).find((x) => x.seq === seq)?.deleted === true, 'delete')
   })
 
+  it('shows who is typing until their message arrives', async () => {
+    const root = connect('root')
+    const bob = connect('bob')
+    const ch = await sharedChannel(root, bob)
+    root.typing(ch)
+    await until(bob, () => bob.typingUsers(ch).length === 1, 'typing indicator')
+    root.post(ch, 'done typing')
+    await until(bob, () => texts(bob, ch).includes('done typing') && bob.typingUsers(ch).length === 0, 'indicator cleared by the message')
+  })
+
   it('signs out on an invalid session', async () => {
     const c = connect('root', undefined, 'not-a-token')
     await until(c, () => c.status === 'signedOut', 'signed out')

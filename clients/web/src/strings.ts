@@ -60,6 +60,21 @@ export const strings = {
   thread: 'Thread',
   close: 'Close',
 
+  // Typing, status and threads
+  typing: (names: string[]) =>
+    names.length === 1 ? `${names[0]} is typing…` : names.length === 2 ? `${names[0]} and ${names[1]} are typing…` : 'Several people are typing…',
+  status: 'Status',
+  statusEmoji: 'Emoji',
+  statusText: 'What’s your status?',
+  clearAfter: 'Clear after',
+  neverClear: 'Don’t clear',
+  oneHour: '1 hour',
+  fourHours: '4 hours',
+  today: 'Today',
+  clearStatus: 'Clear status',
+  alsoSendTo: (where: string) => `Also send to ${where}`,
+  repliedInThread: 'replied in a thread',
+
   // Editor
   formatting: 'Formatting',
   emoji: 'Emoji',

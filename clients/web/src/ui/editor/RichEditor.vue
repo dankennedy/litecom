@@ -14,7 +14,7 @@ import { fromMarkdown, toMarkdown } from './convert'
 // A format-as-you-type message editor. It reads and writes the protocol's Markdown subset
 // (convert.ts), so messages stay plain Markdown on the wire.
 const props = withDefaults(defineProps<{ client: LitecomClient; placeholder: string; initial?: string; mode?: 'compose' | 'edit' }>(), { initial: '', mode: 'compose' })
-const emit = defineEmits<{ submit: [markdown: string, plain: string]; cancel: []; editLast: [] }>()
+const emit = defineEmits<{ submit: [markdown: string, plain: string]; cancel: []; editLast: []; typing: [] }>()
 
 interface Item {
   id: string
@@ -127,6 +127,9 @@ const Keys = Extension.create({
 
 const editor = useEditor({
   content: props.initial ? fromMarkdown(props.initial) : '',
+  onUpdate: ({ editor: e }) => {
+    if (!e.isEmpty && props.mode === 'compose') emit('typing')
+  },
   autofocus: 'end',
   extensions: [
     StarterKit.configure({

@@ -66,6 +66,8 @@ type Config struct {
 	// delivery: how often to look for due deliveries, the first retry delay (doubling each
 	// attempt up to the maximum), and when to give up (default 1 s, 5 s, 1 h, 24 h; Q-32).
 	OutboxPoll, OutboxBaseDelay, OutboxMaxDelay, OutboxGiveUp time.Duration
+	// StatusSweep is how often expired custom statuses are cleared (default 1 minute).
+	StatusSweep time.Duration
 	// GiphyAPIKey enables /giphy; GiphyBaseURL defaults to https://api.giphy.com.
 	GiphyAPIKey  string
 	GiphyBaseURL string
@@ -121,6 +123,7 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	cfg.OutboxBaseDelay = cmp.Or(cfg.OutboxBaseDelay, 5*time.Second)
 	cfg.OutboxMaxDelay = cmp.Or(cfg.OutboxMaxDelay, time.Hour)
 	cfg.OutboxGiveUp = cmp.Or(cfg.OutboxGiveUp, 24*time.Hour)
+	cfg.StatusSweep = cmp.Or(cfg.StatusSweep, time.Minute)
 	svc := &Service{
 		store: s, auth: a, hub: newHub(cfg.PresenceGrace), log: cfg.Log, cfg: cfg,
 		work: make(chan func()), stop: make(chan struct{}), stopped: make(chan struct{}),
@@ -138,6 +141,7 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	}
 	go svc.sequence()
 	go svc.dispatch()
+	go svc.expireStatuses()
 	return svc, nil
 }
 
@@ -336,6 +340,9 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 			if err := checkText(mp.GetText()); err != nil {
 				return err
 			}
+		}
+		if mp.GetAlsoInChannel() && req.GetThreadRootSeq() == 0 {
+			return apierr.Invalid("also_in_channel is for thread replies")
 		}
 		if root := req.GetThreadRootSeq(); root != 0 {
 			if _, err := s.liveTarget(ctx, n.ChannelID, root); err != nil {
@@ -805,6 +812,57 @@ func (s *Service) listUsers(ctx context.Context) (*litecomv1.ServerFrame, error)
 	return &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_UserList{UserList: list}}, nil
 }
 
+// typing tells the channel's other members that the user is typing. It is not stored or
+// sequenced; each connection may report it at most every two seconds per channel.
+func (s *Service) typing(c *conn, u store.User, req *litecomv1.SetTyping) error {
+	if err := s.requireMember(req.GetChannelId(), u.ID); err != nil {
+		return err
+	}
+	now := time.Now()
+	key := [2]int64{req.GetChannelId(), req.GetThreadRootSeq()}
+	c.mu.Lock()
+	if c.typedAt == nil {
+		c.typedAt = map[[2]int64]time.Time{}
+	}
+	recent := now.Sub(c.typedAt[key]) < 2*time.Second
+	if !recent {
+		c.typedAt[key] = now
+	}
+	c.mu.Unlock()
+	if recent {
+		return nil
+	}
+	frame := &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_TypingChanged{TypingChanged: &litecomv1.TypingChanged{
+		ChannelId: req.GetChannelId(), ThreadRootSeq: req.GetThreadRootSeq(), UserId: u.ID,
+	}}}
+	for _, uid := range s.hub.memberIDs(req.GetChannelId()) {
+		if uid != u.ID {
+			s.hub.sendToUser(uid, frame, nil)
+		}
+	}
+	return nil
+}
+
+// expireStatuses clears custom statuses as they expire and tells everyone.
+func (s *Service) expireStatuses() {
+	t := time.NewTicker(s.cfg.StatusSweep)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.stop:
+			return
+		case <-t.C:
+			users, err := s.store.ClearExpiredStatuses(context.Background(), time.Now())
+			if err != nil {
+				s.log.Debug("status sweep failed", "error", err)
+			}
+			for _, u := range users {
+				s.UserUpdated(u)
+			}
+		}
+	}
+}
+
 // UserUpdated tells every connection about a changed profile or avatar.
 func (s *Service) UserUpdated(u store.User) {
 	s.hub.broadcast(&litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_UserUpdated{UserUpdated: &litecomv1.UserUpdated{User: UserProto(u)}}})
@@ -812,12 +870,31 @@ func (s *Service) UserUpdated(u store.User) {
 
 func (s *Service) updateProfile(ctx context.Context, c *conn, requestID uint64, u store.User, req *litecomv1.UpdateProfile) error {
 	name := strings.TrimSpace(req.GetDisplayName())
-	if name == "" || utf8.RuneCountInString(name) > 64 {
+	if utf8.RuneCountInString(name) > 64 {
 		return apierr.Invalid("display names are 1 to 64 characters")
 	}
-	updated, err := s.store.UpdateDisplayName(ctx, u.ID, name)
-	if err != nil {
-		return storeErr(err)
+	status := store.Status{Emoji: strings.TrimSpace(req.GetStatusEmoji()), Text: strings.TrimSpace(req.GetStatusText())}
+	if req.GetSetStatus() {
+		if utf8.RuneCountInString(status.Text) > 100 || (status.Emoji != "" && !validEmoji(status.Emoji)) {
+			return apierr.Invalid("a status is one emoji and up to 100 characters")
+		}
+		if req.GetStatusExpiresUnixMs() > 0 {
+			status.Expires = time.UnixMilli(req.GetStatusExpiresUnixMs())
+		}
+	} else if name == "" {
+		return apierr.Invalid("nothing to change")
+	}
+	updated := u
+	var err error
+	if name != "" {
+		if updated, err = s.store.UpdateDisplayName(ctx, u.ID, name); err != nil {
+			return storeErr(err)
+		}
+	}
+	if req.GetSetStatus() {
+		if updated, err = s.store.SetStatus(ctx, u.ID, status); err != nil {
+			return storeErr(err)
+		}
 	}
 	c.reply(requestID, &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_Ok{Ok: &litecomv1.Ok{}}})
 	s.UserUpdated(updated)
@@ -826,5 +903,12 @@ func (s *Service) updateProfile(ctx context.Context, c *conn, requestID uint64, 
 
 // UserProto is the public view of a user; it omits email and credentials.
 func UserProto(u store.User) *litecomv1.User {
-	return &litecomv1.User{Id: u.ID, Username: u.Username, DisplayName: u.DisplayName, Role: litecomv1.UserRole(u.Role), AvatarVersion: u.AvatarVersion}
+	p := &litecomv1.User{
+		Id: u.ID, Username: u.Username, DisplayName: u.DisplayName, Role: litecomv1.UserRole(u.Role), AvatarVersion: u.AvatarVersion,
+		StatusEmoji: u.Status.Emoji, StatusText: u.Status.Text,
+	}
+	if !u.Status.Expires.IsZero() {
+		p.StatusExpiresUnixMs = u.Status.Expires.UnixMilli()
+	}
+	return p
 }

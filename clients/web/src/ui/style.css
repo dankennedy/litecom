@@ -187,3 +187,10 @@ label.button { display: inline-block; border: 1px solid var(--border); backgroun
   .chat .sidebar { display: none; }
   .chat.with-thread main { display: none; }
 }
+
+/* Typing, status, threads */
+.typing { min-height: 1.1rem; margin: 0 1rem; font-size: 0.8rem; }
+.small-print { font-size: 0.8rem; color: var(--fg-muted); margin-top: 0.3rem; }
+.message .status { font-size: 0.9em; }
+.status-form .row { display: flex; gap: 0.5rem; }
+.status-form .emoji-input { width: 5rem; flex: none; }

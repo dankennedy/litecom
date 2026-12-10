@@ -156,13 +156,16 @@ func (s *Store) Close() error {
 
 // Users
 
-const userCols = `id, username, display_name, email, password_hash, role, avatar_version, avatar_key, created_unix_ms`
+const userCols = `id, username, display_name, email, password_hash, role, avatar_version, avatar_key, status_emoji, status_text, status_expires_unix_ms, created_unix_ms`
 
 func scanUser(row interface{ Scan(...any) error }) (store.User, error) {
 	var u store.User
-	var created int64
-	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.PasswordHash, &u.Role, &u.AvatarVersion, &u.AvatarKey, &created)
+	var created, expires int64
+	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.PasswordHash, &u.Role, &u.AvatarVersion, &u.AvatarKey, &u.Status.Emoji, &u.Status.Text, &expires, &created)
 	u.CreatedAt = fromMS(created)
+	if expires != 0 {
+		u.Status.Expires = fromMS(expires)
+	}
 	return u, err
 }
 
@@ -201,6 +204,36 @@ func (s *Store) CreateFirstUser(ctx context.Context, n store.NewUser) (store.Use
 func (s *Store) UpdateDisplayName(ctx context.Context, userID int64, name string) (store.User, error) {
 	u, err := scanUser(s.write.QueryRowContext(ctx, `UPDATE users SET display_name = ? WHERE id = ? RETURNING `+userCols, name, userID))
 	return u, mapErr(err)
+}
+
+func (s *Store) SetStatus(ctx context.Context, userID int64, st store.Status) (store.User, error) {
+	var expires int64
+	if !st.Expires.IsZero() {
+		expires = ms(st.Expires)
+	}
+	u, err := scanUser(s.write.QueryRowContext(ctx,
+		`UPDATE users SET status_emoji = ?, status_text = ?, status_expires_unix_ms = ? WHERE id = ? RETURNING `+userCols,
+		st.Emoji, st.Text, expires, userID))
+	return u, mapErr(err)
+}
+
+func (s *Store) ClearExpiredStatuses(ctx context.Context, now time.Time) ([]store.User, error) {
+	rows, err := s.write.QueryContext(ctx,
+		`UPDATE users SET status_emoji = '', status_text = '', status_expires_unix_ms = 0
+		  WHERE status_expires_unix_ms > 0 AND status_expires_unix_ms <= ? RETURNING `+userCols, ms(now))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.User
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) SetAvatar(ctx context.Context, userID int64, key string) (store.User, error) {

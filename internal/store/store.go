@@ -41,7 +41,15 @@ type User struct {
 	AvatarVersion int64
 	// AvatarKey is the blob key prefix of an uploaded avatar, or empty for the identicon.
 	AvatarKey string
+	Status    Status
 	CreatedAt time.Time
+}
+
+// Status is a user's custom status; Expires is zero when it does not expire.
+type Status struct {
+	Emoji   string
+	Text    string
+	Expires time.Time
 }
 
 type NewUser struct {
@@ -238,6 +246,9 @@ type Store interface {
 	UserByUsername(ctx context.Context, username string) (User, error)
 	ListUsers(ctx context.Context) ([]User, error)
 	UpdateDisplayName(ctx context.Context, userID int64, name string) (User, error)
+	SetStatus(ctx context.Context, userID int64, s Status) (User, error)
+	// ClearExpiredStatuses clears statuses that expired at or before now and returns those users.
+	ClearExpiredStatuses(ctx context.Context, now time.Time) ([]User, error)
 	// SetAvatar records a new avatar (or "" for the identicon) and increments AvatarVersion.
 	SetAvatar(ctx context.Context, userID int64, key string) (User, error)
 

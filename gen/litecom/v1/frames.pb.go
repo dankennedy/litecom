@@ -114,6 +114,7 @@ type ClientFrame struct {
 	//	*ClientFrame_UpdateProfile
 	//	*ClientFrame_RunCommand
 	//	*ClientFrame_ListCommands
+	//	*ClientFrame_SetTyping
 	Kind          isClientFrame_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -334,6 +335,15 @@ func (x *ClientFrame) GetListCommands() *ListCommands {
 	return nil
 }
 
+func (x *ClientFrame) GetSetTyping() *SetTyping {
+	if x != nil {
+		if x, ok := x.Kind.(*ClientFrame_SetTyping); ok {
+			return x.SetTyping
+		}
+	}
+	return nil
+}
+
 type isClientFrame_Kind interface {
 	isClientFrame_Kind()
 }
@@ -414,6 +424,10 @@ type ClientFrame_ListCommands struct {
 	ListCommands *ListCommands `protobuf:"bytes,28,opt,name=list_commands,json=listCommands,proto3,oneof"`
 }
 
+type ClientFrame_SetTyping struct {
+	SetTyping *SetTyping `protobuf:"bytes,29,opt,name=set_typing,json=setTyping,proto3,oneof"`
+}
+
 func (*ClientFrame_Hello) isClientFrame_Kind() {}
 
 func (*ClientFrame_Send) isClientFrame_Kind() {}
@@ -452,6 +466,8 @@ func (*ClientFrame_RunCommand) isClientFrame_Kind() {}
 
 func (*ClientFrame_ListCommands) isClientFrame_Kind() {}
 
+func (*ClientFrame_SetTyping) isClientFrame_Kind() {}
+
 // Every WebSocket frame from the server is one ServerFrame.
 type ServerFrame struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -475,6 +491,7 @@ type ServerFrame struct {
 	//	*ServerFrame_UserUpdated
 	//	*ServerFrame_Ephemeral
 	//	*ServerFrame_CommandList
+	//	*ServerFrame_TypingChanged
 	Kind          isServerFrame_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -668,6 +685,15 @@ func (x *ServerFrame) GetCommandList() *CommandList {
 	return nil
 }
 
+func (x *ServerFrame) GetTypingChanged() *TypingChanged {
+	if x != nil {
+		if x, ok := x.Kind.(*ServerFrame_TypingChanged); ok {
+			return x.TypingChanged
+		}
+	}
+	return nil
+}
+
 type isServerFrame_Kind interface {
 	isServerFrame_Kind()
 }
@@ -742,6 +768,11 @@ type ServerFrame_CommandList struct {
 	CommandList *CommandList `protobuf:"bytes,25,opt,name=command_list,json=commandList,proto3,oneof"`
 }
 
+type ServerFrame_TypingChanged struct {
+	// Someone in the channel is typing; not stored. Clients show it for 5 seconds unless renewed.
+	TypingChanged *TypingChanged `protobuf:"bytes,26,opt,name=typing_changed,json=typingChanged,proto3,oneof"`
+}
+
 func (*ServerFrame_Welcome) isServerFrame_Kind() {}
 
 func (*ServerFrame_SendAck) isServerFrame_Kind() {}
@@ -773,6 +804,8 @@ func (*ServerFrame_UserUpdated) isServerFrame_Kind() {}
 func (*ServerFrame_Ephemeral) isServerFrame_Kind() {}
 
 func (*ServerFrame_CommandList) isServerFrame_Kind() {}
+
+func (*ServerFrame_TypingChanged) isServerFrame_Kind() {}
 
 // First frame on a connection.
 type Hello struct {
@@ -2153,12 +2186,17 @@ func (x *SetPresence) GetPresence() Presence {
 	return Presence_PRESENCE_UNSPECIFIED
 }
 
-// Change the sender's display name (1 to 64 characters); the reply is Ok.
+// Change the sender's profile; the reply is Ok. An empty display_name leaves it unchanged.
+// When set_status is true the custom status is replaced (empty fields clear it).
 type UpdateProfile struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DisplayName   string                 `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	DisplayName         string                 `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	SetStatus           bool                   `protobuf:"varint,2,opt,name=set_status,json=setStatus,proto3" json:"set_status,omitempty"`
+	StatusEmoji         string                 `protobuf:"bytes,3,opt,name=status_emoji,json=statusEmoji,proto3" json:"status_emoji,omitempty"`
+	StatusText          string                 `protobuf:"bytes,4,opt,name=status_text,json=statusText,proto3" json:"status_text,omitempty"`
+	StatusExpiresUnixMs int64                  `protobuf:"varint,5,opt,name=status_expires_unix_ms,json=statusExpiresUnixMs,proto3" json:"status_expires_unix_ms,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *UpdateProfile) Reset() {
@@ -2198,6 +2236,147 @@ func (x *UpdateProfile) GetDisplayName() string {
 	return ""
 }
 
+func (x *UpdateProfile) GetSetStatus() bool {
+	if x != nil {
+		return x.SetStatus
+	}
+	return false
+}
+
+func (x *UpdateProfile) GetStatusEmoji() string {
+	if x != nil {
+		return x.StatusEmoji
+	}
+	return ""
+}
+
+func (x *UpdateProfile) GetStatusText() string {
+	if x != nil {
+		return x.StatusText
+	}
+	return ""
+}
+
+func (x *UpdateProfile) GetStatusExpiresUnixMs() int64 {
+	if x != nil {
+		return x.StatusExpiresUnixMs
+	}
+	return 0
+}
+
+// Sent while the user types, at most every 3 seconds.
+type SetTyping struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     int64                  `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	ThreadRootSeq int64                  `protobuf:"varint,2,opt,name=thread_root_seq,json=threadRootSeq,proto3" json:"thread_root_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTyping) Reset() {
+	*x = SetTyping{}
+	mi := &file_litecom_v1_frames_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTyping) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTyping) ProtoMessage() {}
+
+func (x *SetTyping) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_frames_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTyping.ProtoReflect.Descriptor instead.
+func (*SetTyping) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *SetTyping) GetChannelId() int64 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *SetTyping) GetThreadRootSeq() int64 {
+	if x != nil {
+		return x.ThreadRootSeq
+	}
+	return 0
+}
+
+type TypingChanged struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     int64                  `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	ThreadRootSeq int64                  `protobuf:"varint,2,opt,name=thread_root_seq,json=threadRootSeq,proto3" json:"thread_root_seq,omitempty"`
+	UserId        int64                  `protobuf:"varint,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TypingChanged) Reset() {
+	*x = TypingChanged{}
+	mi := &file_litecom_v1_frames_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TypingChanged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TypingChanged) ProtoMessage() {}
+
+func (x *TypingChanged) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_frames_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TypingChanged.ProtoReflect.Descriptor instead.
+func (*TypingChanged) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *TypingChanged) GetChannelId() int64 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *TypingChanged) GetThreadRootSeq() int64 {
+	if x != nil {
+		return x.ThreadRootSeq
+	}
+	return 0
+}
+
+func (x *TypingChanged) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
 type UserUpdated struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
@@ -2207,7 +2386,7 @@ type UserUpdated struct {
 
 func (x *UserUpdated) Reset() {
 	*x = UserUpdated{}
-	mi := &file_litecom_v1_frames_proto_msgTypes[26]
+	mi := &file_litecom_v1_frames_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2219,7 +2398,7 @@ func (x *UserUpdated) String() string {
 func (*UserUpdated) ProtoMessage() {}
 
 func (x *UserUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_frames_proto_msgTypes[26]
+	mi := &file_litecom_v1_frames_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2232,7 +2411,7 @@ func (x *UserUpdated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserUpdated.ProtoReflect.Descriptor instead.
 func (*UserUpdated) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{26}
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *UserUpdated) GetUser() *User {
@@ -2258,7 +2437,7 @@ type RunCommand struct {
 
 func (x *RunCommand) Reset() {
 	*x = RunCommand{}
-	mi := &file_litecom_v1_frames_proto_msgTypes[27]
+	mi := &file_litecom_v1_frames_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2270,7 +2449,7 @@ func (x *RunCommand) String() string {
 func (*RunCommand) ProtoMessage() {}
 
 func (x *RunCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_frames_proto_msgTypes[27]
+	mi := &file_litecom_v1_frames_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2283,7 +2462,7 @@ func (x *RunCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunCommand.ProtoReflect.Descriptor instead.
 func (*RunCommand) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{27}
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RunCommand) GetChannelId() int64 {
@@ -2326,7 +2505,7 @@ type Ephemeral struct {
 
 func (x *Ephemeral) Reset() {
 	*x = Ephemeral{}
-	mi := &file_litecom_v1_frames_proto_msgTypes[28]
+	mi := &file_litecom_v1_frames_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2338,7 +2517,7 @@ func (x *Ephemeral) String() string {
 func (*Ephemeral) ProtoMessage() {}
 
 func (x *Ephemeral) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_frames_proto_msgTypes[28]
+	mi := &file_litecom_v1_frames_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2351,7 +2530,7 @@ func (x *Ephemeral) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ephemeral.ProtoReflect.Descriptor instead.
 func (*Ephemeral) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{28}
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *Ephemeral) GetChannelId() int64 {
@@ -2391,7 +2570,7 @@ type ListCommands struct {
 
 func (x *ListCommands) Reset() {
 	*x = ListCommands{}
-	mi := &file_litecom_v1_frames_proto_msgTypes[29]
+	mi := &file_litecom_v1_frames_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2403,7 +2582,7 @@ func (x *ListCommands) String() string {
 func (*ListCommands) ProtoMessage() {}
 
 func (x *ListCommands) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_frames_proto_msgTypes[29]
+	mi := &file_litecom_v1_frames_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2416,7 +2595,7 @@ func (x *ListCommands) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommands.ProtoReflect.Descriptor instead.
 func (*ListCommands) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{29}
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{31}
 }
 
 type CommandList struct {
@@ -2428,7 +2607,7 @@ type CommandList struct {
 
 func (x *CommandList) Reset() {
 	*x = CommandList{}
-	mi := &file_litecom_v1_frames_proto_msgTypes[30]
+	mi := &file_litecom_v1_frames_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2440,7 +2619,7 @@ func (x *CommandList) String() string {
 func (*CommandList) ProtoMessage() {}
 
 func (x *CommandList) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_frames_proto_msgTypes[30]
+	mi := &file_litecom_v1_frames_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2453,7 +2632,7 @@ func (x *CommandList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandList.ProtoReflect.Descriptor instead.
 func (*CommandList) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{30}
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CommandList) GetCommands() []*CommandInfo {
@@ -2474,7 +2653,7 @@ type CommandInfo struct {
 
 func (x *CommandInfo) Reset() {
 	*x = CommandInfo{}
-	mi := &file_litecom_v1_frames_proto_msgTypes[31]
+	mi := &file_litecom_v1_frames_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2486,7 +2665,7 @@ func (x *CommandInfo) String() string {
 func (*CommandInfo) ProtoMessage() {}
 
 func (x *CommandInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_frames_proto_msgTypes[31]
+	mi := &file_litecom_v1_frames_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2499,7 +2678,7 @@ func (x *CommandInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandInfo.ProtoReflect.Descriptor instead.
 func (*CommandInfo) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{31}
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CommandInfo) GetName() string {
@@ -2532,7 +2711,7 @@ type MembershipRemoved struct {
 
 func (x *MembershipRemoved) Reset() {
 	*x = MembershipRemoved{}
-	mi := &file_litecom_v1_frames_proto_msgTypes[32]
+	mi := &file_litecom_v1_frames_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2544,7 +2723,7 @@ func (x *MembershipRemoved) String() string {
 func (*MembershipRemoved) ProtoMessage() {}
 
 func (x *MembershipRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_frames_proto_msgTypes[32]
+	mi := &file_litecom_v1_frames_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2557,7 +2736,7 @@ func (x *MembershipRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MembershipRemoved.ProtoReflect.Descriptor instead.
 func (*MembershipRemoved) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{32}
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *MembershipRemoved) GetChannelId() int64 {
@@ -2575,7 +2754,7 @@ type Ok struct {
 
 func (x *Ok) Reset() {
 	*x = Ok{}
-	mi := &file_litecom_v1_frames_proto_msgTypes[33]
+	mi := &file_litecom_v1_frames_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2587,7 +2766,7 @@ func (x *Ok) String() string {
 func (*Ok) ProtoMessage() {}
 
 func (x *Ok) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_frames_proto_msgTypes[33]
+	mi := &file_litecom_v1_frames_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2600,7 +2779,7 @@ func (x *Ok) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ok.ProtoReflect.Descriptor instead.
 func (*Ok) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{33}
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{35}
 }
 
 type Ping struct {
@@ -2611,7 +2790,7 @@ type Ping struct {
 
 func (x *Ping) Reset() {
 	*x = Ping{}
-	mi := &file_litecom_v1_frames_proto_msgTypes[34]
+	mi := &file_litecom_v1_frames_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2623,7 +2802,7 @@ func (x *Ping) String() string {
 func (*Ping) ProtoMessage() {}
 
 func (x *Ping) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_frames_proto_msgTypes[34]
+	mi := &file_litecom_v1_frames_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2636,7 +2815,7 @@ func (x *Ping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ping.ProtoReflect.Descriptor instead.
 func (*Ping) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{34}
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{36}
 }
 
 type Pong struct {
@@ -2647,7 +2826,7 @@ type Pong struct {
 
 func (x *Pong) Reset() {
 	*x = Pong{}
-	mi := &file_litecom_v1_frames_proto_msgTypes[35]
+	mi := &file_litecom_v1_frames_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2659,7 +2838,7 @@ func (x *Pong) String() string {
 func (*Pong) ProtoMessage() {}
 
 func (x *Pong) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_frames_proto_msgTypes[35]
+	mi := &file_litecom_v1_frames_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2672,7 +2851,7 @@ func (x *Pong) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pong.ProtoReflect.Descriptor instead.
 func (*Pong) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{35}
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{37}
 }
 
 type Error struct {
@@ -2685,7 +2864,7 @@ type Error struct {
 
 func (x *Error) Reset() {
 	*x = Error{}
-	mi := &file_litecom_v1_frames_proto_msgTypes[36]
+	mi := &file_litecom_v1_frames_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2697,7 +2876,7 @@ func (x *Error) String() string {
 func (*Error) ProtoMessage() {}
 
 func (x *Error) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_frames_proto_msgTypes[36]
+	mi := &file_litecom_v1_frames_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2710,7 +2889,7 @@ func (x *Error) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Error.ProtoReflect.Descriptor instead.
 func (*Error) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{36}
+	return file_litecom_v1_frames_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *Error) GetCode() ErrorCode {
@@ -2732,7 +2911,7 @@ var File_litecom_v1_frames_proto protoreflect.FileDescriptor
 const file_litecom_v1_frames_proto_rawDesc = "" +
 	"\n" +
 	"\x17litecom/v1/frames.proto\x12\n" +
-	"litecom.v1\x1a\x17litecom/v1/events.proto\x1a\x16litecom/v1/types.proto\"\x9c\t\n" +
+	"litecom.v1\x1a\x17litecom/v1/events.proto\x1a\x16litecom/v1/types.proto\"\xd4\t\n" +
 	"\vClientFrame\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\x04R\trequestId\x12)\n" +
@@ -2759,8 +2938,10 @@ const file_litecom_v1_frames_proto_rawDesc = "" +
 	"\x0eupdate_profile\x18\x1a \x01(\v2\x19.litecom.v1.UpdateProfileH\x00R\rupdateProfile\x129\n" +
 	"\vrun_command\x18\x1b \x01(\v2\x16.litecom.v1.RunCommandH\x00R\n" +
 	"runCommand\x12?\n" +
-	"\rlist_commands\x18\x1c \x01(\v2\x18.litecom.v1.ListCommandsH\x00R\flistCommandsB\x06\n" +
-	"\x04kind\"\xab\a\n" +
+	"\rlist_commands\x18\x1c \x01(\v2\x18.litecom.v1.ListCommandsH\x00R\flistCommands\x126\n" +
+	"\n" +
+	"set_typing\x18\x1d \x01(\v2\x15.litecom.v1.SetTypingH\x00R\tsetTypingB\x06\n" +
+	"\x04kind\"\xef\a\n" +
 	"\vServerFrame\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\x04R\trequestId\x12/\n" +
@@ -2784,7 +2965,8 @@ const file_litecom_v1_frames_proto_rawDesc = "" +
 	"\tuser_list\x18\x16 \x01(\v2\x14.litecom.v1.UserListH\x00R\buserList\x12<\n" +
 	"\fuser_updated\x18\x17 \x01(\v2\x17.litecom.v1.UserUpdatedH\x00R\vuserUpdated\x125\n" +
 	"\tephemeral\x18\x18 \x01(\v2\x15.litecom.v1.EphemeralH\x00R\tephemeral\x12<\n" +
-	"\fcommand_list\x18\x19 \x01(\v2\x17.litecom.v1.CommandListH\x00R\vcommandListB\x06\n" +
+	"\fcommand_list\x18\x19 \x01(\v2\x17.litecom.v1.CommandListH\x00R\vcommandList\x12B\n" +
+	"\x0etyping_changed\x18\x1a \x01(\v2\x19.litecom.v1.TypingChangedH\x00R\rtypingChangedB\x06\n" +
 	"\x04kind\"\xbf\x01\n" +
 	"\x05Hello\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12(\n" +
@@ -2886,9 +3068,24 @@ const file_litecom_v1_frames_proto_rawDesc = "" +
 	"\x05users\x18\x01 \x03(\v2\x10.litecom.v1.UserR\x05users\x127\n" +
 	"\bpresence\x18\x02 \x03(\v2\x1b.litecom.v1.PresenceChangedR\bpresence\"?\n" +
 	"\vSetPresence\x120\n" +
-	"\bpresence\x18\x01 \x01(\x0e2\x14.litecom.v1.PresenceR\bpresence\"2\n" +
+	"\bpresence\x18\x01 \x01(\x0e2\x14.litecom.v1.PresenceR\bpresence\"\xca\x01\n" +
 	"\rUpdateProfile\x12!\n" +
-	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\"3\n" +
+	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x1d\n" +
+	"\n" +
+	"set_status\x18\x02 \x01(\bR\tsetStatus\x12!\n" +
+	"\fstatus_emoji\x18\x03 \x01(\tR\vstatusEmoji\x12\x1f\n" +
+	"\vstatus_text\x18\x04 \x01(\tR\n" +
+	"statusText\x123\n" +
+	"\x16status_expires_unix_ms\x18\x05 \x01(\x03R\x13statusExpiresUnixMs\"R\n" +
+	"\tSetTyping\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\x03R\tchannelId\x12&\n" +
+	"\x0fthread_root_seq\x18\x02 \x01(\x03R\rthreadRootSeq\"o\n" +
+	"\rTypingChanged\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\x03R\tchannelId\x12&\n" +
+	"\x0fthread_root_seq\x18\x02 \x01(\x03R\rthreadRootSeq\x12\x17\n" +
+	"\auser_id\x18\x03 \x01(\x03R\x06userId\"3\n" +
 	"\vUserUpdated\x12$\n" +
 	"\x04user\x18\x01 \x01(\v2\x10.litecom.v1.UserR\x04user\"\x8b\x01\n" +
 	"\n" +
@@ -2946,7 +3143,7 @@ func file_litecom_v1_frames_proto_rawDescGZIP() []byte {
 }
 
 var file_litecom_v1_frames_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_litecom_v1_frames_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_litecom_v1_frames_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_litecom_v1_frames_proto_goTypes = []any{
 	(ErrorCode)(0),            // 0: litecom.v1.ErrorCode
 	(*ClientFrame)(nil),       // 1: litecom.v1.ClientFrame
@@ -2975,37 +3172,39 @@ var file_litecom_v1_frames_proto_goTypes = []any{
 	(*UserList)(nil),          // 24: litecom.v1.UserList
 	(*SetPresence)(nil),       // 25: litecom.v1.SetPresence
 	(*UpdateProfile)(nil),     // 26: litecom.v1.UpdateProfile
-	(*UserUpdated)(nil),       // 27: litecom.v1.UserUpdated
-	(*RunCommand)(nil),        // 28: litecom.v1.RunCommand
-	(*Ephemeral)(nil),         // 29: litecom.v1.Ephemeral
-	(*ListCommands)(nil),      // 30: litecom.v1.ListCommands
-	(*CommandList)(nil),       // 31: litecom.v1.CommandList
-	(*CommandInfo)(nil),       // 32: litecom.v1.CommandInfo
-	(*MembershipRemoved)(nil), // 33: litecom.v1.MembershipRemoved
-	(*Ok)(nil),                // 34: litecom.v1.Ok
-	(*Ping)(nil),              // 35: litecom.v1.Ping
-	(*Pong)(nil),              // 36: litecom.v1.Pong
-	(*Error)(nil),             // 37: litecom.v1.Error
-	(*Membership)(nil),        // 38: litecom.v1.Membership
-	(*User)(nil),              // 39: litecom.v1.User
-	(*MessagePosted)(nil),     // 40: litecom.v1.MessagePosted
-	(*MessageEdited)(nil),     // 41: litecom.v1.MessageEdited
-	(*MessageDeleted)(nil),    // 42: litecom.v1.MessageDeleted
-	(*ReactionAdded)(nil),     // 43: litecom.v1.ReactionAdded
-	(*ReactionRemoved)(nil),   // 44: litecom.v1.ReactionRemoved
-	(*Event)(nil),             // 45: litecom.v1.Event
-	(NotifyLevel)(0),          // 46: litecom.v1.NotifyLevel
-	(Presence)(0),             // 47: litecom.v1.Presence
-	(ChannelKind)(0),          // 48: litecom.v1.ChannelKind
-	(*Channel)(nil),           // 49: litecom.v1.Channel
-	(*Attachment)(nil),        // 50: litecom.v1.Attachment
+	(*SetTyping)(nil),         // 27: litecom.v1.SetTyping
+	(*TypingChanged)(nil),     // 28: litecom.v1.TypingChanged
+	(*UserUpdated)(nil),       // 29: litecom.v1.UserUpdated
+	(*RunCommand)(nil),        // 30: litecom.v1.RunCommand
+	(*Ephemeral)(nil),         // 31: litecom.v1.Ephemeral
+	(*ListCommands)(nil),      // 32: litecom.v1.ListCommands
+	(*CommandList)(nil),       // 33: litecom.v1.CommandList
+	(*CommandInfo)(nil),       // 34: litecom.v1.CommandInfo
+	(*MembershipRemoved)(nil), // 35: litecom.v1.MembershipRemoved
+	(*Ok)(nil),                // 36: litecom.v1.Ok
+	(*Ping)(nil),              // 37: litecom.v1.Ping
+	(*Pong)(nil),              // 38: litecom.v1.Pong
+	(*Error)(nil),             // 39: litecom.v1.Error
+	(*Membership)(nil),        // 40: litecom.v1.Membership
+	(*User)(nil),              // 41: litecom.v1.User
+	(*MessagePosted)(nil),     // 42: litecom.v1.MessagePosted
+	(*MessageEdited)(nil),     // 43: litecom.v1.MessageEdited
+	(*MessageDeleted)(nil),    // 44: litecom.v1.MessageDeleted
+	(*ReactionAdded)(nil),     // 45: litecom.v1.ReactionAdded
+	(*ReactionRemoved)(nil),   // 46: litecom.v1.ReactionRemoved
+	(*Event)(nil),             // 47: litecom.v1.Event
+	(NotifyLevel)(0),          // 48: litecom.v1.NotifyLevel
+	(Presence)(0),             // 49: litecom.v1.Presence
+	(ChannelKind)(0),          // 50: litecom.v1.ChannelKind
+	(*Channel)(nil),           // 51: litecom.v1.Channel
+	(*Attachment)(nil),        // 52: litecom.v1.Attachment
 }
 var file_litecom_v1_frames_proto_depIdxs = []int32{
 	3,  // 0: litecom.v1.ClientFrame.hello:type_name -> litecom.v1.Hello
 	5,  // 1: litecom.v1.ClientFrame.send:type_name -> litecom.v1.Send
 	8,  // 2: litecom.v1.ClientFrame.fetch_events:type_name -> litecom.v1.FetchEvents
 	10, // 3: litecom.v1.ClientFrame.mark_read:type_name -> litecom.v1.MarkRead
-	35, // 4: litecom.v1.ClientFrame.ping:type_name -> litecom.v1.Ping
+	37, // 4: litecom.v1.ClientFrame.ping:type_name -> litecom.v1.Ping
 	15, // 5: litecom.v1.ClientFrame.create_channel:type_name -> litecom.v1.CreateChannel
 	16, // 6: litecom.v1.ClientFrame.join_channel:type_name -> litecom.v1.JoinChannel
 	17, // 7: litecom.v1.ClientFrame.leave_channel:type_name -> litecom.v1.LeaveChannel
@@ -3018,50 +3217,52 @@ var file_litecom_v1_frames_proto_depIdxs = []int32{
 	12, // 14: litecom.v1.ClientFrame.fetch_thread:type_name -> litecom.v1.FetchThread
 	13, // 15: litecom.v1.ClientFrame.set_notify_level:type_name -> litecom.v1.SetNotifyLevel
 	26, // 16: litecom.v1.ClientFrame.update_profile:type_name -> litecom.v1.UpdateProfile
-	28, // 17: litecom.v1.ClientFrame.run_command:type_name -> litecom.v1.RunCommand
-	30, // 18: litecom.v1.ClientFrame.list_commands:type_name -> litecom.v1.ListCommands
-	4,  // 19: litecom.v1.ServerFrame.welcome:type_name -> litecom.v1.Welcome
-	6,  // 20: litecom.v1.ServerFrame.send_ack:type_name -> litecom.v1.SendAck
-	7,  // 21: litecom.v1.ServerFrame.event:type_name -> litecom.v1.EventPush
-	9,  // 22: litecom.v1.ServerFrame.event_batch:type_name -> litecom.v1.EventBatch
-	11, // 23: litecom.v1.ServerFrame.read_marker:type_name -> litecom.v1.ReadMarker
-	14, // 24: litecom.v1.ServerFrame.presence_changed:type_name -> litecom.v1.PresenceChanged
-	37, // 25: litecom.v1.ServerFrame.error:type_name -> litecom.v1.Error
-	36, // 26: litecom.v1.ServerFrame.pong:type_name -> litecom.v1.Pong
-	34, // 27: litecom.v1.ServerFrame.ok:type_name -> litecom.v1.Ok
-	38, // 28: litecom.v1.ServerFrame.membership:type_name -> litecom.v1.Membership
-	33, // 29: litecom.v1.ServerFrame.membership_removed:type_name -> litecom.v1.MembershipRemoved
-	22, // 30: litecom.v1.ServerFrame.channel_list:type_name -> litecom.v1.ChannelList
-	24, // 31: litecom.v1.ServerFrame.user_list:type_name -> litecom.v1.UserList
-	27, // 32: litecom.v1.ServerFrame.user_updated:type_name -> litecom.v1.UserUpdated
-	29, // 33: litecom.v1.ServerFrame.ephemeral:type_name -> litecom.v1.Ephemeral
-	31, // 34: litecom.v1.ServerFrame.command_list:type_name -> litecom.v1.CommandList
-	39, // 35: litecom.v1.Welcome.user:type_name -> litecom.v1.User
-	38, // 36: litecom.v1.Welcome.memberships:type_name -> litecom.v1.Membership
-	14, // 37: litecom.v1.Welcome.presence:type_name -> litecom.v1.PresenceChanged
-	40, // 38: litecom.v1.Send.message_posted:type_name -> litecom.v1.MessagePosted
-	41, // 39: litecom.v1.Send.message_edited:type_name -> litecom.v1.MessageEdited
-	42, // 40: litecom.v1.Send.message_deleted:type_name -> litecom.v1.MessageDeleted
-	43, // 41: litecom.v1.Send.reaction_added:type_name -> litecom.v1.ReactionAdded
-	44, // 42: litecom.v1.Send.reaction_removed:type_name -> litecom.v1.ReactionRemoved
-	45, // 43: litecom.v1.EventPush.event:type_name -> litecom.v1.Event
-	45, // 44: litecom.v1.EventBatch.events:type_name -> litecom.v1.Event
-	46, // 45: litecom.v1.SetNotifyLevel.level:type_name -> litecom.v1.NotifyLevel
-	47, // 46: litecom.v1.PresenceChanged.presence:type_name -> litecom.v1.Presence
-	48, // 47: litecom.v1.CreateChannel.kind:type_name -> litecom.v1.ChannelKind
-	49, // 48: litecom.v1.ChannelList.channels:type_name -> litecom.v1.Channel
-	39, // 49: litecom.v1.UserList.users:type_name -> litecom.v1.User
-	14, // 50: litecom.v1.UserList.presence:type_name -> litecom.v1.PresenceChanged
-	47, // 51: litecom.v1.SetPresence.presence:type_name -> litecom.v1.Presence
-	39, // 52: litecom.v1.UserUpdated.user:type_name -> litecom.v1.User
-	50, // 53: litecom.v1.Ephemeral.attachments:type_name -> litecom.v1.Attachment
-	32, // 54: litecom.v1.CommandList.commands:type_name -> litecom.v1.CommandInfo
-	0,  // 55: litecom.v1.Error.code:type_name -> litecom.v1.ErrorCode
-	56, // [56:56] is the sub-list for method output_type
-	56, // [56:56] is the sub-list for method input_type
-	56, // [56:56] is the sub-list for extension type_name
-	56, // [56:56] is the sub-list for extension extendee
-	0,  // [0:56] is the sub-list for field type_name
+	30, // 17: litecom.v1.ClientFrame.run_command:type_name -> litecom.v1.RunCommand
+	32, // 18: litecom.v1.ClientFrame.list_commands:type_name -> litecom.v1.ListCommands
+	27, // 19: litecom.v1.ClientFrame.set_typing:type_name -> litecom.v1.SetTyping
+	4,  // 20: litecom.v1.ServerFrame.welcome:type_name -> litecom.v1.Welcome
+	6,  // 21: litecom.v1.ServerFrame.send_ack:type_name -> litecom.v1.SendAck
+	7,  // 22: litecom.v1.ServerFrame.event:type_name -> litecom.v1.EventPush
+	9,  // 23: litecom.v1.ServerFrame.event_batch:type_name -> litecom.v1.EventBatch
+	11, // 24: litecom.v1.ServerFrame.read_marker:type_name -> litecom.v1.ReadMarker
+	14, // 25: litecom.v1.ServerFrame.presence_changed:type_name -> litecom.v1.PresenceChanged
+	39, // 26: litecom.v1.ServerFrame.error:type_name -> litecom.v1.Error
+	38, // 27: litecom.v1.ServerFrame.pong:type_name -> litecom.v1.Pong
+	36, // 28: litecom.v1.ServerFrame.ok:type_name -> litecom.v1.Ok
+	40, // 29: litecom.v1.ServerFrame.membership:type_name -> litecom.v1.Membership
+	35, // 30: litecom.v1.ServerFrame.membership_removed:type_name -> litecom.v1.MembershipRemoved
+	22, // 31: litecom.v1.ServerFrame.channel_list:type_name -> litecom.v1.ChannelList
+	24, // 32: litecom.v1.ServerFrame.user_list:type_name -> litecom.v1.UserList
+	29, // 33: litecom.v1.ServerFrame.user_updated:type_name -> litecom.v1.UserUpdated
+	31, // 34: litecom.v1.ServerFrame.ephemeral:type_name -> litecom.v1.Ephemeral
+	33, // 35: litecom.v1.ServerFrame.command_list:type_name -> litecom.v1.CommandList
+	28, // 36: litecom.v1.ServerFrame.typing_changed:type_name -> litecom.v1.TypingChanged
+	41, // 37: litecom.v1.Welcome.user:type_name -> litecom.v1.User
+	40, // 38: litecom.v1.Welcome.memberships:type_name -> litecom.v1.Membership
+	14, // 39: litecom.v1.Welcome.presence:type_name -> litecom.v1.PresenceChanged
+	42, // 40: litecom.v1.Send.message_posted:type_name -> litecom.v1.MessagePosted
+	43, // 41: litecom.v1.Send.message_edited:type_name -> litecom.v1.MessageEdited
+	44, // 42: litecom.v1.Send.message_deleted:type_name -> litecom.v1.MessageDeleted
+	45, // 43: litecom.v1.Send.reaction_added:type_name -> litecom.v1.ReactionAdded
+	46, // 44: litecom.v1.Send.reaction_removed:type_name -> litecom.v1.ReactionRemoved
+	47, // 45: litecom.v1.EventPush.event:type_name -> litecom.v1.Event
+	47, // 46: litecom.v1.EventBatch.events:type_name -> litecom.v1.Event
+	48, // 47: litecom.v1.SetNotifyLevel.level:type_name -> litecom.v1.NotifyLevel
+	49, // 48: litecom.v1.PresenceChanged.presence:type_name -> litecom.v1.Presence
+	50, // 49: litecom.v1.CreateChannel.kind:type_name -> litecom.v1.ChannelKind
+	51, // 50: litecom.v1.ChannelList.channels:type_name -> litecom.v1.Channel
+	41, // 51: litecom.v1.UserList.users:type_name -> litecom.v1.User
+	14, // 52: litecom.v1.UserList.presence:type_name -> litecom.v1.PresenceChanged
+	49, // 53: litecom.v1.SetPresence.presence:type_name -> litecom.v1.Presence
+	41, // 54: litecom.v1.UserUpdated.user:type_name -> litecom.v1.User
+	52, // 55: litecom.v1.Ephemeral.attachments:type_name -> litecom.v1.Attachment
+	34, // 56: litecom.v1.CommandList.commands:type_name -> litecom.v1.CommandInfo
+	0,  // 57: litecom.v1.Error.code:type_name -> litecom.v1.ErrorCode
+	58, // [58:58] is the sub-list for method output_type
+	58, // [58:58] is the sub-list for method input_type
+	58, // [58:58] is the sub-list for extension type_name
+	58, // [58:58] is the sub-list for extension extendee
+	0,  // [0:58] is the sub-list for field type_name
 }
 
 func init() { file_litecom_v1_frames_proto_init() }
@@ -3091,6 +3292,7 @@ func file_litecom_v1_frames_proto_init() {
 		(*ClientFrame_UpdateProfile)(nil),
 		(*ClientFrame_RunCommand)(nil),
 		(*ClientFrame_ListCommands)(nil),
+		(*ClientFrame_SetTyping)(nil),
 	}
 	file_litecom_v1_frames_proto_msgTypes[1].OneofWrappers = []any{
 		(*ServerFrame_Welcome)(nil),
@@ -3109,6 +3311,7 @@ func file_litecom_v1_frames_proto_init() {
 		(*ServerFrame_UserUpdated)(nil),
 		(*ServerFrame_Ephemeral)(nil),
 		(*ServerFrame_CommandList)(nil),
+		(*ServerFrame_TypingChanged)(nil),
 	}
 	file_litecom_v1_frames_proto_msgTypes[4].OneofWrappers = []any{
 		(*Send_MessagePosted)(nil),
@@ -3123,7 +3326,7 @@ func file_litecom_v1_frames_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_litecom_v1_frames_proto_rawDesc), len(file_litecom_v1_frames_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   37,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

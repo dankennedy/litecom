@@ -274,7 +274,9 @@ type MessagePosted struct {
 	// Filled by the server from the text; ignored when a client sends it.
 	Mentions *Mentions `protobuf:"bytes,4,opt,name=mentions,proto3" json:"mentions,omitempty"`
 	// Display name shown instead of the author's, for bot messages (webhooks, commands).
-	SenderName    string `protobuf:"bytes,5,opt,name=sender_name,json=senderName,proto3" json:"sender_name,omitempty"`
+	SenderName string `protobuf:"bytes,5,opt,name=sender_name,json=senderName,proto3" json:"sender_name,omitempty"`
+	// For a thread reply: also show it in the channel, as Slack's "Also send to channel".
+	AlsoInChannel bool `protobuf:"varint,6,opt,name=also_in_channel,json=alsoInChannel,proto3" json:"also_in_channel,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -342,6 +344,13 @@ func (x *MessagePosted) GetSenderName() string {
 		return x.SenderName
 	}
 	return ""
+}
+
+func (x *MessagePosted) GetAlsoInChannel() bool {
+	if x != nil {
+		return x.AlsoInChannel
+	}
+	return false
 }
 
 type MessageEdited struct {
@@ -860,14 +869,15 @@ const file_litecom_v1_events_proto_rawDesc = "" +
 	"\vmember_left\x18\x10 \x01(\v2\x16.litecom.v1.MemberLeftH\x00R\n" +
 	"memberLeft\x12E\n" +
 	"\x0fchannel_updated\x18\x11 \x01(\v2\x1a.litecom.v1.ChannelUpdatedH\x00R\x0echannelUpdatedB\x06\n" +
-	"\x04body\"\xc8\x01\n" +
+	"\x04body\"\xf0\x01\n" +
 	"\rMessagePosted\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\bR\x06action\x128\n" +
 	"\vattachments\x18\x03 \x03(\v2\x16.litecom.v1.AttachmentR\vattachments\x120\n" +
 	"\bmentions\x18\x04 \x01(\v2\x14.litecom.v1.MentionsR\bmentions\x12\x1f\n" +
 	"\vsender_name\x18\x05 \x01(\tR\n" +
-	"senderName\"t\n" +
+	"senderName\x12&\n" +
+	"\x0falso_in_channel\x18\x06 \x01(\bR\ralsoInChannel\"t\n" +
 	"\rMessageEdited\x12\x1d\n" +
 	"\n" +
 	"target_seq\x18\x01 \x01(\x03R\ttargetSeq\x12\x12\n" +

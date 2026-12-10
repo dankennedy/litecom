@@ -39,6 +39,10 @@ const ephemeral = computed(() => {
   void state.tick
   return (props.client.ephemeral.get(props.channelId) ?? []).filter((e) => e.threadRootSeq === 0n)
 })
+const typing = computed(() => {
+  void state.tick
+  return props.client.typingUsers(props.channelId).map((id) => displayName(props.client, id))
+})
 const failed = computed(() => {
   void state.tick
   return props.client.failed.filter((f) => f.channelId === props.channelId)
@@ -135,6 +139,7 @@ function setLevel(e: globalThis.Event) {
       </div>
       <p v-for="f in failed" :key="f.id" class="error">{{ strings.failed(f.error.message) }}</p>
     </MessageList>
+    <p class="typing muted small-print" aria-live="polite">{{ typing.length ? strings.typing(typing) : '' }}</p>
     <Composer ref="composer" :client="client" :channel-id="channelId" :placeholder="strings.messagePlaceholder(title)" @edit-last="editLast" />
   </section>
   <section v-else class="pane empty">
