@@ -6,6 +6,7 @@ import { browserStorage } from '../core/storage'
 import { UserRole } from '../gen/litecom/v1/types_pb'
 import { strings } from '../strings'
 import Dialogs from './Dialogs.vue'
+import Integrations from './Integrations.vue'
 import MessagePane from './MessagePane.vue'
 import Sidebar from './Sidebar.vue'
 import ThreadPane from './ThreadPane.vue'
@@ -23,7 +24,7 @@ client.start()
 const LAST = 'litecom.lastChannel'
 const selected = ref<bigint | null>(localStorage.getItem(LAST) ? BigInt(localStorage.getItem(LAST)!) : null)
 const thread = ref<{ channelId: bigint; rootSeq: bigint } | null>(null)
-const dialog = ref<'channel' | 'direct' | 'profile' | 'invite' | null>(null)
+const dialog = ref<'channel' | 'direct' | 'profile' | 'invite' | 'integrations' | null>(null)
 const stopNotify = watchNotifications(client, (id) => id === selected.value)
 
 const status = computed(() => {
@@ -82,6 +83,7 @@ onBeforeUnmount(() => {
       <section v-else class="pane empty"><p class="muted">{{ strings.noChannel }}</p></section>
     </main>
     <ThreadPane v-if="thread" :key="`${thread.channelId}/${thread.rootSeq}`" :client="client" :channel-id="thread.channelId" :root-seq="thread.rootSeq" :token="session.token" @close="thread = null" />
-    <Dialogs v-if="dialog" :client="client" :which="dialog" :token="session.token" @close="dialog = null" @select="select" />
+    <Integrations v-if="dialog === 'integrations'" :client="client" :token="session.token" @close="dialog = null" />
+    <Dialogs v-else-if="dialog" :client="client" :which="dialog" :token="session.token" @close="dialog = null" @select="select" />
   </div>
 </template>

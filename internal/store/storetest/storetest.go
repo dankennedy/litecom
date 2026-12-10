@@ -50,6 +50,7 @@ func Run(t *testing.T, open Open) {
 		{"Profiles", testProfiles},
 		{"Commands", testCommands},
 		{"WebhooksAndOutbox", testWebhooksAndOutbox},
+		{"Passkeys", testPasskeys},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -810,6 +811,30 @@ func testWebhooksAndOutbox(t *testing.T, s store.Store) {
 	}
 	if n, _ := s.PendingOutbox(ctx(t)); n != 0 {
 		t.Fatalf("deleting a webhook left %d pending deliveries", n)
+	}
+}
+
+func testPasskeys(t *testing.T, s store.Store) {
+	a, b := mustUser(t, s, "alice"), mustUser(t, s, "bob")
+	now := time.Now().Truncate(time.Millisecond)
+	if err := s.AddPasskey(ctx(t), store.Passkey{ID: []byte("cred-1"), UserID: a.ID, Name: "Laptop", Data: []byte("{}"), CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddPasskey(ctx(t), store.Passkey{ID: []byte("cred-1"), UserID: b.ID, Data: []byte("{}"), CreatedAt: now}); !errors.Is(err, store.ErrExists) {
+		t.Fatalf("duplicate credential id: got %v, want ErrExists", err)
+	}
+	if err := s.UsePasskey(ctx(t), []byte("cred-1"), []byte(`{"n":1}`), now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	keys, err := s.PasskeysForUser(ctx(t), a.ID)
+	if err != nil || len(keys) != 1 || string(keys[0].Data) != `{"n":1}` || !keys[0].LastUsedAt.Equal(now.Add(time.Minute)) || keys[0].Name != "Laptop" {
+		t.Fatalf("PasskeysForUser: %+v, %v", keys, err)
+	}
+	if err := s.DeletePasskey(ctx(t), b.ID, []byte("cred-1")); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("deleting another user's passkey: got %v, want ErrNotFound", err)
+	}
+	if err := s.DeletePasskey(ctx(t), a.ID, []byte("cred-1")); err != nil {
+		t.Fatal(err)
 	}
 }
 

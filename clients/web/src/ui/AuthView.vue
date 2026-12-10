@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { api, ApiError, type Session } from '../api'
+import { api, ApiError, passkeys, passkeysSupported, type Session } from '../api'
 import { strings } from '../strings'
 
 // One screen for the three ways in: sign in, first-admin setup (/setup#token) and joining from
@@ -27,6 +27,20 @@ onMounted(async () => {
     }
   }
 })
+
+const canPasskey = props.mode === 'login' && passkeysSupported()
+
+async function passkey() {
+  busy.value = true
+  error.value = ''
+  try {
+    emit('signedIn', await passkeys.signIn())
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : (e as Error).name === 'NotAllowedError' ? '' : String(e)
+  } finally {
+    busy.value = false
+  }
+}
 
 async function submit() {
   busy.value = true
@@ -61,6 +75,10 @@ async function submit() {
         <label>{{ strings.password }}<input v-model="password" type="password" :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" minlength="8" required :placeholder="mode === 'login' ? '' : strings.passwordHint" /></label>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <button type="submit" :disabled="busy">{{ busy ? strings.signingIn : mode === 'login' ? strings.signIn : strings.createAccount }}</button>
+        <template v-if="canPasskey">
+          <p class="muted center">{{ strings.or }}</p>
+          <button type="button" :disabled="busy" @click="passkey">{{ strings.signInWithPasskey }}</button>
+        </template>
       </template>
     </form>
   </main>

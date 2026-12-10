@@ -187,6 +187,11 @@ func inviteErr(err error) error {
 	return err
 }
 
+// StartSession signs a user in after another method (such as a passkey) proved who they are.
+func (s *Service) StartSession(ctx context.Context, u store.User) (Result, error) {
+	return s.startSession(ctx, u)
+}
+
 func (s *Service) startSession(ctx context.Context, u store.User) (Result, error) {
 	token, hash := NewToken()
 	now := s.now()

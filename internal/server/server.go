@@ -11,6 +11,7 @@ import (
 	"github.com/dankennedy/litecom/internal/auth"
 	"github.com/dankennedy/litecom/internal/blob"
 	"github.com/dankennedy/litecom/internal/chat"
+	"github.com/dankennedy/litecom/internal/passkey"
 	"github.com/dankennedy/litecom/internal/store"
 	"github.com/dankennedy/litecom/internal/webui"
 )
@@ -19,11 +20,12 @@ import (
 var Version = "dev"
 
 type Server struct {
-	store store.Store
-	auth  *auth.Service
-	chat  *chat.Service
-	blobs blob.Store
-	log   *slog.Logger
+	store    store.Store
+	auth     *auth.Service
+	chat     *chat.Service
+	blobs    blob.Store
+	passkeys *passkey.Service
+	log      *slog.Logger
 }
 
 // Deps are the server's collaborators. Chat and Blobs may be nil, which disables the WebSocket
@@ -33,14 +35,16 @@ type Deps struct {
 	Auth  *auth.Service
 	Chat  *chat.Service
 	Blobs blob.Store
-	Log   *slog.Logger
+	// Passkeys is nil when the public URL cannot carry passkeys; the endpoints are then absent.
+	Passkeys *passkey.Service
+	Log      *slog.Logger
 }
 
 func New(d Deps) *Server {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
-	return &Server{store: d.Store, auth: d.Auth, chat: d.Chat, blobs: d.Blobs, log: d.Log}
+	return &Server{store: d.Store, auth: d.Auth, chat: d.Chat, blobs: d.Blobs, passkeys: d.Passkeys, log: d.Log}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -67,6 +71,14 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /v1/integrations/outgoing", s.listWebhooks(store.WebhookOutgoing))
 		mux.HandleFunc("DELETE /v1/integrations/outgoing/{id}", s.deleteWebhook(store.WebhookOutgoing))
 		mux.HandleFunc("POST /hooks/{token}", s.postHook)
+	}
+	if s.passkeys != nil {
+		mux.HandleFunc("POST /v1/passkeys/register/begin", s.passkeyRegisterBegin)
+		mux.HandleFunc("POST /v1/passkeys/register/finish", s.passkeyRegisterFinish)
+		mux.HandleFunc("POST /v1/passkeys/login/begin", s.passkeyLoginBegin)
+		mux.HandleFunc("POST /v1/passkeys/login/finish", s.passkeyLoginFinish)
+		mux.HandleFunc("GET /v1/passkeys", s.passkeyList)
+		mux.HandleFunc("DELETE /v1/passkeys/{id}", s.passkeyDelete)
 	}
 	if s.blobs != nil {
 		mux.HandleFunc("POST /v1/users/me/avatar", s.uploadAvatar)

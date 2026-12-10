@@ -111,6 +111,19 @@ what the schema cannot say: transport, ordering and delivery rules.
   "title_link", "text", "image_url", "color"}]}` is posted or shown to the sender (ephemeral is the
   default, as in Slack). An empty reply means done; a plain-text body is shown as ephemeral.
 
+## Passkeys
+
+Passkey endpoints use WebAuthn's own JSON (the browser's `parse*OptionsFromJSON` and `toJSON`),
+not this schema. They exist only when `LITECOM_PUBLIC_URL` names a domain (browsers refuse
+passkeys for IP addresses); passwords always keep working (decision 0010).
+
+- `POST /v1/passkeys/register/begin` (signed in) returns `{sessionId, options}`;
+  `POST /v1/passkeys/register/finish` takes `{sessionId, name, credential}`.
+- `POST /v1/passkeys/login/begin` returns `{sessionId, options}` for a username-less sign-in;
+  `POST /v1/passkeys/login/finish` takes `{sessionId, credential}` and returns an `AuthResponse`.
+- `GET /v1/passkeys` lists the user's passkeys; `DELETE /v1/passkeys/{id}` removes one.
+- Each `sessionId` answers one ceremony within 5 minutes.
+
 ## Webhooks
 
 Admins manage webhooks under `/v1/integrations/incoming` and `/v1/integrations/outgoing`. Each

@@ -218,6 +218,16 @@ type OutboxItem struct {
 	CreatedAt time.Time
 }
 
+// Passkey is a registered WebAuthn credential. Data is the verified credential, opaque to the store.
+type Passkey struct {
+	ID         []byte
+	UserID     int64
+	Name       string
+	Data       []byte
+	CreatedAt  time.Time
+	LastUsedAt time.Time
+}
+
 // Store is the persistence contract. All methods are safe for concurrent use.
 type Store interface {
 	CreateUser(ctx context.Context, u NewUser) (User, error)
@@ -307,6 +317,12 @@ type Store interface {
 	AbandonOutbox(ctx context.Context, id int64, lastErr string) error
 	// PendingOutbox counts deliveries not yet completed or abandoned.
 	PendingOutbox(ctx context.Context) (int, error)
+
+	AddPasskey(ctx context.Context, p Passkey) error
+	PasskeysForUser(ctx context.Context, userID int64) ([]Passkey, error)
+	// UsePasskey records a sign-in: the updated credential (its sign count) and when.
+	UsePasskey(ctx context.Context, id, data []byte, at time.Time) error
+	DeletePasskey(ctx context.Context, userID int64, id []byte) error
 
 	Ping(ctx context.Context) error
 	Close() error
