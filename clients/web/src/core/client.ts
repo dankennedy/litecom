@@ -90,6 +90,9 @@ export class LitecomClient {
   private helloId = 0
   private cursor = 0n
   private outbox: PendingSend[] = []
+  // Acked sends whose own event has not reached this client yet. The server acks before it
+  // pushes the event, so without these a sent message would briefly vanish from the view.
+  private awaitingEvent = new Map<string, { send: Send; channelId: bigint; seq: bigint }>()
   private waiting = new Map<number, { resolve: (f: ServerFrame) => void; reject: (e: Error) => void }>()
   private listeners = new Set<() => void>()
   private notifyScheduled = false
@@ -203,6 +206,8 @@ export class LitecomClient {
       ch.filling = false
       ch.held = []
     }
+    // A resume or reload replaces the windows; acked messages arrive with them.
+    this.awaitingEvent.clear()
   }
 
   private receive(f: ServerFrame) {
@@ -243,7 +248,7 @@ export class LitecomClient {
         if (k.value.user) this.users.set(k.value.user.id, k.value.user)
         break
       case 'sendAck':
-        this.acked(k.value.clientMsgId)
+        this.acked(k.value.clientMsgId, k.value.channelId, k.value.seq)
         break
       case 'error':
         if (this.sendFailed(id, k.value.code, k.value.message)) return
@@ -331,6 +336,7 @@ export class LitecomClient {
     if (ev.seq === last + 1n || (ch.events.length === 0 && !ch.hasOlder)) {
       ch.events.push(ev)
       ch.version++
+      this.awaitingEvent.delete(ev.clientMsgId)
       return
     }
     ch.held.push(ev)
@@ -405,7 +411,13 @@ export class LitecomClient {
 
   // pending returns the queued sends for a channel, for showing messages as "sending".
   pending(channelId: bigint): Send[] {
-    return this.outbox.filter((p) => p.send.channelId === channelId).map((p) => p.send)
+    const awaiting = [...this.awaitingEvent.values()].filter((a) => a.channelId === channelId).map((a) => a.send)
+    return [...awaiting, ...this.outbox.filter((p) => p.send.channelId === channelId).map((p) => p.send)]
+  }
+
+  // unacked counts sends the server has not acknowledged yet, across all channels.
+  unacked(): number {
+    return this.outbox.length
   }
 
   // send queues a send; it is delivered exactly once across reconnects and reloads, unless the
@@ -489,11 +501,13 @@ export class LitecomClient {
     }
   }
 
-  private acked(clientMsgId: string) {
+  private acked(clientMsgId: string, channelId: bigint, seq: bigint) {
     const i = this.outbox.findIndex((p) => p.id === clientMsgId)
     if (i < 0) return
-    this.outbox.splice(i, 1)
+    const [p] = this.outbox.splice(i, 1)
     this.saveOutbox()
+    const ch = this.channels.get(channelId)
+    if (ch?.loaded && seq > lastSeq(ch)) this.awaitingEvent.set(clientMsgId, { send: p.send, channelId, seq })
   }
 
   // sendFailed handles an Error answering a send: retryable errors wait and retry, others drop

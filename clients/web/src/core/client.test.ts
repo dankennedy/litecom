@@ -50,9 +50,15 @@ describe('LitecomClient against litecomd', () => {
     const bob = connect('bob')
     const ch = await sharedChannel(root, bob)
     root.post(ch, 'hello bob')
+    expect(root.pending(ch).map((s) => s.body.value)).toHaveLength(1)
     await until(bob, () => texts(bob, ch).includes('hello bob'), 'bob to receive')
-    await until(root, () => root.pending(ch).length === 0, 'the ack')
-    expect(texts(root, ch)).toEqual(['hello bob'])
+    // The message stays shown as pending from send until its own event arrives: never neither.
+    await until(root, () => {
+      const shown = texts(root, ch).length + root.pending(ch).length
+      expect(shown).toBe(1)
+      return texts(root, ch).length === 1
+    }, 'root to see its own message')
+    expect(root.unacked()).toBe(0)
   })
 
   it('catches up after a dropped connection without duplicates', async () => {
@@ -61,7 +67,7 @@ describe('LitecomClient against litecomd', () => {
     const ch = await sharedChannel(root, bob)
     bob.dropConnection()
     for (let i = 0; i < 3; i++) root.post(ch, `while away ${i}`)
-    await until(root, () => root.pending(ch).length === 0, 'acks')
+    await until(root, () => root.unacked() === 0, 'acks')
     await until(bob, () => texts(bob, ch).length === 3, 'bob to catch up')
     expect(texts(bob, ch)).toEqual(['while away 0', 'while away 1', 'while away 2'])
   })
@@ -77,7 +83,7 @@ describe('LitecomClient against litecomd', () => {
     await until(first, () => first.status !== 'ready', 'offline')
     const second = connect('root', storage)
     await until(bob, () => texts(bob, ch).includes('written offline'), 'delivery after reload')
-    await until(second, () => second.pending(ch).length === 0, 'outbox drained')
+    await until(second, () => second.unacked() === 0, 'outbox drained')
   })
 
   it('pages history backwards', async () => {
@@ -86,8 +92,8 @@ describe('LitecomClient against litecomd', () => {
     const ch = await sharedChannel(root, bob)
     for (let i = 0; i < 30; i++) root.post(ch, `r${i}`)
     for (let i = 0; i < 30; i++) bob.post(ch, `b${i}`)
-    await until(root, () => root.pending(ch).length === 0, 'root acks', 15_000)
-    await until(bob, () => bob.pending(ch).length === 0, 'bob acks', 15_000)
+    await until(root, () => root.unacked() === 0, 'root acks', 15_000)
+    await until(bob, () => bob.unacked() === 0, 'bob acks', 15_000)
 
     const fresh = connect('root')
     await until(fresh, () => fresh.status === 'ready', 'fresh ready')

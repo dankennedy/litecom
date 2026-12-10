@@ -36,19 +36,23 @@ export default async function setup(project: TestProject) {
   const bin = join(dir, process.platform === 'win32' ? 'litecomd.exe' : 'litecomd')
   execFileSync('go', ['build', '-o', bin, './cmd/litecomd'], { cwd: resolve(__dirname, '../../..'), stdio: 'inherit' })
   const port = await freePort()
-  const proc = spawn(bin, [], { env: { ...process.env, LITECOM_ADDR: `127.0.0.1:${port}`, LITECOM_DATA_DIR: join(dir, 'data') } })
+  const proc = spawn(bin, [], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, LITECOM_ADDR: `127.0.0.1:${port}`, LITECOM_DATA_DIR: join(dir, 'data') } })
   const setupToken = await new Promise<string>((ok, fail) => {
+    const timer = setTimeout(() => fail(new Error('litecomd did not log a setup token')), 15_000)
     const lines = createInterface({ input: proc.stdout })
     lines.on('line', (line) => {
       const m = /"setup_token":"([^"]+)"/.exec(line)
       if (m) {
+        clearTimeout(timer)
         lines.close()
         proc.stdout.resume() // keep draining so the server never blocks on a full pipe
         ok(m[1])
       }
     })
-    proc.on('exit', (code) => fail(new Error(`litecomd exited with ${code}`)))
-    setTimeout(() => fail(new Error('litecomd did not log a setup token')), 15_000)
+    proc.once('exit', (code) => {
+      clearTimeout(timer)
+      fail(new Error(`litecomd exited with ${code}`))
+    })
   })
   const httpURL = `http://127.0.0.1:${port}`
   const root = await post<Auth>(`${httpURL}/v1/auth/setup`, { setupToken, username: 'root', password: 'long enough' })
