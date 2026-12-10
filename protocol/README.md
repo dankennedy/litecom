@@ -93,6 +93,29 @@ what the schema cannot say: transport, ordering and delivery rules.
 - `attachments`, `action` and `sender_name` on `MessagePosted` are set by the server for
   integrations and commands; clients cannot send them.
 
+## Slash commands
+
+- Clients send `RunCommand` with the text as typed. `ListCommands` returns the built-ins and
+  extension commands for autocompletion.
+- Built-ins: `/help`, `/me`, `/topic`, `/invite`, `/leave`, `/mute`, `/unmute`, and `/giphy`
+  (only when the server has `LITECOM_GIPHY_API_KEY` and internet access; otherwise it answers
+  with an `Ephemeral` explanation).
+- Commands that post need a `client_msg_id`; a retry returns the stored ack without running the
+  command again.
+- **Extension commands** are registered by admins (`/v1/integrations/commands`). The server POSTs
+  `application/x-www-form-urlencoded` fields `command`, `text`, `user_id`, `user_name`,
+  `channel_id`, `channel_name` and `thread_root_seq`, and waits up to 3 seconds. A JSON reply
+  `{"response_type": "in_channel" | "ephemeral", "text": ..., "attachments": [{"title",
+  "title_link", "text", "image_url", "color"}]}` is posted or shown to the sender (ephemeral is the
+  default, as in Slack). An empty reply means done; a plain-text body is shown as ephemeral.
+
+## Signed requests to integrations
+
+Every request litecom sends to an integration carries `X-Litecom-Request-Timestamp` (Unix
+seconds) and `X-Litecom-Signature: v1=<hex>`, the HMAC-SHA256 of `v1:<timestamp>:<body>` keyed
+with the integration's signing secret. Receivers should recompute it, compare in constant time,
+and reject requests more than 5 minutes old. `internal/signing.Verify` does this in Go.
+
 ## Markdown
 
 Message text is Markdown source. Clients render this subset and show anything else as text:

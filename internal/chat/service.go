@@ -6,9 +6,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -55,17 +57,27 @@ type Config struct {
 	// beyond the rate wait.
 	SendRate  float64
 	SendBurst int
+	// GiphyAPIKey enables /giphy; GiphyBaseURL defaults to https://api.giphy.com.
+	GiphyAPIKey  string
+	GiphyBaseURL string
+	// HTTPClient makes calls to Giphy and extension commands; defaults to http.DefaultClient.
+	HTTPClient *http.Client
 	// AfterAppend, when set, runs in the sequencer after an event is committed and before it is
 	// acked or published. Tests use it to inject failures at that point.
 	AfterAppend func(store.Event)
 }
 
 type Service struct {
-	store   store.Store
-	auth    *auth.Service
-	hub     *hub
-	log     *slog.Logger
-	cfg     Config
+	store      store.Store
+	auth       *auth.Service
+	hub        *hub
+	log        *slog.Logger
+	cfg        Config
+	httpClient *http.Client
+
+	cmdMu      sync.RWMutex
+	extensions map[string]store.Command
+
 	work    chan func()
 	stop    chan struct{}
 	stopped chan struct{}
@@ -84,11 +96,21 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	if cfg.SendRate == 0 {
 		cfg.SendRate, cfg.SendBurst = 10, 20
 	}
+	if cfg.GiphyBaseURL == "" {
+		cfg.GiphyBaseURL = "https://api.giphy.com"
+	}
+	if cfg.HTTPClient == nil {
+		cfg.HTTPClient = http.DefaultClient
+	}
 	svc := &Service{
 		store: s, auth: a, hub: newHub(cfg.PresenceGrace), log: cfg.Log, cfg: cfg,
 		work: make(chan func()), stop: make(chan struct{}), stopped: make(chan struct{}),
+		httpClient: cfg.HTTPClient,
 	}
 	if err := svc.hub.load(ctx, s); err != nil {
+		return nil, err
+	}
+	if err := svc.loadCommands(ctx); err != nil {
 		return nil, err
 	}
 	go svc.sequence()
@@ -185,6 +207,25 @@ func storeErr(err error) error {
 	return err
 }
 
+const maxAttachments = 10
+
+func checkAttachments(atts []*litecomv1.Attachment) error {
+	if len(atts) > maxAttachments {
+		return apierr.Invalid("at most %d attachments", maxAttachments)
+	}
+	for _, a := range atts {
+		for _, u := range []string{a.GetTitleUrl(), a.GetImageUrl()} {
+			if u != "" && !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {
+				return apierr.Invalid("attachment links must be http or https")
+			}
+		}
+		if len(a.GetTitle())+len(a.GetText())+len(a.GetTitleUrl())+len(a.GetImageUrl()) > MaxTextBytes {
+			return apierr.Invalid("attachment is over %d bytes", MaxTextBytes)
+		}
+	}
+	return nil
+}
+
 func checkText(text string) error {
 	if strings.TrimSpace(text) == "" {
 		return apierr.Invalid("message text is empty")
@@ -201,6 +242,12 @@ func checkText(text string) error {
 // send handles Send: validate, append, ack the sender, then publish (plan 001: persist, ack,
 // fan out).
 func (s *Service) send(ctx context.Context, c *conn, requestID uint64, u store.User, req *litecomv1.Send) error {
+	return s.sendAs(ctx, c, requestID, u, req, false)
+}
+
+// sendAs is send for both clients and the server's own features. trusted allows the fields only
+// the server may set (attachments, action, sender name) and attachment-only messages.
+func (s *Service) sendAs(ctx context.Context, c *conn, requestID uint64, u store.User, req *litecomv1.Send, trusted bool) error {
 	if req.GetClientMsgId() == "" || len(req.GetClientMsgId()) > 64 {
 		return apierr.Invalid("client_msg_id is required, up to 64 characters")
 	}
@@ -224,7 +271,7 @@ func (s *Service) send(ctx context.Context, c *conn, requestID uint64, u store.U
 		if err := s.requireMember(n.ChannelID, u.ID); err != nil {
 			return err
 		}
-		if err := s.prepare(ctx, u, req, &n, body); err != nil {
+		if err := s.prepare(ctx, u, req, &n, body, trusted); err != nil {
 			return err
 		}
 		ev, dup, err := s.append(ctx, n, body)
@@ -247,15 +294,20 @@ func (s *Service) send(ctx context.Context, c *conn, requestID uint64, u store.U
 }
 
 // prepare validates a send and fills in the event to append (sequencer only).
-func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send, n *store.NewEvent, body *litecomv1.Event) error {
+func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send, n *store.NewEvent, body *litecomv1.Event, trusted bool) error {
 	switch b := req.GetBody().(type) {
 	case *litecomv1.Send_MessagePosted:
 		mp := proto.CloneOf(b.MessagePosted)
-		if err := checkText(mp.GetText()); err != nil {
+		if !trusted && (len(mp.GetAttachments()) > 0 || mp.GetSenderName() != "" || mp.GetAction()) {
+			return apierr.Invalid("attachments, actions and sender names are set by the server")
+		}
+		if err := checkAttachments(mp.GetAttachments()); err != nil {
 			return err
 		}
-		if len(mp.GetAttachments()) > 0 || mp.GetSenderName() != "" {
-			return apierr.Invalid("attachments and sender names are for integrations")
+		if len(mp.GetAttachments()) == 0 || mp.GetText() != "" {
+			if err := checkText(mp.GetText()); err != nil {
+				return err
+			}
 		}
 		if root := req.GetThreadRootSeq(); root != 0 {
 			if _, err := s.liveTarget(ctx, n.ChannelID, root); err != nil {

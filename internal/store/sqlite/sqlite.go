@@ -657,3 +657,44 @@ func (s *Store) HeadPos(ctx context.Context) (int64, error) {
 	err := s.read.QueryRowContext(ctx, `SELECT coalesce(max(pos), 0) FROM events`).Scan(&head)
 	return head, err
 }
+
+// Commands
+
+const commandCols = `id, name, url, secret, description, usage, created_by, created_unix_ms`
+
+func scanCommand(row interface{ Scan(...any) error }) (store.Command, error) {
+	var c store.Command
+	var created int64
+	err := row.Scan(&c.ID, &c.Name, &c.URL, &c.Secret, &c.Description, &c.Usage, &c.CreatedBy, &created)
+	c.CreatedAt = fromMS(created)
+	return c, err
+}
+
+func (s *Store) CreateCommand(ctx context.Context, c store.Command) (store.Command, error) {
+	out, err := scanCommand(s.write.QueryRowContext(ctx,
+		`INSERT INTO commands (name, url, secret, description, usage, created_by, created_unix_ms) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING `+commandCols,
+		c.Name, c.URL, c.Secret, c.Description, c.Usage, c.CreatedBy, ms(time.Now())))
+	return out, mapErr(err)
+}
+
+func (s *Store) ListCommands(ctx context.Context) ([]store.Command, error) {
+	rows, err := s.read.QueryContext(ctx, `SELECT `+commandCols+` FROM commands ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Command
+	for rows.Next() {
+		c, err := scanCommand(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) DeleteCommand(ctx context.Context, id int64) error {
+	res, err := s.write.ExecContext(ctx, `DELETE FROM commands WHERE id = ?`, id)
+	return affectedOne(res, err)
+}

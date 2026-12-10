@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package litecom.v1;
+
+// REST bodies for /v1/integrations/*. Admins only.
+
+// An extension slash command: litecom POSTs invocations to url, signed with the secret.
+message ExtensionCommand {
+  int64 id = 1;
+  // Without the slash: lower case letters, digits, '-' and '_'.
+  string name = 2;
+  string url = 3;
+  string description = 4;
+  string usage = 5;
+}
+
+// POST /v1/integrations/commands
+message CreateCommandRequest {
+  string name = 1;
+  string url = 2;
+  string description = 3;
+  string usage = 4;
+}
+
+message CreateCommandResponse {
+  ExtensionCommand command = 1;
+  // Shown once. Receivers verify X-Litecom-Signature with it.
+  string signing_secret = 2;
+}
+
+// GET /v1/integrations/commands
+message ListCommandsResponse {
+  repeated ExtensionCommand commands = 1;
+}
+
+// DELETE /v1/integrations/commands/{id} returns an empty body.

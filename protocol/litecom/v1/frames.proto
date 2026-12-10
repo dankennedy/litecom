@@ -29,6 +29,8 @@ message ClientFrame {
     FetchThread fetch_thread = 24;
     SetNotifyLevel set_notify_level = 25;
     UpdateProfile update_profile = 26;
+    RunCommand run_command = 27;
+    ListCommands list_commands = 28;
   }
 }
 
@@ -57,6 +59,9 @@ message ServerFrame {
     UserList user_list = 22;
     // A user's profile or avatar changed; pushed to every connection.
     UserUpdated user_updated = 23;
+    // Shown only to the user who ran a command; never stored.
+    Ephemeral ephemeral = 24;
+    CommandList command_list = 25;
   }
 }
 
@@ -225,6 +230,37 @@ message UpdateProfile {
 
 message UserUpdated {
   User user = 1;
+}
+
+// Run a slash command typed in a channel or thread, for example "/giphy cats". The reply is the
+// result of what the command did: SendAck if it posted a message (retrying with the same
+// client_msg_id returns that ack without running the command again), the reply of the action it
+// performed (Ok, Membership, MembershipRemoved), Ephemeral, or Error.
+message RunCommand {
+  int64 channel_id = 1;
+  int64 thread_root_seq = 2;
+  string client_msg_id = 3;
+  string text = 4;
+}
+
+message Ephemeral {
+  int64 channel_id = 1;
+  int64 thread_root_seq = 2;
+  string text = 3;
+  repeated Attachment attachments = 4;
+}
+
+// The commands available, for autocompletion.
+message ListCommands {}
+
+message CommandList {
+  repeated CommandInfo commands = 1;
+}
+
+message CommandInfo {
+  string name = 1;
+  string description = 2;
+  string usage = 3;
 }
 
 message MembershipRemoved {
