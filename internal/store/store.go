@@ -190,6 +190,31 @@ type ChannelChange struct {
 	// earlier one's (for an edit). Unindex removes a message from search (for a delete).
 	Index   *SearchEntry
 	Unindex int64
+	// Pin and Unpin pin or unpin a message (ErrExists if already pinned, ErrNotFound if not);
+	// ClearPin unpins it if pinned, for a delete.
+	Pin, Unpin, ClearPin int64
+	// Follow records thread interest for a reply: Users start following the thread unless they
+	// already chose, and Reader's read marker moves to this event's seq.
+	Follow *ThreadFollowChange
+}
+
+type ThreadFollowChange struct {
+	RootSeq int64
+	Users   []int64
+	Reader  int64
+}
+
+type Pin struct {
+	Seq      int64
+	PinnedBy int64
+	PinnedAt time.Time
+}
+
+type ThreadFollow struct {
+	ChannelID int64
+	RootSeq   int64
+	Following bool
+	ReadSeq   int64
 }
 
 type SearchEntry struct {
@@ -391,6 +416,13 @@ type Store interface {
 	SetMeta(ctx context.Context, key, value string) error
 	// ChannelIDs lists every channel, for maintenance jobs.
 	ChannelIDs(ctx context.Context) ([]int64, error)
+
+	Pins(ctx context.Context, channelID int64) ([]Pin, error)
+	// ThreadFollows lists the user's thread states in channels they belong to.
+	ThreadFollows(ctx context.Context, userID int64) ([]ThreadFollow, error)
+	// MarkThreadRead moves the read marker forward, without changing whether the user follows.
+	MarkThreadRead(ctx context.Context, userID, channelID, rootSeq, seq int64) error
+	SetThreadFollow(ctx context.Context, userID, channelID, rootSeq int64, follow bool) error
 
 	AddPasskey(ctx context.Context, p Passkey) error
 	PasskeysForUser(ctx context.Context, userID int64) ([]Passkey, error)

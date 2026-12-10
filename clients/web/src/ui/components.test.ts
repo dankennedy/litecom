@@ -31,7 +31,7 @@ function fakeClient(extra: Partial<LitecomClient> = {}) {
 function message(over: Partial<MessageView> = {}): MessageView {
   return {
     kind: 'message', seq: 5n, authorId: 2n, createdAt: Date.now(), clientMsgId: 'x', text: 'hello', action: false, senderName: '',
-    attachments: [], files: [], threadRootSeq: 0n, alsoInChannel: false, edited: false, deleted: false, reactions: new Map(), replyCount: 0, lastReplyAt: 0, ...over,
+    attachments: [], files: [], threadRootSeq: 0n, alsoInChannel: false, edited: false, deleted: false, pinned: false, reactions: new Map(), replyCount: 0, lastReplyAt: 0, ...over,
   }
 }
 

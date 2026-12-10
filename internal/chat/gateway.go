@@ -276,6 +276,14 @@ func (s *Service) handle(ctx context.Context, c *conn, u store.User, f *litecomv
 		return s.updateProfile(ctx, c, id, u, k.UpdateProfile)
 	case *litecomv1.ClientFrame_RunCommand:
 		return s.runCommand(ctx, c, id, u, k.RunCommand)
+	case *litecomv1.ClientFrame_ListPins:
+		return s.replyWith(c, id)(s.listPins(ctx, u, k.ListPins))
+	case *litecomv1.ClientFrame_ListThreads:
+		return s.replyWith(c, id)(s.listThreads(ctx, u))
+	case *litecomv1.ClientFrame_MarkThreadRead:
+		return s.markThreadRead(ctx, c, id, u, k.MarkThreadRead)
+	case *litecomv1.ClientFrame_SetThreadFollow:
+		return s.setThreadFollow(ctx, c, id, u, k.SetThreadFollow)
 	case *litecomv1.ClientFrame_Search:
 		return s.replyWith(c, id)(s.search(ctx, u, k.Search))
 	case *litecomv1.ClientFrame_SetTyping:

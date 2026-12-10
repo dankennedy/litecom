@@ -10,7 +10,7 @@ import {
   type Send,
   type ServerFrame,
 } from '../gen/litecom/v1/frames_pb'
-import { ErrorCode, type CommandInfo, type Ephemeral, type SearchHit } from '../gen/litecom/v1/frames_pb'
+import { ErrorCode, type CommandInfo, type Ephemeral, type Pin, type SearchHit, type ThreadSummary } from '../gen/litecom/v1/frames_pb'
 import { Presence, type Membership, type User } from '../gen/litecom/v1/types_pb'
 import { fold, type MessageView } from './fold'
 import { memoryStorage, type KeyValue } from './storage'
@@ -87,6 +87,9 @@ export class LitecomClient {
   // Command replies shown only to this user, per channel; never stored on the server.
   readonly ephemeral = new Map<bigint, Ephemeral[]>()
   commands: CommandInfo[] = []
+  // Followed threads with replies, refreshed after replies arrive; see refreshThreads.
+  threadSummaries: ThreadSummary[] = []
+  private threadsTimer?: ReturnType<typeof setTimeout>
   // Who is typing where: "channel/threadRoot" -> user id -> when it lapses (ms).
   private typingState = new Map<string, Map<bigint, number>>()
   private typingTimer?: ReturnType<typeof setInterval>
@@ -147,6 +150,7 @@ export class LitecomClient {
 
   stop() {
     this.stopped = true
+    clearTimeout(this.threadsTimer)
     clearInterval(this.typingTimer)
     this.typingTimer = undefined
     clearTimeout(this.reconnectTimer)
@@ -330,6 +334,7 @@ export class LitecomClient {
     for (const [id, ch] of this.channels) {
       if (ch.loaded && !ch.filling && lastSeq(ch) < ch.membership.channel!.lastSeq) this.fill(id, ch)
     }
+    this.refreshThreadsSoon()
     void this.request({ case: 'listUsers', value: {} })
       .then((f) => {
         if (f.kind.case !== 'userList') return
@@ -349,6 +354,7 @@ export class LitecomClient {
     this.applyToThreads(ev)
     // A message from someone ends their typing indicator there.
     if (ev.body.case === 'messagePosted') this.typingState.get(`${ev.channelId}/${ev.threadRootSeq}`)?.delete(ev.authorId)
+    if (ev.threadRootSeq !== 0n && ev.body.case === 'messagePosted' && this.status === 'ready') this.refreshThreadsSoon()
     if (ev.pos > this.cursor) this.cursor = ev.pos
     const info = ch.membership.channel!
     if (ev.seq > info.lastSeq) {
@@ -512,6 +518,50 @@ export class LitecomClient {
     if (f.kind.case === 'commandList') this.commands = f.kind.value.commands
     this.changed()
     return this.commands
+  }
+
+  // refreshThreadsSoon reloads followed threads after a short pause, coalescing bursts of replies.
+  refreshThreadsSoon() {
+    clearTimeout(this.threadsTimer)
+    this.threadsTimer = setTimeout(() => {
+      void this.request({ case: 'listThreads', value: {} })
+        .then((f) => {
+          if (f.kind.case === 'threadList') this.threadSummaries = f.kind.value.threads
+          this.changed()
+        })
+        .catch(() => {})
+    }, 300)
+  }
+
+  unreadThreads(): number {
+    return this.threadSummaries.filter((t) => t.unreadCount > 0n).length
+  }
+
+  isFollowing(channelId: bigint, rootSeq: bigint): boolean {
+    return this.threadSummaries.some((t) => t.channelId === channelId && t.root?.seq === rootSeq)
+  }
+
+  async markThreadRead(channelId: bigint, rootSeq: bigint, seq: bigint) {
+    const t = this.threadSummaries.find((x) => x.channelId === channelId && x.root?.seq === rootSeq)
+    if (t && t.unreadCount === 0n) return
+    await this.request({ case: 'markThreadRead', value: { channelId, rootSeq, seq } }).catch(() => {})
+    this.refreshThreadsSoon()
+  }
+
+  async setThreadFollow(channelId: bigint, rootSeq: bigint, follow: boolean) {
+    await this.request({ case: 'setThreadFollow', value: { channelId, rootSeq, follow } })
+    this.refreshThreadsSoon()
+  }
+
+  async listPins(channelId: bigint): Promise<Pin[]> {
+    const f = await this.request({ case: 'listPins', value: { channelId } })
+    return f.kind.case === 'pinList' ? f.kind.value.pins : []
+  }
+
+  pin(channelId: bigint, targetSeq: bigint, on: boolean): string {
+    return on
+      ? this.send({ channelId, body: { case: 'messagePinned', value: { targetSeq } } })
+      : this.send({ channelId, body: { case: 'messageUnpinned', value: { targetSeq } } })
   }
 
   // search returns matching messages from the user's channels, newest first.

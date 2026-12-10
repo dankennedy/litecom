@@ -4,7 +4,7 @@
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Attachment, Event, MessageDeleted, MessageEdited, MessagePosted, ReactionAdded, ReactionRemoved } from "./events_pb";
+import type { Attachment, Event, MessageDeleted, MessageEdited, MessagePinned, MessagePosted, MessageUnpinned, ReactionAdded, ReactionRemoved } from "./events_pb";
 import { file_litecom_v1_events } from "./events_pb";
 import type { Channel, ChannelKind, Membership, NotifyLevel, Presence, User } from "./types_pb";
 import { file_litecom_v1_types } from "./types_pb";
@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file litecom/v1/frames.proto.
  */
 export const file_litecom_v1_frames: GenFile = /*@__PURE__*/
-  fileDesc("ChdsaXRlY29tL3YxL2ZyYW1lcy5wcm90bxIKbGl0ZWNvbS52MSL9BwoLQ2xpZW50RnJhbWUSEgoKcmVxdWVzdF9pZBgBIAEoBBIiCgVoZWxsbxgKIAEoCzIRLmxpdGVjb20udjEuSGVsbG9IABIgCgRzZW5kGAsgASgLMhAubGl0ZWNvbS52MS5TZW5kSAASLwoMZmV0Y2hfZXZlbnRzGAwgASgLMhcubGl0ZWNvbS52MS5GZXRjaEV2ZW50c0gAEikKCW1hcmtfcmVhZBgNIAEoCzIULmxpdGVjb20udjEuTWFya1JlYWRIABIgCgRwaW5nGA4gASgLMhAubGl0ZWNvbS52MS5QaW5nSAASMwoOY3JlYXRlX2NoYW5uZWwYDyABKAsyGS5saXRlY29tLnYxLkNyZWF0ZUNoYW5uZWxIABIvCgxqb2luX2NoYW5uZWwYECABKAsyFy5saXRlY29tLnYxLkpvaW5DaGFubmVsSAASMQoNbGVhdmVfY2hhbm5lbBgRIAEoCzIYLmxpdGVjb20udjEuTGVhdmVDaGFubmVsSAASLQoLYWRkX21lbWJlcnMYEiABKAsyFi5saXRlY29tLnYxLkFkZE1lbWJlcnNIABItCgtvcGVuX2RpcmVjdBgTIAEoCzIWLmxpdGVjb20udjEuT3BlbkRpcmVjdEgAEjMKDnVwZGF0ZV9jaGFubmVsGBQgASgLMhkubGl0ZWNvbS52MS5VcGRhdGVDaGFubmVsSAASMQoNbGlzdF9jaGFubmVscxgVIAEoCzIYLmxpdGVjb20udjEuTGlzdENoYW5uZWxzSAASKwoKbGlzdF91c2VycxgWIAEoCzIVLmxpdGVjb20udjEuTGlzdFVzZXJzSAASLwoMc2V0X3ByZXNlbmNlGBcgASgLMhcubGl0ZWNvbS52MS5TZXRQcmVzZW5jZUgAEi8KDGZldGNoX3RocmVhZBgYIAEoCzIXLmxpdGVjb20udjEuRmV0Y2hUaHJlYWRIABI2ChBzZXRfbm90aWZ5X2xldmVsGBkgASgLMhoubGl0ZWNvbS52MS5TZXROb3RpZnlMZXZlbEgAEjMKDnVwZGF0ZV9wcm9maWxlGBogASgLMhkubGl0ZWNvbS52MS5VcGRhdGVQcm9maWxlSAASLQoLcnVuX2NvbW1hbmQYGyABKAsyFi5saXRlY29tLnYxLlJ1bkNvbW1hbmRIABIxCg1saXN0X2NvbW1hbmRzGBwgASgLMhgubGl0ZWNvbS52MS5MaXN0Q29tbWFuZHNIABIrCgpzZXRfdHlwaW5nGB0gASgLMhUubGl0ZWNvbS52MS5TZXRUeXBpbmdIABIkCgZzZWFyY2gYHiABKAsyEi5saXRlY29tLnYxLlNlYXJjaEgAQgYKBGtpbmQi3AYKC1NlcnZlckZyYW1lEhIKCnJlcXVlc3RfaWQYASABKAQSJgoHd2VsY29tZRgKIAEoCzITLmxpdGVjb20udjEuV2VsY29tZUgAEicKCHNlbmRfYWNrGAsgASgLMhMubGl0ZWNvbS52MS5TZW5kQWNrSAASJgoFZXZlbnQYDCABKAsyFS5saXRlY29tLnYxLkV2ZW50UHVzaEgAEi0KC2V2ZW50X2JhdGNoGA0gASgLMhYubGl0ZWNvbS52MS5FdmVudEJhdGNoSAASLQoLcmVhZF9tYXJrZXIYDiABKAsyFi5saXRlY29tLnYxLlJlYWRNYXJrZXJIABI3ChBwcmVzZW5jZV9jaGFuZ2VkGA8gASgLMhsubGl0ZWNvbS52MS5QcmVzZW5jZUNoYW5nZWRIABIiCgVlcnJvchgQIAEoCzIRLmxpdGVjb20udjEuRXJyb3JIABIgCgRwb25nGBEgASgLMhAubGl0ZWNvbS52MS5Qb25nSAASHAoCb2sYEiABKAsyDi5saXRlY29tLnYxLk9rSAASLAoKbWVtYmVyc2hpcBgTIAEoCzIWLmxpdGVjb20udjEuTWVtYmVyc2hpcEgAEjsKEm1lbWJlcnNoaXBfcmVtb3ZlZBgUIAEoCzIdLmxpdGVjb20udjEuTWVtYmVyc2hpcFJlbW92ZWRIABIvCgxjaGFubmVsX2xpc3QYFSABKAsyFy5saXRlY29tLnYxLkNoYW5uZWxMaXN0SAASKQoJdXNlcl9saXN0GBYgASgLMhQubGl0ZWNvbS52MS5Vc2VyTGlzdEgAEi8KDHVzZXJfdXBkYXRlZBgXIAEoCzIXLmxpdGVjb20udjEuVXNlclVwZGF0ZWRIABIqCgllcGhlbWVyYWwYGCABKAsyFS5saXRlY29tLnYxLkVwaGVtZXJhbEgAEi8KDGNvbW1hbmRfbGlzdBgZIAEoCzIXLmxpdGVjb20udjEuQ29tbWFuZExpc3RIABIzCg50eXBpbmdfY2hhbmdlZBgaIAEoCzIZLmxpdGVjb20udjEuVHlwaW5nQ2hhbmdlZEgAEjMKDnNlYXJjaF9yZXN1bHRzGBsgASgLMhkubGl0ZWNvbS52MS5TZWFyY2hSZXN1bHRzSABCBgoEa2luZCJ6CgVIZWxsbxIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhgKEHJlc3VtZV9hZnRlcl9wb3MYAiABKAMSEwoLY2xpZW50X25hbWUYAyABKAkSFgoOY2xpZW50X3ZlcnNpb24YBCABKAkSEwoLc2tpcF9yZXBsYXkYBSABKAgiyQEKB1dlbGNvbWUSHgoEdXNlchgBIAEoCzIQLmxpdGVjb20udjEuVXNlchIrCgttZW1iZXJzaGlwcxgCIAMoCzIWLmxpdGVjb20udjEuTWVtYmVyc2hpcBIWCg5zZXJ2ZXJfdmVyc2lvbhgDIAEoCRIQCghoZWFkX3BvcxgEIAEoAxItCghwcmVzZW5jZRgFIAMoCzIbLmxpdGVjb20udjEuUHJlc2VuY2VDaGFuZ2VkEhgKEHJlc3VtZV90cnVuY2F0ZWQYBiABKAgi4QIKBFNlbmQSEgoKY2hhbm5lbF9pZBgBIAEoAxIVCg1jbGllbnRfbXNnX2lkGAIgASgJEhcKD3RocmVhZF9yb290X3NlcRgDIAEoAxIzCg5tZXNzYWdlX3Bvc3RlZBgKIAEoCzIZLmxpdGVjb20udjEuTWVzc2FnZVBvc3RlZEgAEjMKDm1lc3NhZ2VfZWRpdGVkGAsgASgLMhkubGl0ZWNvbS52MS5NZXNzYWdlRWRpdGVkSAASNQoPbWVzc2FnZV9kZWxldGVkGAwgASgLMhoubGl0ZWNvbS52MS5NZXNzYWdlRGVsZXRlZEgAEjMKDnJlYWN0aW9uX2FkZGVkGA0gASgLMhkubGl0ZWNvbS52MS5SZWFjdGlvbkFkZGVkSAASNwoQcmVhY3Rpb25fcmVtb3ZlZBgOIAEoCzIbLmxpdGVjb20udjEuUmVhY3Rpb25SZW1vdmVkSABCBgoEYm9keSJhCgdTZW5kQWNrEhUKDWNsaWVudF9tc2dfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoAxILCgNzZXEYAyABKAMSCwoDcG9zGAQgASgDEhEKCWR1cGxpY2F0ZRgFIAEoCCItCglFdmVudFB1c2gSIAoFZXZlbnQYASABKAsyES5saXRlY29tLnYxLkV2ZW50ImoKC0ZldGNoRXZlbnRzEhIKCmNoYW5uZWxfaWQYASABKAMSEQoJYWZ0ZXJfc2VxGAIgASgDEg0KBWxpbWl0GAMgASgNEhEKCWJhY2t3YXJkcxgEIAEoCBISCgpiZWZvcmVfc2VxGAUgASgDIj0KCkV2ZW50QmF0Y2gSIQoGZXZlbnRzGAEgAygLMhEubGl0ZWNvbS52MS5FdmVudBIMCgRtb3JlGAIgASgIIisKCE1hcmtSZWFkEhIKCmNoYW5uZWxfaWQYASABKAMSCwoDc2VxGAIgASgDIkQKClJlYWRNYXJrZXISEgoKY2hhbm5lbF9pZBgBIAEoAxILCgNzZXEYAiABKAMSFQoNbWVudGlvbl9jb3VudBgDIAEoAyIzCgtGZXRjaFRocmVhZBISCgpjaGFubmVsX2lkGAEgASgDEhAKCHJvb3Rfc2VxGAIgASgDIkwKDlNldE5vdGlmeUxldmVsEhIKCmNoYW5uZWxfaWQYASABKAMSJgoFbGV2ZWwYAiABKA4yFy5saXRlY29tLnYxLk5vdGlmeUxldmVsIkoKD1ByZXNlbmNlQ2hhbmdlZBIPCgd1c2VyX2lkGAEgASgDEiYKCHByZXNlbmNlGAIgASgOMhQubGl0ZWNvbS52MS5QcmVzZW5jZSJTCg1DcmVhdGVDaGFubmVsEiUKBGtpbmQYASABKA4yFy5saXRlY29tLnYxLkNoYW5uZWxLaW5kEgwKBG5hbWUYAiABKAkSDQoFdG9waWMYAyABKAkiIQoLSm9pbkNoYW5uZWwSEgoKY2hhbm5lbF9pZBgBIAEoAyIiCgxMZWF2ZUNoYW5uZWwSEgoKY2hhbm5lbF9pZBgBIAEoAyIyCgpBZGRNZW1iZXJzEhIKCmNoYW5uZWxfaWQYASABKAMSEAoIdXNlcl9pZHMYAiADKAMiHgoKT3BlbkRpcmVjdBIQCgh1c2VyX2lkcxgBIAMoAyJACg1VcGRhdGVDaGFubmVsEhIKCmNoYW5uZWxfaWQYASABKAMSDAoEbmFtZRgCIAEoCRINCgV0b3BpYxgDIAEoCSIOCgxMaXN0Q2hhbm5lbHMiNAoLQ2hhbm5lbExpc3QSJQoIY2hhbm5lbHMYASADKAsyEy5saXRlY29tLnYxLkNoYW5uZWwiCwoJTGlzdFVzZXJzIloKCFVzZXJMaXN0Eh8KBXVzZXJzGAEgAygLMhAubGl0ZWNvbS52MS5Vc2VyEi0KCHByZXNlbmNlGAIgAygLMhsubGl0ZWNvbS52MS5QcmVzZW5jZUNoYW5nZWQiNQoLU2V0UHJlc2VuY2USJgoIcHJlc2VuY2UYASABKA4yFC5saXRlY29tLnYxLlByZXNlbmNlIoQBCg1VcGRhdGVQcm9maWxlEhQKDGRpc3BsYXlfbmFtZRgBIAEoCRISCgpzZXRfc3RhdHVzGAIgASgIEhQKDHN0YXR1c19lbW9qaRgDIAEoCRITCgtzdGF0dXNfdGV4dBgEIAEoCRIeChZzdGF0dXNfZXhwaXJlc191bml4X21zGAUgASgDIjgKCVNldFR5cGluZxISCgpjaGFubmVsX2lkGAEgASgDEhcKD3RocmVhZF9yb290X3NlcRgCIAEoAyImCgZTZWFyY2gSDQoFcXVlcnkYASABKAkSDQoFbGltaXQYAiABKA0iNAoNU2VhcmNoUmVzdWx0cxIjCgRoaXRzGAEgAygLMhUubGl0ZWNvbS52MS5TZWFyY2hIaXQiggEKCVNlYXJjaEhpdBISCgpjaGFubmVsX2lkGAEgASgDEgsKA3NlcRgCIAEoAxIXCg90aHJlYWRfcm9vdF9zZXEYAyABKAMSEQoJYXV0aG9yX2lkGAQgASgDEhcKD2NyZWF0ZWRfdW5peF9tcxgFIAEoAxIPCgdzbmlwcGV0GAYgASgJIk0KDVR5cGluZ0NoYW5nZWQSEgoKY2hhbm5lbF9pZBgBIAEoAxIXCg90aHJlYWRfcm9vdF9zZXEYAiABKAMSDwoHdXNlcl9pZBgDIAEoAyItCgtVc2VyVXBkYXRlZBIeCgR1c2VyGAEgASgLMhAubGl0ZWNvbS52MS5Vc2VyIl4KClJ1bkNvbW1hbmQSEgoKY2hhbm5lbF9pZBgBIAEoAxIXCg90aHJlYWRfcm9vdF9zZXEYAiABKAMSFQoNY2xpZW50X21zZ19pZBgDIAEoCRIMCgR0ZXh0GAQgASgJInMKCUVwaGVtZXJhbBISCgpjaGFubmVsX2lkGAEgASgDEhcKD3RocmVhZF9yb290X3NlcRgCIAEoAxIMCgR0ZXh0GAMgASgJEisKC2F0dGFjaG1lbnRzGAQgAygLMhYubGl0ZWNvbS52MS5BdHRhY2htZW50Ig4KDExpc3RDb21tYW5kcyI4CgtDb21tYW5kTGlzdBIpCghjb21tYW5kcxgBIAMoCzIXLmxpdGVjb20udjEuQ29tbWFuZEluZm8iPwoLQ29tbWFuZEluZm8SDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRINCgV1c2FnZRgDIAEoCSInChFNZW1iZXJzaGlwUmVtb3ZlZBISCgpjaGFubmVsX2lkGAEgASgDIgQKAk9rIgYKBFBpbmciBgoEUG9uZyI9CgVFcnJvchIjCgRjb2RlGAEgASgOMhUubGl0ZWNvbS52MS5FcnJvckNvZGUSDwoHbWVzc2FnZRgCIAEoCSrlAQoJRXJyb3JDb2RlEhoKFkVSUk9SX0NPREVfVU5TUEVDSUZJRUQQABIeChpFUlJPUl9DT0RFX1VOQVVUSEVOVElDQVRFRBABEhgKFEVSUk9SX0NPREVfRk9SQklEREVOEAISGAoURVJST1JfQ09ERV9OT1RfRk9VTkQQAxIWChJFUlJPUl9DT0RFX0lOVkFMSUQQBBIXChNFUlJPUl9DT0RFX0NPTkZMSUNUEAUSGwoXRVJST1JfQ09ERV9SQVRFX0xJTUlURUQQBhIaChZFUlJPUl9DT0RFX1VOQVZBSUxBQkxFEAdCngEKDmNvbS5saXRlY29tLnYxQgtGcmFtZXNQcm90b1ABWjZnaXRodWIuY29tL2Rhbmtlbm5lZHkvbGl0ZWNvbS9nZW4vbGl0ZWNvbS92MTtsaXRlY29tdjGiAgNMWFiqAgpMaXRlY29tLlYxygIKTGl0ZWNvbVxWMeICFkxpdGVjb21cVjFcR1BCTWV0YWRhdGHqAgtMaXRlY29tOjpWMWIGcHJvdG8z", [file_litecom_v1_events, file_litecom_v1_types]);
+  fileDesc("ChdsaXRlY29tL3YxL2ZyYW1lcy5wcm90bxIKbGl0ZWNvbS52MSLLCQoLQ2xpZW50RnJhbWUSEgoKcmVxdWVzdF9pZBgBIAEoBBIiCgVoZWxsbxgKIAEoCzIRLmxpdGVjb20udjEuSGVsbG9IABIgCgRzZW5kGAsgASgLMhAubGl0ZWNvbS52MS5TZW5kSAASLwoMZmV0Y2hfZXZlbnRzGAwgASgLMhcubGl0ZWNvbS52MS5GZXRjaEV2ZW50c0gAEikKCW1hcmtfcmVhZBgNIAEoCzIULmxpdGVjb20udjEuTWFya1JlYWRIABIgCgRwaW5nGA4gASgLMhAubGl0ZWNvbS52MS5QaW5nSAASMwoOY3JlYXRlX2NoYW5uZWwYDyABKAsyGS5saXRlY29tLnYxLkNyZWF0ZUNoYW5uZWxIABIvCgxqb2luX2NoYW5uZWwYECABKAsyFy5saXRlY29tLnYxLkpvaW5DaGFubmVsSAASMQoNbGVhdmVfY2hhbm5lbBgRIAEoCzIYLmxpdGVjb20udjEuTGVhdmVDaGFubmVsSAASLQoLYWRkX21lbWJlcnMYEiABKAsyFi5saXRlY29tLnYxLkFkZE1lbWJlcnNIABItCgtvcGVuX2RpcmVjdBgTIAEoCzIWLmxpdGVjb20udjEuT3BlbkRpcmVjdEgAEjMKDnVwZGF0ZV9jaGFubmVsGBQgASgLMhkubGl0ZWNvbS52MS5VcGRhdGVDaGFubmVsSAASMQoNbGlzdF9jaGFubmVscxgVIAEoCzIYLmxpdGVjb20udjEuTGlzdENoYW5uZWxzSAASKwoKbGlzdF91c2VycxgWIAEoCzIVLmxpdGVjb20udjEuTGlzdFVzZXJzSAASLwoMc2V0X3ByZXNlbmNlGBcgASgLMhcubGl0ZWNvbS52MS5TZXRQcmVzZW5jZUgAEi8KDGZldGNoX3RocmVhZBgYIAEoCzIXLmxpdGVjb20udjEuRmV0Y2hUaHJlYWRIABI2ChBzZXRfbm90aWZ5X2xldmVsGBkgASgLMhoubGl0ZWNvbS52MS5TZXROb3RpZnlMZXZlbEgAEjMKDnVwZGF0ZV9wcm9maWxlGBogASgLMhkubGl0ZWNvbS52MS5VcGRhdGVQcm9maWxlSAASLQoLcnVuX2NvbW1hbmQYGyABKAsyFi5saXRlY29tLnYxLlJ1bkNvbW1hbmRIABIxCg1saXN0X2NvbW1hbmRzGBwgASgLMhgubGl0ZWNvbS52MS5MaXN0Q29tbWFuZHNIABIrCgpzZXRfdHlwaW5nGB0gASgLMhUubGl0ZWNvbS52MS5TZXRUeXBpbmdIABIkCgZzZWFyY2gYHiABKAsyEi5saXRlY29tLnYxLlNlYXJjaEgAEikKCWxpc3RfcGlucxgfIAEoCzIULmxpdGVjb20udjEuTGlzdFBpbnNIABIvCgxsaXN0X3RocmVhZHMYICABKAsyFy5saXRlY29tLnYxLkxpc3RUaHJlYWRzSAASNgoQbWFya190aHJlYWRfcmVhZBghIAEoCzIaLmxpdGVjb20udjEuTWFya1RocmVhZFJlYWRIABI4ChFzZXRfdGhyZWFkX2ZvbGxvdxgiIAEoCzIbLmxpdGVjb20udjEuU2V0VGhyZWFkRm9sbG93SABCBgoEa2luZCK0BwoLU2VydmVyRnJhbWUSEgoKcmVxdWVzdF9pZBgBIAEoBBImCgd3ZWxjb21lGAogASgLMhMubGl0ZWNvbS52MS5XZWxjb21lSAASJwoIc2VuZF9hY2sYCyABKAsyEy5saXRlY29tLnYxLlNlbmRBY2tIABImCgVldmVudBgMIAEoCzIVLmxpdGVjb20udjEuRXZlbnRQdXNoSAASLQoLZXZlbnRfYmF0Y2gYDSABKAsyFi5saXRlY29tLnYxLkV2ZW50QmF0Y2hIABItCgtyZWFkX21hcmtlchgOIAEoCzIWLmxpdGVjb20udjEuUmVhZE1hcmtlckgAEjcKEHByZXNlbmNlX2NoYW5nZWQYDyABKAsyGy5saXRlY29tLnYxLlByZXNlbmNlQ2hhbmdlZEgAEiIKBWVycm9yGBAgASgLMhEubGl0ZWNvbS52MS5FcnJvckgAEiAKBHBvbmcYESABKAsyEC5saXRlY29tLnYxLlBvbmdIABIcCgJvaxgSIAEoCzIOLmxpdGVjb20udjEuT2tIABIsCgptZW1iZXJzaGlwGBMgASgLMhYubGl0ZWNvbS52MS5NZW1iZXJzaGlwSAASOwoSbWVtYmVyc2hpcF9yZW1vdmVkGBQgASgLMh0ubGl0ZWNvbS52MS5NZW1iZXJzaGlwUmVtb3ZlZEgAEi8KDGNoYW5uZWxfbGlzdBgVIAEoCzIXLmxpdGVjb20udjEuQ2hhbm5lbExpc3RIABIpCgl1c2VyX2xpc3QYFiABKAsyFC5saXRlY29tLnYxLlVzZXJMaXN0SAASLwoMdXNlcl91cGRhdGVkGBcgASgLMhcubGl0ZWNvbS52MS5Vc2VyVXBkYXRlZEgAEioKCWVwaGVtZXJhbBgYIAEoCzIVLmxpdGVjb20udjEuRXBoZW1lcmFsSAASLwoMY29tbWFuZF9saXN0GBkgASgLMhcubGl0ZWNvbS52MS5Db21tYW5kTGlzdEgAEjMKDnR5cGluZ19jaGFuZ2VkGBogASgLMhkubGl0ZWNvbS52MS5UeXBpbmdDaGFuZ2VkSAASMwoOc2VhcmNoX3Jlc3VsdHMYGyABKAsyGS5saXRlY29tLnYxLlNlYXJjaFJlc3VsdHNIABInCghwaW5fbGlzdBgcIAEoCzITLmxpdGVjb20udjEuUGluTGlzdEgAEi0KC3RocmVhZF9saXN0GB0gASgLMhYubGl0ZWNvbS52MS5UaHJlYWRMaXN0SABCBgoEa2luZCJ6CgVIZWxsbxIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhgKEHJlc3VtZV9hZnRlcl9wb3MYAiABKAMSEwoLY2xpZW50X25hbWUYAyABKAkSFgoOY2xpZW50X3ZlcnNpb24YBCABKAkSEwoLc2tpcF9yZXBsYXkYBSABKAgiyQEKB1dlbGNvbWUSHgoEdXNlchgBIAEoCzIQLmxpdGVjb20udjEuVXNlchIrCgttZW1iZXJzaGlwcxgCIAMoCzIWLmxpdGVjb20udjEuTWVtYmVyc2hpcBIWCg5zZXJ2ZXJfdmVyc2lvbhgDIAEoCRIQCghoZWFkX3BvcxgEIAEoAxItCghwcmVzZW5jZRgFIAMoCzIbLmxpdGVjb20udjEuUHJlc2VuY2VDaGFuZ2VkEhgKEHJlc3VtZV90cnVuY2F0ZWQYBiABKAgizwMKBFNlbmQSEgoKY2hhbm5lbF9pZBgBIAEoAxIVCg1jbGllbnRfbXNnX2lkGAIgASgJEhcKD3RocmVhZF9yb290X3NlcRgDIAEoAxIzCg5tZXNzYWdlX3Bvc3RlZBgKIAEoCzIZLmxpdGVjb20udjEuTWVzc2FnZVBvc3RlZEgAEjMKDm1lc3NhZ2VfZWRpdGVkGAsgASgLMhkubGl0ZWNvbS52MS5NZXNzYWdlRWRpdGVkSAASNQoPbWVzc2FnZV9kZWxldGVkGAwgASgLMhoubGl0ZWNvbS52MS5NZXNzYWdlRGVsZXRlZEgAEjMKDnJlYWN0aW9uX2FkZGVkGA0gASgLMhkubGl0ZWNvbS52MS5SZWFjdGlvbkFkZGVkSAASNwoQcmVhY3Rpb25fcmVtb3ZlZBgOIAEoCzIbLmxpdGVjb20udjEuUmVhY3Rpb25SZW1vdmVkSAASMwoObWVzc2FnZV9waW5uZWQYDyABKAsyGS5saXRlY29tLnYxLk1lc3NhZ2VQaW5uZWRIABI3ChBtZXNzYWdlX3VucGlubmVkGBAgASgLMhsubGl0ZWNvbS52MS5NZXNzYWdlVW5waW5uZWRIAEIGCgRib2R5ImEKB1NlbmRBY2sSFQoNY2xpZW50X21zZ19pZBgBIAEoCRISCgpjaGFubmVsX2lkGAIgASgDEgsKA3NlcRgDIAEoAxILCgNwb3MYBCABKAMSEQoJZHVwbGljYXRlGAUgASgIIi0KCUV2ZW50UHVzaBIgCgVldmVudBgBIAEoCzIRLmxpdGVjb20udjEuRXZlbnQiagoLRmV0Y2hFdmVudHMSEgoKY2hhbm5lbF9pZBgBIAEoAxIRCglhZnRlcl9zZXEYAiABKAMSDQoFbGltaXQYAyABKA0SEQoJYmFja3dhcmRzGAQgASgIEhIKCmJlZm9yZV9zZXEYBSABKAMiPQoKRXZlbnRCYXRjaBIhCgZldmVudHMYASADKAsyES5saXRlY29tLnYxLkV2ZW50EgwKBG1vcmUYAiABKAgiKwoITWFya1JlYWQSEgoKY2hhbm5lbF9pZBgBIAEoAxILCgNzZXEYAiABKAMiRAoKUmVhZE1hcmtlchISCgpjaGFubmVsX2lkGAEgASgDEgsKA3NlcRgCIAEoAxIVCg1tZW50aW9uX2NvdW50GAMgASgDIjMKC0ZldGNoVGhyZWFkEhIKCmNoYW5uZWxfaWQYASABKAMSEAoIcm9vdF9zZXEYAiABKAMiTAoOU2V0Tm90aWZ5TGV2ZWwSEgoKY2hhbm5lbF9pZBgBIAEoAxImCgVsZXZlbBgCIAEoDjIXLmxpdGVjb20udjEuTm90aWZ5TGV2ZWwiSgoPUHJlc2VuY2VDaGFuZ2VkEg8KB3VzZXJfaWQYASABKAMSJgoIcHJlc2VuY2UYAiABKA4yFC5saXRlY29tLnYxLlByZXNlbmNlIlMKDUNyZWF0ZUNoYW5uZWwSJQoEa2luZBgBIAEoDjIXLmxpdGVjb20udjEuQ2hhbm5lbEtpbmQSDAoEbmFtZRgCIAEoCRINCgV0b3BpYxgDIAEoCSIhCgtKb2luQ2hhbm5lbBISCgpjaGFubmVsX2lkGAEgASgDIiIKDExlYXZlQ2hhbm5lbBISCgpjaGFubmVsX2lkGAEgASgDIjIKCkFkZE1lbWJlcnMSEgoKY2hhbm5lbF9pZBgBIAEoAxIQCgh1c2VyX2lkcxgCIAMoAyIeCgpPcGVuRGlyZWN0EhAKCHVzZXJfaWRzGAEgAygDIkAKDVVwZGF0ZUNoYW5uZWwSEgoKY2hhbm5lbF9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEg0KBXRvcGljGAMgASgJIg4KDExpc3RDaGFubmVscyI0CgtDaGFubmVsTGlzdBIlCghjaGFubmVscxgBIAMoCzITLmxpdGVjb20udjEuQ2hhbm5lbCILCglMaXN0VXNlcnMiWgoIVXNlckxpc3QSHwoFdXNlcnMYASADKAsyEC5saXRlY29tLnYxLlVzZXISLQoIcHJlc2VuY2UYAiADKAsyGy5saXRlY29tLnYxLlByZXNlbmNlQ2hhbmdlZCI1CgtTZXRQcmVzZW5jZRImCghwcmVzZW5jZRgBIAEoDjIULmxpdGVjb20udjEuUHJlc2VuY2UihAEKDVVwZGF0ZVByb2ZpbGUSFAoMZGlzcGxheV9uYW1lGAEgASgJEhIKCnNldF9zdGF0dXMYAiABKAgSFAoMc3RhdHVzX2Vtb2ppGAMgASgJEhMKC3N0YXR1c190ZXh0GAQgASgJEh4KFnN0YXR1c19leHBpcmVzX3VuaXhfbXMYBSABKAMiOAoJU2V0VHlwaW5nEhIKCmNoYW5uZWxfaWQYASABKAMSFwoPdGhyZWFkX3Jvb3Rfc2VxGAIgASgDIiYKBlNlYXJjaBINCgVxdWVyeRgBIAEoCRINCgVsaW1pdBgCIAEoDSI0Cg1TZWFyY2hSZXN1bHRzEiMKBGhpdHMYASADKAsyFS5saXRlY29tLnYxLlNlYXJjaEhpdCKCAQoJU2VhcmNoSGl0EhIKCmNoYW5uZWxfaWQYASABKAMSCwoDc2VxGAIgASgDEhcKD3RocmVhZF9yb290X3NlcRgDIAEoAxIRCglhdXRob3JfaWQYBCABKAMSFwoPY3JlYXRlZF91bml4X21zGAUgASgDEg8KB3NuaXBwZXQYBiABKAkiHgoITGlzdFBpbnMSEgoKY2hhbm5lbF9pZBgBIAEoAyIoCgdQaW5MaXN0Eh0KBHBpbnMYASADKAsyDy5saXRlY29tLnYxLlBpbiJUCgNQaW4SIgoHbWVzc2FnZRgBIAEoCzIRLmxpdGVjb20udjEuRXZlbnQSEQoJcGlubmVkX2J5GAIgASgDEhYKDnBpbm5lZF91bml4X21zGAMgASgDIg0KC0xpc3RUaHJlYWRzIjgKClRocmVhZExpc3QSKgoHdGhyZWFkcxgBIAMoCzIZLmxpdGVjb20udjEuVGhyZWFkU3VtbWFyeSKjAQoNVGhyZWFkU3VtbWFyeRISCgpjaGFubmVsX2lkGAEgASgDEh8KBHJvb3QYAiABKAsyES5saXRlY29tLnYxLkV2ZW50EhMKC3JlcGx5X2NvdW50GAMgASgDEhQKDHVucmVhZF9jb3VudBgEIAEoAxIaChJsYXN0X3JlcGx5X3VuaXhfbXMYBSABKAMSFgoObGFzdF9yZXBseV9zZXEYBiABKAMiQwoOTWFya1RocmVhZFJlYWQSEgoKY2hhbm5lbF9pZBgBIAEoAxIQCghyb290X3NlcRgCIAEoAxILCgNzZXEYAyABKAMiRwoPU2V0VGhyZWFkRm9sbG93EhIKCmNoYW5uZWxfaWQYASABKAMSEAoIcm9vdF9zZXEYAiABKAMSDgoGZm9sbG93GAMgASgIIk0KDVR5cGluZ0NoYW5nZWQSEgoKY2hhbm5lbF9pZBgBIAEoAxIXCg90aHJlYWRfcm9vdF9zZXEYAiABKAMSDwoHdXNlcl9pZBgDIAEoAyItCgtVc2VyVXBkYXRlZBIeCgR1c2VyGAEgASgLMhAubGl0ZWNvbS52MS5Vc2VyIl4KClJ1bkNvbW1hbmQSEgoKY2hhbm5lbF9pZBgBIAEoAxIXCg90aHJlYWRfcm9vdF9zZXEYAiABKAMSFQoNY2xpZW50X21zZ19pZBgDIAEoCRIMCgR0ZXh0GAQgASgJInMKCUVwaGVtZXJhbBISCgpjaGFubmVsX2lkGAEgASgDEhcKD3RocmVhZF9yb290X3NlcRgCIAEoAxIMCgR0ZXh0GAMgASgJEisKC2F0dGFjaG1lbnRzGAQgAygLMhYubGl0ZWNvbS52MS5BdHRhY2htZW50Ig4KDExpc3RDb21tYW5kcyI4CgtDb21tYW5kTGlzdBIpCghjb21tYW5kcxgBIAMoCzIXLmxpdGVjb20udjEuQ29tbWFuZEluZm8iPwoLQ29tbWFuZEluZm8SDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRINCgV1c2FnZRgDIAEoCSInChFNZW1iZXJzaGlwUmVtb3ZlZBISCgpjaGFubmVsX2lkGAEgASgDIgQKAk9rIgYKBFBpbmciBgoEUG9uZyI9CgVFcnJvchIjCgRjb2RlGAEgASgOMhUubGl0ZWNvbS52MS5FcnJvckNvZGUSDwoHbWVzc2FnZRgCIAEoCSrlAQoJRXJyb3JDb2RlEhoKFkVSUk9SX0NPREVfVU5TUEVDSUZJRUQQABIeChpFUlJPUl9DT0RFX1VOQVVUSEVOVElDQVRFRBABEhgKFEVSUk9SX0NPREVfRk9SQklEREVOEAISGAoURVJST1JfQ09ERV9OT1RfRk9VTkQQAxIWChJFUlJPUl9DT0RFX0lOVkFMSUQQBBIXChNFUlJPUl9DT0RFX0NPTkZMSUNUEAUSGwoXRVJST1JfQ09ERV9SQVRFX0xJTUlURUQQBhIaChZFUlJPUl9DT0RFX1VOQVZBSUxBQkxFEAdCngEKDmNvbS5saXRlY29tLnYxQgtGcmFtZXNQcm90b1ABWjZnaXRodWIuY29tL2Rhbmtlbm5lZHkvbGl0ZWNvbS9nZW4vbGl0ZWNvbS92MTtsaXRlY29tdjGiAgNMWFiqAgpMaXRlY29tLlYxygIKTGl0ZWNvbVxWMeICFkxpdGVjb21cVjFcR1BCTWV0YWRhdGHqAgtMaXRlY29tOjpWMWIGcHJvdG8z", [file_litecom_v1_events, file_litecom_v1_types]);
 
 /**
  * Every WebSocket frame from a client is one ClientFrame.
@@ -159,6 +159,30 @@ export type ClientFrame = Message<"litecom.v1.ClientFrame"> & {
      */
     value: Search;
     case: "search";
+  } | {
+    /**
+     * @generated from field: litecom.v1.ListPins list_pins = 31;
+     */
+    value: ListPins;
+    case: "listPins";
+  } | {
+    /**
+     * @generated from field: litecom.v1.ListThreads list_threads = 32;
+     */
+    value: ListThreads;
+    case: "listThreads";
+  } | {
+    /**
+     * @generated from field: litecom.v1.MarkThreadRead mark_thread_read = 33;
+     */
+    value: MarkThreadRead;
+    case: "markThreadRead";
+  } | {
+    /**
+     * @generated from field: litecom.v1.SetThreadFollow set_thread_follow = 34;
+     */
+    value: SetThreadFollow;
+    case: "setThreadFollow";
   } | { case: undefined; value?: undefined };
 };
 
@@ -306,6 +330,18 @@ export type ServerFrame = Message<"litecom.v1.ServerFrame"> & {
      */
     value: SearchResults;
     case: "searchResults";
+  } | {
+    /**
+     * @generated from field: litecom.v1.PinList pin_list = 28;
+     */
+    value: PinList;
+    case: "pinList";
+  } | {
+    /**
+     * @generated from field: litecom.v1.ThreadList thread_list = 29;
+     */
+    value: ThreadList;
+    case: "threadList";
   } | { case: undefined; value?: undefined };
 };
 
@@ -467,6 +503,18 @@ export type Send = Message<"litecom.v1.Send"> & {
      */
     value: ReactionRemoved;
     case: "reactionRemoved";
+  } | {
+    /**
+     * @generated from field: litecom.v1.MessagePinned message_pinned = 15;
+     */
+    value: MessagePinned;
+    case: "messagePinned";
+  } | {
+    /**
+     * @generated from field: litecom.v1.MessageUnpinned message_unpinned = 16;
+     */
+    value: MessageUnpinned;
+    case: "messageUnpinned";
   } | { case: undefined; value?: undefined };
 };
 
@@ -1108,6 +1156,206 @@ export const SearchHitSchema: GenMessage<SearchHit> = /*@__PURE__*/
   messageDesc(file_litecom_v1_frames, 29);
 
 /**
+ * The pinned messages of a channel, most recently pinned first.
+ *
+ * @generated from message litecom.v1.ListPins
+ */
+export type ListPins = Message<"litecom.v1.ListPins"> & {
+  /**
+   * @generated from field: int64 channel_id = 1;
+   */
+  channelId: bigint;
+};
+
+/**
+ * Describes the message litecom.v1.ListPins.
+ * Use `create(ListPinsSchema)` to create a new message.
+ */
+export const ListPinsSchema: GenMessage<ListPins> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_frames, 30);
+
+/**
+ * @generated from message litecom.v1.PinList
+ */
+export type PinList = Message<"litecom.v1.PinList"> & {
+  /**
+   * @generated from field: repeated litecom.v1.Pin pins = 1;
+   */
+  pins: Pin[];
+};
+
+/**
+ * Describes the message litecom.v1.PinList.
+ * Use `create(PinListSchema)` to create a new message.
+ */
+export const PinListSchema: GenMessage<PinList> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_frames, 31);
+
+/**
+ * @generated from message litecom.v1.Pin
+ */
+export type Pin = Message<"litecom.v1.Pin"> & {
+  /**
+   * The message as it reads now (edits applied).
+   *
+   * @generated from field: litecom.v1.Event message = 1;
+   */
+  message?: Event | undefined;
+
+  /**
+   * @generated from field: int64 pinned_by = 2;
+   */
+  pinnedBy: bigint;
+
+  /**
+   * @generated from field: int64 pinned_unix_ms = 3;
+   */
+  pinnedUnixMs: bigint;
+};
+
+/**
+ * Describes the message litecom.v1.Pin.
+ * Use `create(PinSchema)` to create a new message.
+ */
+export const PinSchema: GenMessage<Pin> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_frames, 32);
+
+/**
+ * The threads the user follows: ones they started, replied to or were mentioned in, plus any
+ * they followed explicitly, minus any they unfollowed. Most recent reply first.
+ *
+ * @generated from message litecom.v1.ListThreads
+ */
+export type ListThreads = Message<"litecom.v1.ListThreads"> & {
+};
+
+/**
+ * Describes the message litecom.v1.ListThreads.
+ * Use `create(ListThreadsSchema)` to create a new message.
+ */
+export const ListThreadsSchema: GenMessage<ListThreads> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_frames, 33);
+
+/**
+ * @generated from message litecom.v1.ThreadList
+ */
+export type ThreadList = Message<"litecom.v1.ThreadList"> & {
+  /**
+   * @generated from field: repeated litecom.v1.ThreadSummary threads = 1;
+   */
+  threads: ThreadSummary[];
+};
+
+/**
+ * Describes the message litecom.v1.ThreadList.
+ * Use `create(ThreadListSchema)` to create a new message.
+ */
+export const ThreadListSchema: GenMessage<ThreadList> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_frames, 34);
+
+/**
+ * @generated from message litecom.v1.ThreadSummary
+ */
+export type ThreadSummary = Message<"litecom.v1.ThreadSummary"> & {
+  /**
+   * @generated from field: int64 channel_id = 1;
+   */
+  channelId: bigint;
+
+  /**
+   * @generated from field: litecom.v1.Event root = 2;
+   */
+  root?: Event | undefined;
+
+  /**
+   * @generated from field: int64 reply_count = 3;
+   */
+  replyCount: bigint;
+
+  /**
+   * Replies by others after the user's read marker for the thread.
+   *
+   * @generated from field: int64 unread_count = 4;
+   */
+  unreadCount: bigint;
+
+  /**
+   * @generated from field: int64 last_reply_unix_ms = 5;
+   */
+  lastReplyUnixMs: bigint;
+
+  /**
+   * @generated from field: int64 last_reply_seq = 6;
+   */
+  lastReplySeq: bigint;
+};
+
+/**
+ * Describes the message litecom.v1.ThreadSummary.
+ * Use `create(ThreadSummarySchema)` to create a new message.
+ */
+export const ThreadSummarySchema: GenMessage<ThreadSummary> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_frames, 35);
+
+/**
+ * Move the user's read marker for a thread forward; the reply is Ok.
+ *
+ * @generated from message litecom.v1.MarkThreadRead
+ */
+export type MarkThreadRead = Message<"litecom.v1.MarkThreadRead"> & {
+  /**
+   * @generated from field: int64 channel_id = 1;
+   */
+  channelId: bigint;
+
+  /**
+   * @generated from field: int64 root_seq = 2;
+   */
+  rootSeq: bigint;
+
+  /**
+   * @generated from field: int64 seq = 3;
+   */
+  seq: bigint;
+};
+
+/**
+ * Describes the message litecom.v1.MarkThreadRead.
+ * Use `create(MarkThreadReadSchema)` to create a new message.
+ */
+export const MarkThreadReadSchema: GenMessage<MarkThreadRead> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_frames, 36);
+
+/**
+ * Follow or unfollow a thread explicitly; the reply is Ok.
+ *
+ * @generated from message litecom.v1.SetThreadFollow
+ */
+export type SetThreadFollow = Message<"litecom.v1.SetThreadFollow"> & {
+  /**
+   * @generated from field: int64 channel_id = 1;
+   */
+  channelId: bigint;
+
+  /**
+   * @generated from field: int64 root_seq = 2;
+   */
+  rootSeq: bigint;
+
+  /**
+   * @generated from field: bool follow = 3;
+   */
+  follow: boolean;
+};
+
+/**
+ * Describes the message litecom.v1.SetThreadFollow.
+ * Use `create(SetThreadFollowSchema)` to create a new message.
+ */
+export const SetThreadFollowSchema: GenMessage<SetThreadFollow> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_frames, 37);
+
+/**
  * @generated from message litecom.v1.TypingChanged
  */
 export type TypingChanged = Message<"litecom.v1.TypingChanged"> & {
@@ -1132,7 +1380,7 @@ export type TypingChanged = Message<"litecom.v1.TypingChanged"> & {
  * Use `create(TypingChangedSchema)` to create a new message.
  */
 export const TypingChangedSchema: GenMessage<TypingChanged> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 30);
+  messageDesc(file_litecom_v1_frames, 38);
 
 /**
  * @generated from message litecom.v1.UserUpdated
@@ -1149,7 +1397,7 @@ export type UserUpdated = Message<"litecom.v1.UserUpdated"> & {
  * Use `create(UserUpdatedSchema)` to create a new message.
  */
 export const UserUpdatedSchema: GenMessage<UserUpdated> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 31);
+  messageDesc(file_litecom_v1_frames, 39);
 
 /**
  * Run a slash command typed in a channel or thread, for example "/giphy cats". The reply is the
@@ -1186,7 +1434,7 @@ export type RunCommand = Message<"litecom.v1.RunCommand"> & {
  * Use `create(RunCommandSchema)` to create a new message.
  */
 export const RunCommandSchema: GenMessage<RunCommand> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 32);
+  messageDesc(file_litecom_v1_frames, 40);
 
 /**
  * @generated from message litecom.v1.Ephemeral
@@ -1218,7 +1466,7 @@ export type Ephemeral = Message<"litecom.v1.Ephemeral"> & {
  * Use `create(EphemeralSchema)` to create a new message.
  */
 export const EphemeralSchema: GenMessage<Ephemeral> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 33);
+  messageDesc(file_litecom_v1_frames, 41);
 
 /**
  * The commands available, for autocompletion.
@@ -1233,7 +1481,7 @@ export type ListCommands = Message<"litecom.v1.ListCommands"> & {
  * Use `create(ListCommandsSchema)` to create a new message.
  */
 export const ListCommandsSchema: GenMessage<ListCommands> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 34);
+  messageDesc(file_litecom_v1_frames, 42);
 
 /**
  * @generated from message litecom.v1.CommandList
@@ -1250,7 +1498,7 @@ export type CommandList = Message<"litecom.v1.CommandList"> & {
  * Use `create(CommandListSchema)` to create a new message.
  */
 export const CommandListSchema: GenMessage<CommandList> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 35);
+  messageDesc(file_litecom_v1_frames, 43);
 
 /**
  * @generated from message litecom.v1.CommandInfo
@@ -1277,7 +1525,7 @@ export type CommandInfo = Message<"litecom.v1.CommandInfo"> & {
  * Use `create(CommandInfoSchema)` to create a new message.
  */
 export const CommandInfoSchema: GenMessage<CommandInfo> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 36);
+  messageDesc(file_litecom_v1_frames, 44);
 
 /**
  * @generated from message litecom.v1.MembershipRemoved
@@ -1294,7 +1542,7 @@ export type MembershipRemoved = Message<"litecom.v1.MembershipRemoved"> & {
  * Use `create(MembershipRemovedSchema)` to create a new message.
  */
 export const MembershipRemovedSchema: GenMessage<MembershipRemoved> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 37);
+  messageDesc(file_litecom_v1_frames, 45);
 
 /**
  * @generated from message litecom.v1.Ok
@@ -1307,7 +1555,7 @@ export type Ok = Message<"litecom.v1.Ok"> & {
  * Use `create(OkSchema)` to create a new message.
  */
 export const OkSchema: GenMessage<Ok> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 38);
+  messageDesc(file_litecom_v1_frames, 46);
 
 /**
  * @generated from message litecom.v1.Ping
@@ -1320,7 +1568,7 @@ export type Ping = Message<"litecom.v1.Ping"> & {
  * Use `create(PingSchema)` to create a new message.
  */
 export const PingSchema: GenMessage<Ping> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 39);
+  messageDesc(file_litecom_v1_frames, 47);
 
 /**
  * @generated from message litecom.v1.Pong
@@ -1333,7 +1581,7 @@ export type Pong = Message<"litecom.v1.Pong"> & {
  * Use `create(PongSchema)` to create a new message.
  */
 export const PongSchema: GenMessage<Pong> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 40);
+  messageDesc(file_litecom_v1_frames, 48);
 
 /**
  * @generated from message litecom.v1.Error
@@ -1355,7 +1603,7 @@ export type Error = Message<"litecom.v1.Error"> & {
  * Use `create(ErrorSchema)` to create a new message.
  */
 export const ErrorSchema: GenMessage<Error> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_frames, 41);
+  messageDesc(file_litecom_v1_frames, 49);
 
 /**
  * @generated from enum litecom.v1.ErrorCode

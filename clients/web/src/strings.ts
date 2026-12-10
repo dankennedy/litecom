@@ -90,6 +90,18 @@ export const strings = {
   noResults: 'No messages match.',
   inThread: 'in a thread',
 
+  // Pins and threads
+  pin: 'Pin to channel',
+  unpin: 'Unpin',
+  pinned: 'Pinned',
+  pinnedMessages: 'Pinned messages',
+  noPins: 'Nothing is pinned here yet.',
+  threads: 'Threads',
+  noThreads: 'Threads you start, reply to or are mentioned in appear here.',
+  follow: 'Follow thread',
+  unfollow: 'Unfollow thread',
+  newReplies: (n: number) => `${n} new repl${n === 1 ? 'y' : 'ies'}`,
+
   // Editor
   formatting: 'Formatting',
   emoji: 'Emoji',

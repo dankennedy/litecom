@@ -81,6 +81,7 @@ const reactions = computed(() =>
         <strong class="author">{{ name }}</strong>
         <span v-if="author?.statusEmoji" class="status" :title="author.statusText">{{ shortcode(author.statusEmoji) }}</span>
         <span v-if="isBot" class="badge">bot</span>
+        <span v-if="msg.pinned" class="badge pin">📌 {{ strings.pinned }}</span>
         <time :title="fullTime">{{ time }}</time>
       </header>
       <p v-if="msg.deleted" class="muted">{{ strings.deleted }}</p>
@@ -117,6 +118,7 @@ const reactions = computed(() =>
     <div v-if="!msg.deleted && !pending && !editing" class="actions">
       <button class="icon" :title="strings.react" @click="showPicker = !showPicker">☺</button>
       <button v-if="!inThread && msg.threadRootSeq === 0n" class="icon" :title="strings.reply" @click="emit('thread', msg.seq)">💬</button>
+      <button class="icon" :title="msg.pinned ? strings.unpin : strings.pin" @click="client.pin(channelId, msg.seq, !msg.pinned)">📌</button>
       <button v-if="mine" class="icon" :title="strings.edit" @click="emit('edit', msg.seq)">✎</button>
       <button v-if="canDelete" class="icon" :title="strings.delete" @click="remove">🗑</button>
       <div v-if="showPicker" class="picker">

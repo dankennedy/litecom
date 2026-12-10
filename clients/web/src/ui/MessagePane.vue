@@ -10,7 +10,7 @@ import { pendingViews } from './pending'
 import { displayName, state } from './store'
 
 const props = defineProps<{ client: LitecomClient; channelId: bigint; token: string; focusSeq?: bigint | null }>()
-const emit = defineEmits<{ thread: [seq: bigint]; focused: [] }>()
+const emit = defineEmits<{ thread: [seq: bigint]; focused: []; pins: [] }>()
 
 // Jumping to a message (from search): load history back to it, scroll to it and highlight it.
 watch(
@@ -124,6 +124,7 @@ function setLevel(e: globalThis.Event) {
         <h1>{{ title }}</h1>
         <Markdown v-if="ch.membership.channel?.topic" class="topic" :text="ch.membership.channel.topic" />
       </div>
+      <button class="icon" :title="strings.pinnedMessages" :aria-label="strings.pinnedMessages" @click="emit('pins')">📌</button>
       <label class="notify">
         <span class="sr-only">{{ strings.notifyLevel }}</span>
         <select :value="ch.membership.notifyLevel || NotifyLevel.ALL" :title="strings.notifyLevel" @change="setLevel">

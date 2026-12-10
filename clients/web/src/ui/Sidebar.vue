@@ -8,7 +8,11 @@ import { shortcode } from './markdown'
 import { displayName, state } from './store'
 
 const props = defineProps<{ client: LitecomClient; selected: bigint | null; token: string; isAdmin: boolean }>()
-const emit = defineEmits<{ select: [id: bigint]; dialog: [name: 'channel' | 'direct' | 'profile' | 'invite' | 'integrations']; signOut: [] }>()
+const emit = defineEmits<{ select: [id: bigint]; dialog: [name: 'channel' | 'direct' | 'profile' | 'invite' | 'integrations']; signOut: []; threads: [] }>()
+const unreadThreads = computed(() => {
+  void state.tick
+  return props.client.unreadThreads()
+})
 
 function presenceOf(id: bigint): 'online' | 'away' | 'offline' {
   const p = props.client.presence.get(id)
@@ -53,6 +57,10 @@ const me = computed(() => {
       </button>
     </header>
 
+    <button class="row threads-row" :class="{ unread: unreadThreads }" @click="emit('threads')">
+      <span class="prefix">💬</span><span class="name">{{ strings.threads }}</span>
+      <span v-if="unreadThreads" class="count">{{ unreadThreads }}</span>
+    </button>
     <section>
       <h2>
         {{ strings.channels }}

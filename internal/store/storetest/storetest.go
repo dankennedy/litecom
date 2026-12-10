@@ -54,6 +54,7 @@ func Run(t *testing.T, open Open) {
 		{"Passkeys", testPasskeys},
 		{"Files", testFiles},
 		{"Search", testSearch},
+		{"PinsAndThreadFollows", testPinsAndThreads},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -982,6 +983,67 @@ func testSearch(t *testing.T, s store.Store) {
 	s.SetMeta(ctx(t), "x", "1")
 	if v, _ := s.Meta(ctx(t), "x"); v != "1" {
 		t.Fatal("meta not stored")
+	}
+}
+
+func testPinsAndThreads(t *testing.T, s store.Store) {
+	a, b := mustUser(t, s, "alice"), mustUser(t, s, "bob")
+	c := mustChannel(t, s, "general", a.ID, b.ID)
+	root := mustAppend(t, s, c.ID, a.ID, "root")
+	change := func(author int64, ch *store.ChannelChange) error {
+		_, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: author, Kind: 1, Change: ch})
+		return err
+	}
+	if err := change(b.ID, &store.ChannelChange{Pin: root.Seq}); err != nil {
+		t.Fatal(err)
+	}
+	if err := change(a.ID, &store.ChannelChange{Pin: root.Seq}); !errors.Is(err, store.ErrExists) {
+		t.Fatalf("pinning twice: got %v, want ErrExists", err)
+	}
+	if pins, err := s.Pins(ctx(t), c.ID); err != nil || len(pins) != 1 || pins[0].PinnedBy != b.ID {
+		t.Fatalf("Pins: %+v, %v", pins, err)
+	}
+	if err := change(a.ID, &store.ChannelChange{ClearPin: root.Seq}); err != nil {
+		t.Fatal(err)
+	}
+	if err := change(a.ID, &store.ChannelChange{Unpin: root.Seq}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("unpinning an unpinned message: got %v, want ErrNotFound", err)
+	}
+
+	// Bob replies: both follow; bob has read up to his own reply.
+	reply, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: b.ID, Kind: 1, ThreadRootSeq: root.Seq,
+		Change: &store.ChannelChange{Follow: &store.ThreadFollowChange{RootSeq: root.Seq, Users: []int64{a.ID, b.ID}, Reader: b.ID}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := func(user int64) store.ThreadFollow {
+		fs, err := s.ThreadFollows(ctx(t), user)
+		if err != nil || len(fs) != 1 {
+			t.Fatalf("ThreadFollows(%d): %+v, %v", user, fs, err)
+		}
+		return fs[0]
+	}
+	if f := state(b.ID); !f.Following || f.ReadSeq != reply.Seq {
+		t.Fatalf("bob: %+v", f)
+	}
+	if f := state(a.ID); !f.Following || f.ReadSeq != 0 {
+		t.Fatalf("alice: %+v", f)
+	}
+	// Unfollowing sticks even when a later reply would auto-follow; reading keeps the choice.
+	if err := s.SetThreadFollow(ctx(t), a.ID, c.ID, root.Seq, false); err != nil {
+		t.Fatal(err)
+	}
+	s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: b.ID, Kind: 1, ThreadRootSeq: root.Seq,
+		Change: &store.ChannelChange{Follow: &store.ThreadFollowChange{RootSeq: root.Seq, Users: []int64{a.ID, b.ID}, Reader: b.ID}}})
+	if err := s.MarkThreadRead(ctx(t), a.ID, c.ID, root.Seq, reply.Seq); err != nil {
+		t.Fatal(err)
+	}
+	if f := state(a.ID); f.Following || f.ReadSeq != reply.Seq {
+		t.Fatalf("alice after unfollow and read: %+v", f)
+	}
+	s.MarkThreadRead(ctx(t), a.ID, c.ID, root.Seq, 1)
+	if f := state(a.ID); f.ReadSeq != reply.Seq {
+		t.Fatalf("thread read marker moved backwards: %+v", f)
 	}
 }
 

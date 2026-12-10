@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file litecom/v1/events.proto.
  */
 export const file_litecom_v1_events: GenFile = /*@__PURE__*/
-  fileDesc("ChdsaXRlY29tL3YxL2V2ZW50cy5wcm90bxIKbGl0ZWNvbS52MSLBBAoFRXZlbnQSEgoKY2hhbm5lbF9pZBgBIAEoAxILCgNzZXEYAiABKAMSCwoDcG9zGAMgASgDEhEKCWF1dGhvcl9pZBgEIAEoAxIXCg9jcmVhdGVkX3VuaXhfbXMYBSABKAMSFQoNY2xpZW50X21zZ19pZBgGIAEoCRIXCg90aHJlYWRfcm9vdF9zZXEYByABKAMSMwoObWVzc2FnZV9wb3N0ZWQYCiABKAsyGS5saXRlY29tLnYxLk1lc3NhZ2VQb3N0ZWRIABIzCg5tZXNzYWdlX2VkaXRlZBgLIAEoCzIZLmxpdGVjb20udjEuTWVzc2FnZUVkaXRlZEgAEjUKD21lc3NhZ2VfZGVsZXRlZBgMIAEoCzIaLmxpdGVjb20udjEuTWVzc2FnZURlbGV0ZWRIABIzCg5yZWFjdGlvbl9hZGRlZBgNIAEoCzIZLmxpdGVjb20udjEuUmVhY3Rpb25BZGRlZEgAEjcKEHJlYWN0aW9uX3JlbW92ZWQYDiABKAsyGy5saXRlY29tLnYxLlJlYWN0aW9uUmVtb3ZlZEgAEjEKDW1lbWJlcl9qb2luZWQYDyABKAsyGC5saXRlY29tLnYxLk1lbWJlckpvaW5lZEgAEi0KC21lbWJlcl9sZWZ0GBAgASgLMhYubGl0ZWNvbS52MS5NZW1iZXJMZWZ0SAASNQoPY2hhbm5lbF91cGRhdGVkGBEgASgLMhoubGl0ZWNvbS52MS5DaGFubmVsVXBkYXRlZEgAQgYKBGJvZHki1AEKDU1lc3NhZ2VQb3N0ZWQSDAoEdGV4dBgBIAEoCRIOCgZhY3Rpb24YAiABKAgSKwoLYXR0YWNobWVudHMYAyADKAsyFi5saXRlY29tLnYxLkF0dGFjaG1lbnQSJgoIbWVudGlvbnMYBCABKAsyFC5saXRlY29tLnYxLk1lbnRpb25zEhMKC3NlbmRlcl9uYW1lGAUgASgJEhcKD2Fsc29faW5fY2hhbm5lbBgGIAEoCBIiCgVmaWxlcxgHIAMoCzITLmxpdGVjb20udjEuRmlsZVJlZiJ4CgdGaWxlUmVmEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2l6ZRgDIAEoAxIRCgltaW1lX3R5cGUYBCABKAkSDQoFd2lkdGgYBSABKAUSDgoGaGVpZ2h0GAYgASgFEhMKC2hhc19wcmV2aWV3GAcgASgIIlkKDU1lc3NhZ2VFZGl0ZWQSEgoKdGFyZ2V0X3NlcRgBIAEoAxIMCgR0ZXh0GAIgASgJEiYKCG1lbnRpb25zGAMgASgLMhQubGl0ZWNvbS52MS5NZW50aW9ucyI7CghNZW50aW9ucxIQCgh1c2VyX2lkcxgBIAMoAxIPCgdjaGFubmVsGAIgASgIEgwKBGhlcmUYAyABKAgiXgoKQXR0YWNobWVudBINCgV0aXRsZRgBIAEoCRIRCgl0aXRsZV91cmwYAiABKAkSDAoEdGV4dBgDIAEoCRIRCglpbWFnZV91cmwYBCABKAkSDQoFY29sb3IYBSABKAkiJAoOTWVzc2FnZURlbGV0ZWQSEgoKdGFyZ2V0X3NlcRgBIAEoAyIyCg1SZWFjdGlvbkFkZGVkEhIKCnRhcmdldF9zZXEYASABKAMSDQoFZW1vamkYAiABKAkiNAoPUmVhY3Rpb25SZW1vdmVkEhIKCnRhcmdldF9zZXEYASABKAMSDQoFZW1vamkYAiABKAkiHwoMTWVtYmVySm9pbmVkEg8KB3VzZXJfaWQYASABKAMiHQoKTWVtYmVyTGVmdBIPCgd1c2VyX2lkGAEgASgDIi0KDkNoYW5uZWxVcGRhdGVkEgwKBG5hbWUYASABKAkSDQoFdG9waWMYAiABKAlCngEKDmNvbS5saXRlY29tLnYxQgtFdmVudHNQcm90b1ABWjZnaXRodWIuY29tL2Rhbmtlbm5lZHkvbGl0ZWNvbS9nZW4vbGl0ZWNvbS92MTtsaXRlY29tdjGiAgNMWFiqAgpMaXRlY29tLlYxygIKTGl0ZWNvbVxWMeICFkxpdGVjb21cVjFcR1BCTWV0YWRhdGHqAgtMaXRlY29tOjpWMWIGcHJvdG8z");
+  fileDesc("ChdsaXRlY29tL3YxL2V2ZW50cy5wcm90bxIKbGl0ZWNvbS52MSKvBQoFRXZlbnQSEgoKY2hhbm5lbF9pZBgBIAEoAxILCgNzZXEYAiABKAMSCwoDcG9zGAMgASgDEhEKCWF1dGhvcl9pZBgEIAEoAxIXCg9jcmVhdGVkX3VuaXhfbXMYBSABKAMSFQoNY2xpZW50X21zZ19pZBgGIAEoCRIXCg90aHJlYWRfcm9vdF9zZXEYByABKAMSMwoObWVzc2FnZV9wb3N0ZWQYCiABKAsyGS5saXRlY29tLnYxLk1lc3NhZ2VQb3N0ZWRIABIzCg5tZXNzYWdlX2VkaXRlZBgLIAEoCzIZLmxpdGVjb20udjEuTWVzc2FnZUVkaXRlZEgAEjUKD21lc3NhZ2VfZGVsZXRlZBgMIAEoCzIaLmxpdGVjb20udjEuTWVzc2FnZURlbGV0ZWRIABIzCg5yZWFjdGlvbl9hZGRlZBgNIAEoCzIZLmxpdGVjb20udjEuUmVhY3Rpb25BZGRlZEgAEjcKEHJlYWN0aW9uX3JlbW92ZWQYDiABKAsyGy5saXRlY29tLnYxLlJlYWN0aW9uUmVtb3ZlZEgAEjEKDW1lbWJlcl9qb2luZWQYDyABKAsyGC5saXRlY29tLnYxLk1lbWJlckpvaW5lZEgAEi0KC21lbWJlcl9sZWZ0GBAgASgLMhYubGl0ZWNvbS52MS5NZW1iZXJMZWZ0SAASNQoPY2hhbm5lbF91cGRhdGVkGBEgASgLMhoubGl0ZWNvbS52MS5DaGFubmVsVXBkYXRlZEgAEjMKDm1lc3NhZ2VfcGlubmVkGBIgASgLMhkubGl0ZWNvbS52MS5NZXNzYWdlUGlubmVkSAASNwoQbWVzc2FnZV91bnBpbm5lZBgTIAEoCzIbLmxpdGVjb20udjEuTWVzc2FnZVVucGlubmVkSABCBgoEYm9keSIjCg1NZXNzYWdlUGlubmVkEhIKCnRhcmdldF9zZXEYASABKAMiJQoPTWVzc2FnZVVucGlubmVkEhIKCnRhcmdldF9zZXEYASABKAMi1AEKDU1lc3NhZ2VQb3N0ZWQSDAoEdGV4dBgBIAEoCRIOCgZhY3Rpb24YAiABKAgSKwoLYXR0YWNobWVudHMYAyADKAsyFi5saXRlY29tLnYxLkF0dGFjaG1lbnQSJgoIbWVudGlvbnMYBCABKAsyFC5saXRlY29tLnYxLk1lbnRpb25zEhMKC3NlbmRlcl9uYW1lGAUgASgJEhcKD2Fsc29faW5fY2hhbm5lbBgGIAEoCBIiCgVmaWxlcxgHIAMoCzITLmxpdGVjb20udjEuRmlsZVJlZiJ4CgdGaWxlUmVmEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2l6ZRgDIAEoAxIRCgltaW1lX3R5cGUYBCABKAkSDQoFd2lkdGgYBSABKAUSDgoGaGVpZ2h0GAYgASgFEhMKC2hhc19wcmV2aWV3GAcgASgIIlkKDU1lc3NhZ2VFZGl0ZWQSEgoKdGFyZ2V0X3NlcRgBIAEoAxIMCgR0ZXh0GAIgASgJEiYKCG1lbnRpb25zGAMgASgLMhQubGl0ZWNvbS52MS5NZW50aW9ucyI7CghNZW50aW9ucxIQCgh1c2VyX2lkcxgBIAMoAxIPCgdjaGFubmVsGAIgASgIEgwKBGhlcmUYAyABKAgiXgoKQXR0YWNobWVudBINCgV0aXRsZRgBIAEoCRIRCgl0aXRsZV91cmwYAiABKAkSDAoEdGV4dBgDIAEoCRIRCglpbWFnZV91cmwYBCABKAkSDQoFY29sb3IYBSABKAkiJAoOTWVzc2FnZURlbGV0ZWQSEgoKdGFyZ2V0X3NlcRgBIAEoAyIyCg1SZWFjdGlvbkFkZGVkEhIKCnRhcmdldF9zZXEYASABKAMSDQoFZW1vamkYAiABKAkiNAoPUmVhY3Rpb25SZW1vdmVkEhIKCnRhcmdldF9zZXEYASABKAMSDQoFZW1vamkYAiABKAkiHwoMTWVtYmVySm9pbmVkEg8KB3VzZXJfaWQYASABKAMiHQoKTWVtYmVyTGVmdBIPCgd1c2VyX2lkGAEgASgDIi0KDkNoYW5uZWxVcGRhdGVkEgwKBG5hbWUYASABKAkSDQoFdG9waWMYAiABKAlCngEKDmNvbS5saXRlY29tLnYxQgtFdmVudHNQcm90b1ABWjZnaXRodWIuY29tL2Rhbmtlbm5lZHkvbGl0ZWNvbS9nZW4vbGl0ZWNvbS92MTtsaXRlY29tdjGiAgNMWFiqAgpMaXRlY29tLlYxygIKTGl0ZWNvbVxWMeICFkxpdGVjb21cVjFcR1BCTWV0YWRhdGHqAgtMaXRlY29tOjpWMWIGcHJvdG8z");
 
 /**
  * An Event is one entry in a channel's ordered log. Messages, edits, deletes, reactions and
@@ -117,6 +117,18 @@ export type Event = Message<"litecom.v1.Event"> & {
      */
     value: ChannelUpdated;
     case: "channelUpdated";
+  } | {
+    /**
+     * @generated from field: litecom.v1.MessagePinned message_pinned = 18;
+     */
+    value: MessagePinned;
+    case: "messagePinned";
+  } | {
+    /**
+     * @generated from field: litecom.v1.MessageUnpinned message_unpinned = 19;
+     */
+    value: MessageUnpinned;
+    case: "messageUnpinned";
   } | { case: undefined; value?: undefined };
 };
 
@@ -126,6 +138,42 @@ export type Event = Message<"litecom.v1.Event"> & {
  */
 export const EventSchema: GenMessage<Event> = /*@__PURE__*/
   messageDesc(file_litecom_v1_events, 0);
+
+/**
+ * Any member may pin a message to the channel (Q-62); deleting a message unpins it.
+ *
+ * @generated from message litecom.v1.MessagePinned
+ */
+export type MessagePinned = Message<"litecom.v1.MessagePinned"> & {
+  /**
+   * @generated from field: int64 target_seq = 1;
+   */
+  targetSeq: bigint;
+};
+
+/**
+ * Describes the message litecom.v1.MessagePinned.
+ * Use `create(MessagePinnedSchema)` to create a new message.
+ */
+export const MessagePinnedSchema: GenMessage<MessagePinned> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_events, 1);
+
+/**
+ * @generated from message litecom.v1.MessageUnpinned
+ */
+export type MessageUnpinned = Message<"litecom.v1.MessageUnpinned"> & {
+  /**
+   * @generated from field: int64 target_seq = 1;
+   */
+  targetSeq: bigint;
+};
+
+/**
+ * Describes the message litecom.v1.MessageUnpinned.
+ * Use `create(MessageUnpinnedSchema)` to create a new message.
+ */
+export const MessageUnpinnedSchema: GenMessage<MessageUnpinned> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_events, 2);
 
 /**
  * @generated from message litecom.v1.MessagePosted
@@ -185,7 +233,7 @@ export type MessagePosted = Message<"litecom.v1.MessagePosted"> & {
  * Use `create(MessagePostedSchema)` to create a new message.
  */
 export const MessagePostedSchema: GenMessage<MessagePosted> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_events, 1);
+  messageDesc(file_litecom_v1_events, 3);
 
 /**
  * @generated from message litecom.v1.FileRef
@@ -236,7 +284,7 @@ export type FileRef = Message<"litecom.v1.FileRef"> & {
  * Use `create(FileRefSchema)` to create a new message.
  */
 export const FileRefSchema: GenMessage<FileRef> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_events, 2);
+  messageDesc(file_litecom_v1_events, 4);
 
 /**
  * @generated from message litecom.v1.MessageEdited
@@ -265,7 +313,7 @@ export type MessageEdited = Message<"litecom.v1.MessageEdited"> & {
  * Use `create(MessageEditedSchema)` to create a new message.
  */
 export const MessageEditedSchema: GenMessage<MessageEdited> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_events, 3);
+  messageDesc(file_litecom_v1_events, 5);
 
 /**
  * @generated from message litecom.v1.Mentions
@@ -296,7 +344,7 @@ export type Mentions = Message<"litecom.v1.Mentions"> & {
  * Use `create(MentionsSchema)` to create a new message.
  */
 export const MentionsSchema: GenMessage<Mentions> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_events, 4);
+  messageDesc(file_litecom_v1_events, 6);
 
 /**
  * A rich block under a message, as used by /giphy, extension commands and webhooks.
@@ -337,7 +385,7 @@ export type Attachment = Message<"litecom.v1.Attachment"> & {
  * Use `create(AttachmentSchema)` to create a new message.
  */
 export const AttachmentSchema: GenMessage<Attachment> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_events, 5);
+  messageDesc(file_litecom_v1_events, 7);
 
 /**
  * Deletes leave a tombstone: the original message's seq stays in the log.
@@ -356,7 +404,7 @@ export type MessageDeleted = Message<"litecom.v1.MessageDeleted"> & {
  * Use `create(MessageDeletedSchema)` to create a new message.
  */
 export const MessageDeletedSchema: GenMessage<MessageDeleted> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_events, 6);
+  messageDesc(file_litecom_v1_events, 8);
 
 /**
  * @generated from message litecom.v1.ReactionAdded
@@ -380,7 +428,7 @@ export type ReactionAdded = Message<"litecom.v1.ReactionAdded"> & {
  * Use `create(ReactionAddedSchema)` to create a new message.
  */
 export const ReactionAddedSchema: GenMessage<ReactionAdded> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_events, 7);
+  messageDesc(file_litecom_v1_events, 9);
 
 /**
  * @generated from message litecom.v1.ReactionRemoved
@@ -402,7 +450,7 @@ export type ReactionRemoved = Message<"litecom.v1.ReactionRemoved"> & {
  * Use `create(ReactionRemovedSchema)` to create a new message.
  */
 export const ReactionRemovedSchema: GenMessage<ReactionRemoved> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_events, 8);
+  messageDesc(file_litecom_v1_events, 10);
 
 /**
  * @generated from message litecom.v1.MemberJoined
@@ -419,7 +467,7 @@ export type MemberJoined = Message<"litecom.v1.MemberJoined"> & {
  * Use `create(MemberJoinedSchema)` to create a new message.
  */
 export const MemberJoinedSchema: GenMessage<MemberJoined> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_events, 9);
+  messageDesc(file_litecom_v1_events, 11);
 
 /**
  * @generated from message litecom.v1.MemberLeft
@@ -436,7 +484,7 @@ export type MemberLeft = Message<"litecom.v1.MemberLeft"> & {
  * Use `create(MemberLeftSchema)` to create a new message.
  */
 export const MemberLeftSchema: GenMessage<MemberLeft> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_events, 10);
+  messageDesc(file_litecom_v1_events, 12);
 
 /**
  * @generated from message litecom.v1.ChannelUpdated
@@ -458,5 +506,5 @@ export type ChannelUpdated = Message<"litecom.v1.ChannelUpdated"> & {
  * Use `create(ChannelUpdatedSchema)` to create a new message.
  */
 export const ChannelUpdatedSchema: GenMessage<ChannelUpdated> = /*@__PURE__*/
-  messageDesc(file_litecom_v1_events, 11);
+  messageDesc(file_litecom_v1_events, 13);
 

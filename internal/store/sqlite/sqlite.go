@@ -620,6 +620,37 @@ func applyChange(ctx context.Context, tx *sql.Tx, n store.NewEvent, seq int64) e
 			return err
 		}
 	}
+	if c.Pin != 0 {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO pins (channel_id, seq, pinned_by, pinned_unix_ms) VALUES (?, ?, ?, ?)`,
+			channelID, c.Pin, n.AuthorID, ms(time.Now())); err != nil {
+			return err
+		}
+	}
+	if c.Unpin != 0 {
+		res, err := tx.ExecContext(ctx, `DELETE FROM pins WHERE channel_id = ? AND seq = ?`, channelID, c.Unpin)
+		if err := affectedOne(res, err); err != nil {
+			return err
+		}
+	}
+	if c.ClearPin != 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM pins WHERE channel_id = ? AND seq = ?`, channelID, c.ClearPin); err != nil {
+			return err
+		}
+	}
+	if f := c.Follow; f != nil {
+		for _, uid := range f.Users {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO thread_follows (user_id, channel_id, root_seq, following) VALUES (?, ?, ?, 1) ON CONFLICT DO NOTHING`,
+				uid, channelID, f.RootSeq); err != nil {
+				return err
+			}
+		}
+		if f.Reader != 0 {
+			if err := markThreadRead(ctx, tx, f.Reader, channelID, f.RootSeq, seq); err != nil {
+				return err
+			}
+		}
+	}
 	if c.DeleteFilesOf != 0 {
 		if _, err := tx.ExecContext(ctx, `UPDATE files SET deleted = 1 WHERE channel_id = ? AND seq = ?`, channelID, c.DeleteFilesOf); err != nil {
 			return err
@@ -1058,4 +1089,67 @@ func (s *Store) ChannelIDs(ctx context.Context) ([]int64, error) {
 		out = append(out, id)
 	}
 	return out, rows.Err()
+}
+
+// Pins and threads
+
+func (s *Store) Pins(ctx context.Context, channelID int64) ([]store.Pin, error) {
+	rows, err := s.read.QueryContext(ctx, `SELECT seq, pinned_by, pinned_unix_ms FROM pins WHERE channel_id = ? ORDER BY pinned_unix_ms DESC, seq DESC`, channelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Pin
+	for rows.Next() {
+		var p store.Pin
+		var at int64
+		if err := rows.Scan(&p.Seq, &p.PinnedBy, &at); err != nil {
+			return nil, err
+		}
+		p.PinnedAt = fromMS(at)
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) ThreadFollows(ctx context.Context, userID int64) ([]store.ThreadFollow, error) {
+	rows, err := s.read.QueryContext(ctx,
+		`SELECT f.channel_id, f.root_seq, f.following, f.read_seq FROM thread_follows f
+		   JOIN members m ON m.channel_id = f.channel_id AND m.user_id = f.user_id
+		  WHERE f.user_id = ?`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.ThreadFollow
+	for rows.Next() {
+		var f store.ThreadFollow
+		var following int
+		if err := rows.Scan(&f.ChannelID, &f.RootSeq, &following, &f.ReadSeq); err != nil {
+			return nil, err
+		}
+		f.Following = following != 0
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+func markThreadRead(ctx context.Context, db execer, userID, channelID, rootSeq, seq int64) error {
+	_, err := db.ExecContext(ctx,
+		`INSERT INTO thread_follows (user_id, channel_id, root_seq, following, read_seq) VALUES (?, ?, ?, 0, ?)
+		 ON CONFLICT (user_id, channel_id, root_seq) DO UPDATE SET read_seq = max(read_seq, excluded.read_seq)`,
+		userID, channelID, rootSeq, seq)
+	return err
+}
+
+func (s *Store) MarkThreadRead(ctx context.Context, userID, channelID, rootSeq, seq int64) error {
+	return markThreadRead(ctx, s.write, userID, channelID, rootSeq, seq)
+}
+
+func (s *Store) SetThreadFollow(ctx context.Context, userID, channelID, rootSeq int64, follow bool) error {
+	_, err := s.write.ExecContext(ctx,
+		`INSERT INTO thread_follows (user_id, channel_id, root_seq, following) VALUES (?, ?, ?, ?)
+		 ON CONFLICT (user_id, channel_id, root_seq) DO UPDATE SET following = excluded.following`,
+		userID, channelID, rootSeq, boolInt(follow))
+	return err
 }

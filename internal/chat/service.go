@@ -320,6 +320,10 @@ func (s *Service) sendAs(ctx context.Context, c *conn, requestID uint64, u store
 			return apierr.Invalid("you already reacted with that")
 		case n.Kind == kindReactionRemoved && errors.Is(err, store.ErrNotFound):
 			return apierr.Invalid("you have not reacted with that")
+		case n.Kind == kindPinned && errors.Is(err, store.ErrExists):
+			return errAlreadyPinned
+		case n.Kind == kindUnpinned && errors.Is(err, store.ErrNotFound):
+			return errNotPinned
 		case err != nil:
 			return storeErr(err)
 		}
@@ -360,15 +364,16 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 		if mp.GetAlsoInChannel() && req.GetThreadRootSeq() == 0 {
 			return apierr.Invalid("also_in_channel is for thread replies")
 		}
+		var rootAuthor int64
 		if root := req.GetThreadRootSeq(); root != 0 {
-			if _, err := s.liveTarget(ctx, n.ChannelID, root); err != nil {
+			target, err := s.liveTarget(ctx, n.ChannelID, root)
+			if err != nil {
 				return err
 			}
-			target, _ := s.store.EventBySeq(ctx, n.ChannelID, root)
 			if target.ThreadRootSeq != 0 {
 				return apierr.Invalid("replies cannot have replies; reply to the thread's root")
 			}
-			n.ThreadRootSeq = root
+			n.ThreadRootSeq, rootAuthor = root, target.AuthorID
 		}
 		mentions, rows, err := s.mentions(ctx, n.ChannelID, u.ID, mp.GetText())
 		if err != nil {
@@ -378,6 +383,11 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 		n.Kind, n.Change = kindPosted, &store.ChannelChange{Mentions: rows, Index: &store.SearchEntry{Text: searchText(mp)}}
 		for _, f := range files {
 			n.Change.AttachFiles = append(n.Change.AttachFiles, f.GetId())
+		}
+		// A reply makes its author, the thread's starter and anyone it mentions follow the thread.
+		if n.ThreadRootSeq != 0 {
+			users := append([]int64{u.ID, rootAuthor}, mentions.GetUserIds()...)
+			n.Change.Follow = &store.ThreadFollowChange{RootSeq: n.ThreadRootSeq, Users: users, Reader: u.ID}
 		}
 		if n.Outbox, err = s.outgoingFor(ctx, n.ChannelID, u, mp.GetText()); err != nil {
 			return err
@@ -405,7 +415,7 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 			return err
 		}
 		n.Kind, n.TargetSeq, n.ThreadRootSeq = kindDeleted, target.Seq, target.ThreadRootSeq
-		n.Change = &store.ChannelChange{DeleteFilesOf: target.Seq, Unindex: target.Seq}
+		n.Change = &store.ChannelChange{DeleteFilesOf: target.Seq, Unindex: target.Seq, ClearPin: target.Seq}
 		body.Body = &litecomv1.Event_MessageDeleted{MessageDeleted: b.MessageDeleted}
 	case *litecomv1.Send_ReactionAdded:
 		r := b.ReactionAdded
@@ -439,6 +449,10 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 		n.Kind, n.TargetSeq, n.ThreadRootSeq = kindReactionRemoved, target.Seq, target.ThreadRootSeq
 		n.Change = &store.ChannelChange{RemoveReaction: &store.Reaction{TargetSeq: target.Seq, UserID: u.ID, Emoji: r.GetEmoji()}}
 		body.Body = &litecomv1.Event_ReactionRemoved{ReactionRemoved: r}
+	case *litecomv1.Send_MessagePinned:
+		return s.pinChange(ctx, n, body, b.MessagePinned.GetTargetSeq(), true)
+	case *litecomv1.Send_MessageUnpinned:
+		return s.pinChange(ctx, n, body, b.MessageUnpinned.GetTargetSeq(), false)
 	default:
 		return apierr.Invalid("send has no body")
 	}

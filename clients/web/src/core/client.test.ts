@@ -163,6 +163,21 @@ describe('LitecomClient against litecomd', () => {
     expect(fresh.messages(ch).some((m) => m.seq === hits[0].seq)).toBe(true)
   }, 30_000)
 
+  it('tracks pins and unread replies in followed threads', async () => {
+    const root = connect('root')
+    const bob = connect('bob')
+    const ch = await sharedChannel(root, bob)
+    root.post(ch, 'needs a reviewer')
+    await until(root, () => texts(root, ch).includes('needs a reviewer'), 'post')
+    const seq = root.messages(ch).find((m) => m.text === 'needs a reviewer')!.seq
+    bob.pin(ch, seq, true)
+    await until(root, () => root.messages(ch).find((m) => m.seq === seq)?.pinned === true, 'pinned')
+    expect((await root.listPins(ch)).map((p) => p.message?.seq)).toEqual([seq])
+    bob.post(ch, 'on it', seq)
+    await until(root, () => root.threadSummaries.some((t) => t.root?.seq === seq && t.unreadCount === 1n), 'an unread reply', 10_000)
+    expect(root.unreadThreads()).toBeGreaterThanOrEqual(1)
+  })
+
   it('signs out on an invalid session', async () => {
     const c = connect('root', undefined, 'not-a-token')
     await until(c, () => c.status === 'signedOut', 'signed out')
