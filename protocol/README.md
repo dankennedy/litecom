@@ -42,7 +42,9 @@ what the schema cannot say: transport, ordering and delivery rules.
    `Welcome.head_pos`, oldest first, in `EventBatch` frames carrying the Hello's `request_id`. The
    last batch has `more = false` (it is empty when there was nothing to replay). Live events
    follow. A channel whose local `seq` is still below its `Membership.channel.last_seq` after the
-   replay has an older gap, which the client fills with `FetchEvents`.
+   replay has an older gap, which the client fills with `FetchEvents`. A client with no local
+   history sets `Hello.skip_replay`: it gets only the final empty batch and loads channels on
+   demand with `FetchEvents` (`backwards = true`).
 6. **Truncated resume:** if the client is more than the server's replay limit (10,000 events)
    behind, or ahead of the server, `Welcome.resume_truncated` is set and nothing is replayed. The
    client discards local history, fetches recent events per channel with `FetchEvents`

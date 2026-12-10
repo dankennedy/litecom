@@ -558,3 +558,28 @@ func TestLogoutClosesConnections(t *testing.T) {
 		t.Fatal("connection stayed open after logout")
 	}
 }
+
+func TestSkipReplay(t *testing.T) {
+	e := newEnv(t, chat.Config{})
+	root := e.connect("root", 0, false)
+	ch := root.createChannel("general", litecomv1.ChannelKind_CHANNEL_KIND_PUBLIC)
+	root.post(ch, "m1", "history")
+
+	ws, _, err := websocket.Dial(t.Context(), e.url, &websocket.DialOptions{Subprotocols: []string{chat.SubprotocolProto}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ws.CloseNow()
+	c := &client{t: t, ws: ws, frames: make(chan *litecomv1.ServerFrame, 100), closed: make(chan error, 1)}
+	c.send(&litecomv1.ClientFrame{Kind: &litecomv1.ClientFrame_Hello{Hello: &litecomv1.Hello{SessionToken: e.tokens["root"], SkipReplay: true}}})
+	go c.readLoop()
+	if f, err := c.next(2 * time.Second); err != nil || f.GetWelcome() == nil || f.GetWelcome().GetResumeTruncated() {
+		t.Fatalf("welcome: %v, %v", f, err)
+	}
+	f, err := c.next(2 * time.Second)
+	if err != nil || f.GetEventBatch() == nil || len(f.GetEventBatch().GetEvents()) != 0 || f.GetEventBatch().GetMore() || f.GetRequestId() != 1 {
+		t.Fatalf("expected one empty final replay batch, got %v, %v", f, err)
+	}
+	root.post(ch, "m2", "live")
+	c.await("live event after the skipped replay", isMessage("live"))
+}
