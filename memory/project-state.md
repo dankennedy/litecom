@@ -45,8 +45,15 @@ dates.
 
 1. Owner: try passkeys with a real authenticator (needs HTTPS and a domain) and the integrations
    dialog in a browser; neither has been checked by hand.
-2. Next, each needing a plan: the v1 items in plan 003 §10 (files, search, pins, bot tokens,
-   thread follow). Mobile, TUI and desktop clients are parked.
+2. v1 per [plan 005](../plans/005-v1-features.md): 5a typing/status/also-in-channel (#14) and 5b
+   files (#15) merged 2026-12-11; next 5c search, then 5d pins and thread follow, 5e bots and
+   `response_url`, 5f retention. Mobile, TUI and desktop clients are parked.
+
+## Working notes
+
+- Ship PRs with a fail-fast script (commit, push, create PR, wait for CI on the PR's own head
+  commit). On 2026-12-11 a chained command silently skipped a commit after `gofmt` failed and a CI
+  result from `main` was mistaken for the PR's; always check the PR exists and CI's head SHA.
 
 ## Environment notes
 

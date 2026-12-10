@@ -6,6 +6,18 @@ Distil the session; never paste raw transcripts, credentials or real data.
 
 > New machine: clone, then follow `memory/project-state.md` → "▶ Start here".
 
+## 2026-12-11: v1 plan, typing and status, files
+
+- **Owner:** continue with v1; plan 005 written (Q-60 to Q-65 on defaults).
+- **PR #14 (5a):** typing indicators, custom status with expiry, "also send to channel".
+- **PR #15 (5b):** uploads with server-sniffed types, previews, atomic single attachment,
+  member-only downloads served safely, a cleanup sweep, and web attach/drag/paste.
+- **Process slip, caught:** a chained shell command skipped the 5a commit when `gofmt` failed, and
+  a CI pass from `main` was briefly taken as the PR's. Nothing was merged wrongly; now a fail-fast
+  ship script checks the PR's own head SHA.
+- **Not checked by hand:** uploads in a real browser.
+- **Next:** 5c search.
+
 ## 2026-12-10 (late night): Rich editor
 
 - **Owner:** parked the other clients; asked how clients find the server (answer: the web client is
