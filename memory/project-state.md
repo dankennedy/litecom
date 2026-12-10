@@ -37,7 +37,9 @@ dates.
 - **Decided:** 0001 to 0015. Other clients (mobile, TUI, desktop) are parked at the owner's request
   (2026-12-10) until calls are done.
 - **Calls ([plan 006](../plans/006-voice-and-video-calls.md), decision 0015):** 6a merged
-  (PR #23, 2026-12-10): signalling, ringing, history and restart handling, no media. Next 6b.
+  (PR #23, 2026-12-10): signalling, ringing, history and restart handling. 6b merged (PR #24,
+  2026-12-10): Pion SFU forwarding audio. Next 6c (web UI).
+- **Measured (6b):** image 25.2 MB, idle memory 8.4 MiB.
 
 ## Branches
 
@@ -45,8 +47,8 @@ dates.
 
 ## Next
 
-1. **Calls 6b:** Pion SFU in `internal/rtc` with audio forwarding, UDP mux on the HTTP port
-   number, ICE-TCP fallback, advertised addresses, measurements against decision 0007.
+1. **Calls 6c:** web voice calls: call button, ringing toast, accept and decline, group join,
+   mute, device choice, collapsed call bar; Chrome check with fake devices.
 2. Owner: try passkeys with a real authenticator (needs HTTPS and a domain) and the integrations
    dialog in a browser; neither has been checked by hand.
 3. **v1 complete** per [plan 005](../plans/005-v1-features.md) (PRs #14 to #19, 2026-12-11):

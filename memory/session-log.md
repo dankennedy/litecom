@@ -24,7 +24,14 @@ Distil the session; never paste raw transcripts, credentials or real data.
 - **Gotcha:** Python on this machine writes CRLF in text mode and some working-tree files are
   CRLF, so string replaces silently missed twice; assert on every replace and write with
   `newline='\n'`.
-- **Next:** 6b, the Pion SFU with audio forwarding (`internal/rtc`), ports and measurements.
+- **PR #24 (6b), merged:** Pion SFU in `internal/rtc` forwarding audio (ICE-lite, one UDP
+  port, ICE-TCP fallback on 8081, public addresses limited to their families, active speakers
+  from audio levels); `RtcSignal` with server-only offers and client `connect`; `rtctest` Pion
+  client; end-to-end test through the gateway. Image 25.2 MB, idle 8.4 MiB.
+- **Found:** Pion's address rewrite plus ICE-TCP looked broken on loopback (the rewritten base
+  no longer matched the incoming connection); real NAT should be fine but Docker NAT is untested.
+  A dual-stack socket made Pion offer IPv6 regardless of network types.
+- **Next:** 6c, web voice calls (ring, accept, group join, mute, devices, collapsed bar).
 
 ## 2026-12-11: v1 plan, typing and status, files
 
