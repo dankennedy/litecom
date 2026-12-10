@@ -784,8 +784,11 @@ type Hello struct {
 	ResumeAfterPos int64  `protobuf:"varint,2,opt,name=resume_after_pos,json=resumeAfterPos,proto3" json:"resume_after_pos,omitempty"`
 	ClientName     string `protobuf:"bytes,3,opt,name=client_name,json=clientName,proto3" json:"client_name,omitempty"`
 	ClientVersion  string `protobuf:"bytes,4,opt,name=client_version,json=clientVersion,proto3" json:"client_version,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// For a client with no local history (a freshly loaded page): replay nothing, only send the
+	// final empty batch. The client loads each channel's recent events with FetchEvents when needed.
+	SkipReplay    bool `protobuf:"varint,5,opt,name=skip_replay,json=skipReplay,proto3" json:"skip_replay,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Hello) Reset() {
@@ -844,6 +847,13 @@ func (x *Hello) GetClientVersion() string {
 		return x.ClientVersion
 	}
 	return ""
+}
+
+func (x *Hello) GetSkipReplay() bool {
+	if x != nil {
+		return x.SkipReplay
+	}
+	return false
 }
 
 type Welcome struct {
@@ -2775,13 +2785,15 @@ const file_litecom_v1_frames_proto_rawDesc = "" +
 	"\fuser_updated\x18\x17 \x01(\v2\x17.litecom.v1.UserUpdatedH\x00R\vuserUpdated\x125\n" +
 	"\tephemeral\x18\x18 \x01(\v2\x15.litecom.v1.EphemeralH\x00R\tephemeral\x12<\n" +
 	"\fcommand_list\x18\x19 \x01(\v2\x17.litecom.v1.CommandListH\x00R\vcommandListB\x06\n" +
-	"\x04kind\"\x9e\x01\n" +
+	"\x04kind\"\xbf\x01\n" +
 	"\x05Hello\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12(\n" +
 	"\x10resume_after_pos\x18\x02 \x01(\x03R\x0eresumeAfterPos\x12\x1f\n" +
 	"\vclient_name\x18\x03 \x01(\tR\n" +
 	"clientName\x12%\n" +
-	"\x0eclient_version\x18\x04 \x01(\tR\rclientVersion\"\x8f\x02\n" +
+	"\x0eclient_version\x18\x04 \x01(\tR\rclientVersion\x12\x1f\n" +
+	"\vskip_replay\x18\x05 \x01(\bR\n" +
+	"skipReplay\"\x8f\x02\n" +
 	"\aWelcome\x12$\n" +
 	"\x04user\x18\x01 \x01(\v2\x10.litecom.v1.UserR\x04user\x128\n" +
 	"\vmemberships\x18\x02 \x03(\v2\x16.litecom.v1.MembershipR\vmemberships\x12%\n" +

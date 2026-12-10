@@ -1,0 +1,541 @@
+// The litecom client core: a framework-free implementation of protocol/README.md's delivery
+// rules for browsers (and the Capacitor app). Vue components read its state and subscribe to
+// changes; nothing here depends on Vue.
+import { create, fromBinary, fromJsonString, toBinary, toJsonString, type MessageInitShape } from '@bufbuild/protobuf'
+import type { Event } from '../gen/litecom/v1/events_pb'
+import {
+  ClientFrameSchema,
+  SendSchema,
+  ServerFrameSchema,
+  type Send,
+  type ServerFrame,
+} from '../gen/litecom/v1/frames_pb'
+import { ErrorCode } from '../gen/litecom/v1/frames_pb'
+import { Presence, type Membership, type User } from '../gen/litecom/v1/types_pb'
+import { fold, type MessageView } from './fold'
+import { memoryStorage, type KeyValue } from './storage'
+
+export const CLOSE_UNAUTHENTICATED = 4001
+const PAGE = 50
+const REQUEST_TIMEOUT_MS = 15_000
+
+export type Status = 'connecting' | 'syncing' | 'ready' | 'offline' | 'signedOut'
+
+export class ServerError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+export interface ClientOptions {
+  // WebSocket endpoint, for example wss://chat.example.com/v1/ws.
+  url: string
+  token: string
+  storage?: KeyValue
+  // For tests and non-browser runtimes.
+  WebSocket?: typeof WebSocket
+  reconnectMinMs?: number
+  reconnectMaxMs?: number
+}
+
+// Per-channel state. A loaded channel holds a contiguous window of events [low..high]; an
+// unloaded one only tracks counts until it is opened.
+export interface ChannelState {
+  membership: Membership
+  loaded: boolean
+  events: Event[]
+  hasOlder: boolean
+  filling: boolean
+  held: Event[]
+  version: number
+  cache?: { version: number; messages: MessageView[] }
+}
+
+interface PendingSend {
+  id: string
+  send: Send
+  retryAt: number
+  inflight?: number // request id of the current attempt
+}
+
+export interface FailedSend {
+  id: string
+  channelId: bigint
+  error: ServerError
+}
+
+function lastSeq(ch: ChannelState): bigint {
+  return ch.events.length ? ch.events[ch.events.length - 1].seq : 0n
+}
+
+export function newClientMsgId(): string {
+  const b = new Uint8Array(16)
+  crypto.getRandomValues(b)
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
+}
+
+export class LitecomClient {
+  status: Status = 'connecting'
+  user?: User
+  readonly channels = new Map<bigint, ChannelState>()
+  readonly users = new Map<bigint, User>()
+  readonly presence = new Map<bigint, Presence>()
+  readonly failed: FailedSend[] = []
+
+  private ws?: WebSocket
+  private nextId = 0
+  private helloId = 0
+  private cursor = 0n
+  private outbox: PendingSend[] = []
+  private waiting = new Map<number, { resolve: (f: ServerFrame) => void; reject: (e: Error) => void }>()
+  private listeners = new Set<() => void>()
+  private notifyScheduled = false
+  private backoff: number
+  private reconnectTimer?: ReturnType<typeof setTimeout>
+  private retryTimer?: ReturnType<typeof setTimeout>
+  private stopped = false
+  private readonly storage: KeyValue
+  private readonly WS: typeof WebSocket
+
+  constructor(private readonly opts: ClientOptions) {
+    this.storage = opts.storage ?? memoryStorage()
+    this.WS = opts.WebSocket ?? globalThis.WebSocket
+    this.backoff = opts.reconnectMinMs ?? 250
+  }
+
+  // subscribe registers a listener called (batched per microtask) after any state change.
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn)
+    return () => this.listeners.delete(fn)
+  }
+
+  private changed() {
+    if (this.notifyScheduled) return
+    this.notifyScheduled = true
+    queueMicrotask(() => {
+      this.notifyScheduled = false
+      for (const fn of this.listeners) fn()
+    })
+  }
+
+  start() {
+    this.stopped = false
+    this.connect()
+  }
+
+  stop() {
+    this.stopped = true
+    clearTimeout(this.reconnectTimer)
+    clearTimeout(this.retryTimer)
+    const ws = this.ws
+    this.ws = undefined
+    ws?.close(1000)
+    this.disconnected()
+    if (this.status !== 'signedOut') this.status = 'offline'
+    this.changed()
+  }
+
+  // dropConnection closes the socket as a network failure would; the client reconnects.
+  dropConnection() {
+    this.ws?.close(4000, 'dropped')
+  }
+
+  private connect() {
+    this.status = 'connecting'
+    this.changed()
+    const ws = new this.WS(this.opts.url, ['litecom.v1.proto'])
+    ws.binaryType = 'arraybuffer'
+    this.ws = ws
+    ws.onopen = () => {
+      this.helloId = ++this.nextId
+      this.write(ws, {
+        requestId: BigInt(this.helloId),
+        kind: {
+          case: 'hello',
+          value: {
+            sessionToken: this.opts.token,
+            resumeAfterPos: this.cursor,
+            skipReplay: this.cursor === 0n,
+            clientName: 'litecom-web',
+          },
+        },
+      })
+    }
+    ws.onmessage = (e) => {
+      if (this.ws !== ws) return
+      const frame = fromBinary(ServerFrameSchema, new Uint8Array(e.data as ArrayBuffer))
+      this.receive(frame)
+      this.changed()
+    }
+    ws.onclose = (e) => {
+      if (this.ws !== ws) return
+      this.disconnected()
+      if (e.code === CLOSE_UNAUTHENTICATED) {
+        this.status = 'signedOut'
+        this.stopped = true
+      } else if (!this.stopped) {
+        this.status = 'offline'
+        const max = this.opts.reconnectMaxMs ?? 10_000
+        const wait = this.backoff / 2 + Math.random() * this.backoff
+        this.backoff = Math.min(this.backoff * 2, max)
+        this.reconnectTimer = setTimeout(() => this.connect(), wait)
+      }
+      this.changed()
+    }
+  }
+
+  private write(ws: WebSocket, init: MessageInitShape<typeof ClientFrameSchema>) {
+    if (ws.readyState !== ws.OPEN) return false
+    ws.send(toBinary(ClientFrameSchema, create(ClientFrameSchema, init)))
+    return true
+  }
+
+  // disconnected fails outstanding requests and forgets in-flight attempts; unacked sends stay
+  // queued for the next connection.
+  private disconnected() {
+    for (const w of this.waiting.values()) w.reject(new Error('disconnected'))
+    this.waiting.clear()
+    for (const p of this.outbox) p.inflight = undefined
+    for (const ch of this.channels.values()) {
+      ch.filling = false
+      ch.held = []
+    }
+  }
+
+  private receive(f: ServerFrame) {
+    const id = Number(f.requestId)
+    const k = f.kind
+    switch (k.case) {
+      case 'welcome':
+        this.welcome(k.value)
+        return
+      case 'eventBatch':
+        if (id === this.helloId) {
+          for (const ev of k.value.events) this.apply(ev)
+          if (!k.value.more) this.replayDone()
+          return
+        }
+        break
+      case 'event':
+        if (k.value.event) this.apply(k.value.event)
+        return
+      case 'membership':
+        this.upsertMembership(k.value)
+        break
+      case 'membershipRemoved':
+        this.channels.delete(k.value.channelId)
+        break
+      case 'readMarker': {
+        const ch = this.channels.get(k.value.channelId)
+        if (ch && k.value.seq >= ch.membership.readSeq) {
+          ch.membership.readSeq = k.value.seq
+          ch.membership.mentionCount = k.value.mentionCount
+        }
+        break
+      }
+      case 'presenceChanged':
+        this.presence.set(k.value.userId, k.value.presence)
+        break
+      case 'userUpdated':
+        if (k.value.user) this.users.set(k.value.user.id, k.value.user)
+        break
+      case 'sendAck':
+        this.acked(k.value.clientMsgId)
+        break
+      case 'error':
+        if (this.sendFailed(id, k.value.code, k.value.message)) return
+        break
+    }
+    const w = this.waiting.get(id)
+    if (w && id !== 0) {
+      this.waiting.delete(id)
+      if (k.case === 'error') w.reject(new ServerError(k.value.code, k.value.message))
+      else w.resolve(f)
+    }
+  }
+
+  private welcome(w: Extract<ServerFrame['kind'], { case: 'welcome' }>['value']) {
+    this.user = w.user
+    if (w.user) this.users.set(w.user.id, w.user)
+    this.status = 'syncing'
+    this.backoff = this.opts.reconnectMinMs ?? 250
+    const keep = new Set<bigint>()
+    for (const m of w.memberships) {
+      keep.add(m.channel!.id)
+      this.upsertMembership(m)
+    }
+    for (const id of this.channels.keys()) if (!keep.has(id)) this.channels.delete(id)
+    this.presence.clear()
+    for (const p of w.presence) this.presence.set(p.userId, p.presence)
+    if (w.resumeTruncated) {
+      for (const ch of this.channels.values()) this.unload(ch)
+      this.cursor = w.headPos
+    }
+    this.loadOutbox()
+  }
+
+  private upsertMembership(m: Membership) {
+    const ch = this.channels.get(m.channel!.id)
+    if (ch) {
+      ch.membership = m
+      ch.version++
+    } else {
+      this.channels.set(m.channel!.id, { membership: m, loaded: false, events: [], hasOlder: true, filling: false, held: [], version: 0 })
+    }
+  }
+
+  private unload(ch: ChannelState) {
+    ch.loaded = false
+    ch.events = []
+    ch.hasOlder = true
+    ch.version++
+  }
+
+  private replayDone() {
+    this.status = 'ready'
+    for (const [id, ch] of this.channels) {
+      if (ch.loaded && !ch.filling && lastSeq(ch) < ch.membership.channel!.lastSeq) this.fill(id, ch)
+    }
+    void this.request({ case: 'listUsers', value: {} })
+      .then((f) => {
+        if (f.kind.case !== 'userList') return
+        for (const u of f.kind.value.users) this.users.set(u.id, u)
+        for (const p of f.kind.value.presence) this.presence.set(p.userId, p.presence)
+        this.changed()
+      })
+      .catch(() => {})
+    this.flush()
+  }
+
+  // apply adds one event: counts for any channel, and the event itself for a loaded channel,
+  // keeping its window contiguous.
+  private apply(ev: Event) {
+    const ch = this.channels.get(ev.channelId)
+    if (!ch) return
+    if (ev.pos > this.cursor) this.cursor = ev.pos
+    const info = ch.membership.channel!
+    if (ev.seq > info.lastSeq) {
+      info.lastSeq = ev.seq
+      if (this.mentionsMe(ev) && ev.seq > ch.membership.readSeq) ch.membership.mentionCount++
+    }
+    if (!ch.loaded) return
+    if (ch.filling) {
+      ch.held.push(ev)
+      return
+    }
+    const last = lastSeq(ch)
+    if (ev.seq <= last) return
+    if (ev.seq === last + 1n || (ch.events.length === 0 && !ch.hasOlder)) {
+      ch.events.push(ev)
+      ch.version++
+      return
+    }
+    ch.held.push(ev)
+    this.fill(ev.channelId, ch)
+  }
+
+  private mentionsMe(ev: Event): boolean {
+    if (ev.body.case !== 'messagePosted' || !this.user || ev.authorId === this.user.id) return false
+    const m = ev.body.value.mentions
+    return !!m && (m.channel || m.userIds.includes(this.user.id) || (m.here && this.status === 'ready'))
+  }
+
+  private fill(channelId: bigint, ch: ChannelState) {
+    ch.filling = true
+    const ws = this.ws
+    void this.request({ case: 'fetchEvents', value: { channelId, afterSeq: lastSeq(ch), limit: 500 } })
+      .then((f) => {
+        if (this.ws !== ws || this.channels.get(channelId) !== ch) return
+        ch.filling = false
+        const held = ch.held
+        ch.held = []
+        if (f.kind.case === 'eventBatch') {
+          for (const ev of f.kind.value.events) this.apply(ev)
+          if (f.kind.value.more && !ch.filling) this.fill(channelId, ch)
+        }
+        for (const ev of held) this.apply(ev)
+        this.changed()
+      })
+      .catch(() => {
+        // Disconnects reset filling; anything else retries shortly so held events are applied.
+        if (this.ws === ws && this.channels.get(channelId) === ch && ch.filling) {
+          setTimeout(() => {
+            if (this.ws === ws && ch.filling) this.fill(channelId, ch)
+          }, 500)
+        }
+      })
+  }
+
+  // loadLatest loads a channel's most recent page; call it when a channel is opened.
+  async loadLatest(channelId: bigint): Promise<void> {
+    const ch = this.channels.get(channelId)
+    if (!ch || ch.loaded) return
+    const f = await this.request({ case: 'fetchEvents', value: { channelId, backwards: true, limit: PAGE } })
+    if (f.kind.case !== 'eventBatch' || this.channels.get(channelId) !== ch || ch.loaded) return
+    ch.events = [...f.kind.value.events].reverse()
+    ch.hasOlder = f.kind.value.more
+    ch.loaded = true
+    ch.version++
+    if (lastSeq(ch) < ch.membership.channel!.lastSeq) this.fill(channelId, ch)
+    this.changed()
+  }
+
+  // loadOlder prepends the page before the oldest loaded event; false when there is no more.
+  async loadOlder(channelId: bigint): Promise<boolean> {
+    const ch = this.channels.get(channelId)
+    if (!ch?.loaded || !ch.hasOlder || ch.events.length === 0) return false
+    const f = await this.request({ case: 'fetchEvents', value: { channelId, backwards: true, beforeSeq: ch.events[0].seq, limit: PAGE } })
+    if (f.kind.case !== 'eventBatch') return false
+    ch.events = [...[...f.kind.value.events].reverse(), ...ch.events]
+    ch.hasOlder = f.kind.value.more
+    ch.version++
+    this.changed()
+    return ch.hasOlder
+  }
+
+  messages(channelId: bigint): MessageView[] {
+    const ch = this.channels.get(channelId)
+    if (!ch) return []
+    if (ch.cache?.version !== ch.version) ch.cache = { version: ch.version, messages: fold(ch.events) }
+    return ch.cache.messages
+  }
+
+  // pending returns the queued sends for a channel, for showing messages as "sending".
+  pending(channelId: bigint): Send[] {
+    return this.outbox.filter((p) => p.send.channelId === channelId).map((p) => p.send)
+  }
+
+  // send queues a send; it is delivered exactly once across reconnects and reloads, unless the
+  // server rejects it (see failed).
+  send(init: MessageInitShape<typeof SendSchema>): string {
+    const id = newClientMsgId()
+    const send = create(SendSchema, init)
+    send.clientMsgId = id
+    this.outbox.push({ id, send, retryAt: 0 })
+    this.saveOutbox()
+    this.flush()
+    this.changed()
+    return id
+  }
+
+  post(channelId: bigint, text: string, threadRootSeq = 0n): string {
+    return this.send({ channelId, threadRootSeq, body: { case: 'messagePosted', value: { text } } })
+  }
+
+  edit(channelId: bigint, targetSeq: bigint, text: string): string {
+    return this.send({ channelId, body: { case: 'messageEdited', value: { targetSeq, text } } })
+  }
+
+  remove(channelId: bigint, targetSeq: bigint): string {
+    return this.send({ channelId, body: { case: 'messageDeleted', value: { targetSeq } } })
+  }
+
+  react(channelId: bigint, targetSeq: bigint, emoji: string, add: boolean): string {
+    return add
+      ? this.send({ channelId, body: { case: 'reactionAdded', value: { targetSeq, emoji } } })
+      : this.send({ channelId, body: { case: 'reactionRemoved', value: { targetSeq, emoji } } })
+  }
+
+  markRead(channelId: bigint) {
+    const ch = this.channels.get(channelId)
+    const seq = ch?.membership.channel?.lastSeq ?? 0n
+    if (!ch || seq <= ch.membership.readSeq) return
+    ch.membership.readSeq = seq
+    ch.membership.mentionCount = 0n
+    void this.request({ case: 'markRead', value: { channelId, seq } }).catch(() => {})
+    this.changed()
+  }
+
+  // request sends a frame and resolves with its reply; it rejects with ServerError or on
+  // disconnect, and callers retry if they need to.
+  request(kind: MessageInitShape<typeof ClientFrameSchema>['kind']): Promise<ServerFrame> {
+    const ws = this.ws
+    if (!ws || ws.readyState !== ws.OPEN) return Promise.reject(new Error('not connected'))
+    const id = ++this.nextId
+    return new Promise<ServerFrame>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.waiting.delete(id)
+        reject(new Error('request timed out'))
+      }, REQUEST_TIMEOUT_MS)
+      this.waiting.set(id, {
+        resolve: (f) => (clearTimeout(timer), resolve(f)),
+        reject: (e) => (clearTimeout(timer), reject(e)),
+      })
+      this.write(ws, { requestId: BigInt(id), kind })
+    })
+  }
+
+  // flush sends queued sends that have no attempt on this connection, in order, never past one
+  // waiting to retry, so messages stay in the order written.
+  private flush() {
+    const ws = this.ws
+    if (this.status !== 'ready' || !ws) return
+    const now = Date.now()
+    for (const p of this.outbox) {
+      if (p.inflight !== undefined) continue
+      if (p.retryAt > now) {
+        clearTimeout(this.retryTimer)
+        this.retryTimer = setTimeout(() => this.flush(), p.retryAt - now)
+        break
+      }
+      p.inflight = ++this.nextId
+      if (!this.write(ws, { requestId: BigInt(p.inflight), kind: { case: 'send', value: p.send } })) {
+        p.inflight = undefined
+        break
+      }
+    }
+  }
+
+  private acked(clientMsgId: string) {
+    const i = this.outbox.findIndex((p) => p.id === clientMsgId)
+    if (i < 0) return
+    this.outbox.splice(i, 1)
+    this.saveOutbox()
+  }
+
+  // sendFailed handles an Error answering a send: retryable errors wait and retry, others drop
+  // the send and record it for the UI. It returns false when the error was not for a send.
+  private sendFailed(requestId: number, code: ErrorCode, message: string): boolean {
+    const i = this.outbox.findIndex((p) => p.inflight === requestId)
+    if (i < 0) return false
+    const p = this.outbox[i]
+    p.inflight = undefined
+    if (code === ErrorCode.RATE_LIMITED || code === ErrorCode.UNAVAILABLE) {
+      p.retryAt = Date.now() + 500 + Math.random() * 500
+      this.flush()
+      return true
+    }
+    this.outbox.splice(i, 1)
+    this.saveOutbox()
+    this.failed.push({ id: p.id, channelId: p.send.channelId, error: new ServerError(code, message) })
+    return true
+  }
+
+  private outboxKey() {
+    return this.user ? `litecom.outbox.${this.user.id}` : undefined
+  }
+
+  private saveOutbox() {
+    const key = this.outboxKey()
+    if (!key) return
+    if (this.outbox.length === 0) this.storage.remove(key)
+    else this.storage.set(key, JSON.stringify(this.outbox.map((p) => toJsonString(SendSchema, p.send))))
+  }
+
+  // loadOutbox merges sends saved by an earlier page load (or queued before Welcome) into the
+  // queue, oldest first.
+  private loadOutbox() {
+    const key = this.outboxKey()
+    const raw = key && this.storage.get(key)
+    if (raw) {
+      const queued = new Set(this.outbox.map((p) => p.id))
+      const saved = (JSON.parse(raw) as string[]).map((s) => fromJsonString(SendSchema, s))
+      const restored = saved.filter((s) => !queued.has(s.clientMsgId)).map((send) => ({ id: send.clientMsgId, send, retryAt: 0 }))
+      this.outbox = [...restored, ...this.outbox]
+    }
+    this.saveOutbox()
+  }
+}

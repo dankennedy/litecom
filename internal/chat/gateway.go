@@ -117,7 +117,10 @@ func (s *Service) handshake(ctx context.Context, ws *websocket.Conn, json bool) 
 		welcome.Memberships = append(welcome.Memberships, s.membershipProto(ch, members[i]))
 	}
 	after := hello.GetResumeAfterPos()
-	welcome.ResumeTruncated = after > head || head-after > s.cfg.ReplayLimit
+	welcome.ResumeTruncated = !hello.GetSkipReplay() && (after > head || head-after > s.cfg.ReplayLimit)
+	if hello.GetSkipReplay() {
+		after = head
+	}
 	reply := &litecomv1.ServerFrame{RequestId: first.GetRequestId(), Kind: &litecomv1.ServerFrame_Welcome{Welcome: welcome}}
 	if err := writeFrame(ctx, ws, json, reply); err != nil {
 		return fail(err)
