@@ -29,7 +29,18 @@ message Event {
     MemberJoined member_joined = 15;
     MemberLeft member_left = 16;
     ChannelUpdated channel_updated = 17;
+    MessagePinned message_pinned = 18;
+    MessageUnpinned message_unpinned = 19;
   }
+}
+
+// Any member may pin a message to the channel (Q-62); deleting a message unpins it.
+message MessagePinned {
+  int64 target_seq = 1;
+}
+
+message MessageUnpinned {
+  int64 target_seq = 1;
 }
 
 message MessagePosted {

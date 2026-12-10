@@ -33,6 +33,10 @@ message ClientFrame {
     ListCommands list_commands = 28;
     SetTyping set_typing = 29;
     Search search = 30;
+    ListPins list_pins = 31;
+    ListThreads list_threads = 32;
+    MarkThreadRead mark_thread_read = 33;
+    SetThreadFollow set_thread_follow = 34;
   }
 }
 
@@ -67,6 +71,8 @@ message ServerFrame {
     // Someone in the channel is typing; not stored. Clients show it for 5 seconds unless renewed.
     TypingChanged typing_changed = 26;
     SearchResults search_results = 27;
+    PinList pin_list = 28;
+    ThreadList thread_list = 29;
   }
 }
 
@@ -110,6 +116,8 @@ message Send {
     MessageDeleted message_deleted = 12;
     ReactionAdded reaction_added = 13;
     ReactionRemoved reaction_removed = 14;
+    MessagePinned message_pinned = 15;
+    MessageUnpinned message_unpinned = 16;
   }
 }
 
@@ -268,6 +276,54 @@ message SearchHit {
   int64 created_unix_ms = 5;
   // An excerpt of the message text with each match between U+0001 and U+0002.
   string snippet = 6;
+}
+
+// The pinned messages of a channel, most recently pinned first.
+message ListPins {
+  int64 channel_id = 1;
+}
+
+message PinList {
+  repeated Pin pins = 1;
+}
+
+message Pin {
+  // The message as it reads now (edits applied).
+  Event message = 1;
+  int64 pinned_by = 2;
+  int64 pinned_unix_ms = 3;
+}
+
+// The threads the user follows: ones they started, replied to or were mentioned in, plus any
+// they followed explicitly, minus any they unfollowed. Most recent reply first.
+message ListThreads {}
+
+message ThreadList {
+  repeated ThreadSummary threads = 1;
+}
+
+message ThreadSummary {
+  int64 channel_id = 1;
+  Event root = 2;
+  int64 reply_count = 3;
+  // Replies by others after the user's read marker for the thread.
+  int64 unread_count = 4;
+  int64 last_reply_unix_ms = 5;
+  int64 last_reply_seq = 6;
+}
+
+// Move the user's read marker for a thread forward; the reply is Ok.
+message MarkThreadRead {
+  int64 channel_id = 1;
+  int64 root_seq = 2;
+  int64 seq = 3;
+}
+
+// Follow or unfollow a thread explicitly; the reply is Ok.
+message SetThreadFollow {
+  int64 channel_id = 1;
+  int64 root_seq = 2;
+  bool follow = 3;
 }
 
 message TypingChanged {

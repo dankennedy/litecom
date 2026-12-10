@@ -20,6 +20,7 @@ export function pendingViews(sends: Send[], authorId: bigint, threadRootSeq: big
       alsoInChannel: s.body.case === 'messagePosted' && s.body.value.alsoInChannel,
       edited: false,
       deleted: false,
+      pinned: false,
       reactions: new Map(),
       replyCount: 0,
       lastReplyAt: 0,

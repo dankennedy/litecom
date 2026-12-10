@@ -21,6 +21,7 @@ export interface MessageView {
   alsoInChannel: boolean
   edited: boolean
   deleted: boolean
+  pinned: boolean
   // emoji -> user ids, in first-reacted order
   reactions: Map<string, bigint[]>
   replyCount: number
@@ -52,6 +53,7 @@ export function fold(events: readonly Event[]): MessageView[] {
       alsoInChannel: false,
       edited: false,
       deleted: false,
+      pinned: false,
       reactions: new Map<string, bigint[]>(),
       replyCount: 0,
       lastReplyAt: 0,
@@ -94,6 +96,7 @@ export function fold(events: readonly Event[]): MessageView[] {
         const target = bySeq.get(body.value.targetSeq)
         if (target) {
           target.deleted = true
+          target.pinned = false
           target.text = ''
           target.attachments = []
           target.files = []
@@ -122,6 +125,12 @@ export function fold(events: readonly Event[]): MessageView[] {
           if (left.length) target.reactions.set(body.value.emoji, left)
           else target.reactions.delete(body.value.emoji)
         }
+        break
+      }
+      case 'messagePinned':
+      case 'messageUnpinned': {
+        const target = bySeq.get(body.value.targetSeq)
+        if (target) target.pinned = body.case === 'messagePinned'
         break
       }
       case 'memberJoined':
