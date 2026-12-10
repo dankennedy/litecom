@@ -4,8 +4,9 @@
 
 - Go, at the version in `go.mod`.
 - Docker, for building and running the image.
-- Nothing else: `buf` and `protoc-gen-go` run through `go tool`, pinned in `tools/go.mod` and
-  `go.mod`.
+- Node (version in CI) for the web client and for generating its protocol code.
+- `buf` and `protoc-gen-go` run through `go tool`, pinned in `tools/go.mod` and `go.mod`;
+  `protoc-gen-es` comes from `clients/web/node_modules`.
 
 ## Build, run, test
 
@@ -33,6 +34,12 @@ curl -H 'Content-Type: application/json' \
 ```
 
 A restart before setup issues a new token; the old one stops working.
+
+## Web client
+
+See [clients/web/README.md](../clients/web/README.md). For a local server with the real client,
+run `npm run build && npm run embed` in `clients/web`, then build `litecomd`; without that the
+server serves a placeholder page. `npm run dev` gives hot reload against a running `litecomd`.
 
 ## Protocol
 

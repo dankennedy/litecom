@@ -12,6 +12,7 @@ import (
 	"github.com/dankennedy/litecom/internal/blob"
 	"github.com/dankennedy/litecom/internal/chat"
 	"github.com/dankennedy/litecom/internal/store"
+	"github.com/dankennedy/litecom/internal/webui"
 )
 
 // Version is set at build time with -ldflags "-X github.com/dankennedy/litecom/internal/server.Version=...".
@@ -47,6 +48,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /readyz", s.readyz)
 	mux.HandleFunc("GET /version", s.version)
+	mux.Handle("/", webui.Handler())
 	mux.HandleFunc("POST /v1/auth/setup", s.setup)
 	mux.HandleFunc("POST /v1/auth/login", s.login)
 	mux.HandleFunc("POST /v1/auth/register", s.register)

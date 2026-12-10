@@ -5,5 +5,9 @@ tmp
 data
 dist
 bin
+**/node_modules
+clients/web/dist
+internal/webui/dist/assets
+internal/webui/dist/index.html
 *.md
 !protocol/README.md

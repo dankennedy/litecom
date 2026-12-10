@@ -16,7 +16,7 @@
 - The server embeds the built files (`go:embed`) and serves them at `/` with the right caching:
   hashed assets immutable, `index.html` never cached. A committed placeholder page lets the server
   build without Node; the Docker image builds the real client in a Node stage.
-- CI gains a web job: type-check, lint, unit tests, build, and a bundle-size budget.
+- CI gains a web job: type-check (`vue-tsc`), unit tests, build, and a 150 KiB gzipped bundle budget.
 
 ## 2. Client core (TypeScript, no Vue)
 

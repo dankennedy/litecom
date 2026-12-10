@@ -25,7 +25,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/dankennedy/litecom/client"
+	"github.com/dankennedy/litecom/clients/go/client"
 	litecomv1 "github.com/dankennedy/litecom/gen/litecom/v1"
 	"github.com/dankennedy/litecom/internal/auth"
 	"github.com/dankennedy/litecom/internal/chat"

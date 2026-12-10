@@ -41,7 +41,8 @@ Run `/catch-up` (Claude Code; defined in `.claude/commands/catch-up.md`), or rea
 | `internal/avatar` | Avatar processing (crop, resize, PNG) and identicons. |
 | `internal/signing` | HMAC signing of requests to integrations (extension commands, outgoing webhooks). |
 | `internal/harness` | Fault-injection exit test: real clients, a connection-cutting proxy, lost acks, server restarts. |
-| `client/` | Importable Go client implementing the delivery rules (outbox, gap fill, resume); the base for the TUI and bots. |
+| `clients/` | Every client (decision 0013); see `clients/README.md`. `clients/web` is the Vue 3 browser client; `clients/go/client` is the Go client library implementing the delivery rules. |
+| `internal/webui` | Embeds and serves the built web client. |
 | `internal/store` | The `Store` interface; `storetest` is the conformance suite every implementation passes. |
 | `internal/store/sqlite` | Default store (decision 0004): embedded migrations, single writer, read pool. |
 | `protocol/` | Protocol Buffers schema (`litecom/v1`) and the delivery rules in its README (decision 0005). |
@@ -56,7 +57,7 @@ Run `/catch-up` (Claude Code; defined in `.claude/commands/catch-up.md`), or rea
 | `tmp/` | Gitignored scratch (logs, output, experiments). Never committed. |
 
 One Go module at the root (`github.com/dankennedy/litecom`), so the server and a future Go TUI share
-the generated protocol package. `web/` and `tui/` arrive in later phases.
+the generated protocol package. The web client is a separate npm project in `clients/web`.
 
 ## Build, run, test
 
@@ -67,6 +68,7 @@ go test ./...                                   # unit tests and the storage con
 go run ./cmd/litecomd                           # :8080, data in ./data
 go tool -modfile=tools/go.mod buf generate      # after changing protocol/
 docker build -t litecom:dev .
+(cd clients/web && npm ci && npm test && npm run build)   # web client
 ```
 
 More in [docs/development.md](./docs/development.md).

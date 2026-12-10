@@ -1,5 +1,12 @@
 # syntax=docker/dockerfile:1
 
+FROM --platform=$BUILDPLATFORM node:26-alpine AS web
+WORKDIR /src/clients/web
+COPY clients/web/package.json clients/web/package-lock.json ./
+RUN npm ci --no-fund --no-audit
+COPY clients/web/ ./
+RUN npm run build
+
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS TARGETARCH
 ARG VERSION=dev
@@ -7,6 +14,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
+COPY --from=web /src/clients/web/dist/ ./internal/webui/dist/
 # The pure-Go SQLite driver keeps the binary static, so it cross-compiles without cgo.
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
       -ldflags "-s -w -X github.com/dankennedy/litecom/internal/server.Version=${VERSION}" \

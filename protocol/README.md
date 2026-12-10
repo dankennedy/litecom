@@ -163,4 +163,6 @@ From the repository root:
 go tool -modfile=tools/go.mod buf generate
 ```
 
-Go code is written to `gen/` and committed, so building the server does not need `buf`.
+Go code is written to `gen/` and TypeScript to `clients/web/src/gen`; both are committed, so
+building the server or the web client does not need `buf`. Run `npm ci` in `clients/web` first,
+because the TypeScript plugin runs from there.
