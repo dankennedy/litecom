@@ -34,7 +34,11 @@ Run `/catch-up` (Claude Code; defined in `.claude/commands/catch-up.md`), or rea
 | Path | Purpose |
 |---|---|
 | `cmd/litecomd` | Server entry point: configuration from the environment, HTTP server, graceful shutdown, `healthcheck` subcommand. |
-| `internal/server` | HTTP and (from phase 1) WebSocket endpoints. |
+| `internal/server` | HTTP routes and the REST codec (protobuf or JSON). |
+| `internal/auth` | Accounts and sessions: setup token, invites, Argon2id passwords, sliding sessions, rate limits. |
+| `internal/chat` | Realtime core: sequencer, hub, WebSocket gateway, channel and message rules. |
+| `internal/harness` | Fault-injection exit test: real clients, a connection-cutting proxy, lost acks, server restarts. |
+| `client/` | Importable Go client implementing the delivery rules (outbox, gap fill, resume); the base for the TUI and bots. |
 | `internal/store` | The `Store` interface; `storetest` is the conformance suite every implementation passes. |
 | `internal/store/sqlite` | Default store (decision 0004): embedded migrations, single writer, read pool. |
 | `protocol/` | Protocol Buffers schema (`litecom/v1`) and the delivery rules in its README (decision 0005). |
@@ -73,7 +77,11 @@ More in [docs/development.md](./docs/development.md).
   push) is an optional extension that degrades cleanly when offline.
 - **Delivery guarantees are non-negotiable.** Changes to the message pipeline, sequencing, resume
   or the webhook outbox need a test that proves no loss, duplication or reordering, including
-  under injected faults.
+  under injected faults. `internal/harness` is that test; run it with several seeds
+  (`go test ./internal/harness -args -seed=N`) when touching those paths.
+- **Every event-producing change goes through the sequencer** (`chat.Service.inSequence`), and
+  membership or channel changes are applied in the same store transaction as their event
+  (`store.NewEvent.Change`).
 - **Measure, don't guess.** Changes on a hot path (fan-out, persistence, serialisation) state their
   effect, with a Go benchmark where practical.
 - **Storage behind interfaces.** Every `Store` implementation passes the shared conformance suite.

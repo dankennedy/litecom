@@ -40,8 +40,10 @@
   slow client from stalling everyone, and it is safe because the client resumes from its last
   `pos` and loses nothing.
 - WebSocket pings every 30 seconds; two missed pongs close the connection.
-- Limits: 64 KiB per frame, message text up to 16 KiB (Q-27, 2026-12-10), sends rate limited per connection
-  (token bucket, 10 per second, burst 20) with `ERROR_CODE_RATE_LIMITED`.
+- Limits: 64 KiB per frame, message text up to 16 KiB (Q-27, 2026-12-10), sends paced per
+  connection (token bucket, 10 per second, burst 20). Sends over the rate wait rather than being
+  rejected: rejecting one and accepting the next let a client's messages overtake each other on
+  retry, which the harness caught (§12).
 
 ## 3. The sequencer: append, ack and fan-out in one order
 
@@ -151,3 +153,22 @@ and an event lookup by `(channel, seq)` for edit and delete validation.
 
 Q-12 (decision 0008), Q-21 (0009), Q-22, Q-25 and Q-26 (0010) and Q-27 were answered on
 2026-12-10. The only phase 1 outbound dependency is optional SMTP for invite emails.
+
+## 12. Outcome (2026-12-10)
+
+- The harness (`internal/harness`) runs 20 clients posting, editing and deleting across 3 public
+  channels and 20 direct channels (about 510 sends) while a proxy cuts connections every ~60 ms,
+  every connection is cut after 3% of commits (lost acks), and the server restarts twice. Every
+  send is stored exactly once and every client's log equals the server's. 20 of 20 seeds pass,
+  and it is clean under `-race`.
+- A mutation check (server de-duplication disabled) makes it fail, so it detects what it claims to.
+- It found two real bugs, both fixed before merge:
+  1. Retrying a delete or edit whose ack was lost failed validation (the target was already
+     deleted) instead of returning the original ack. The server now checks for a stored event
+     with the same `client_msg_id` before validating.
+  2. Rate-limit rejections let later sends overtake earlier ones. Sends are now paced, and the
+     client never sends past a send waiting to retry.
+- Fan-out to a 100-member channel: 15 µs (binary only) and 45 µs (half the clients on JSON),
+  against the 1 ms target.
+- Replay batches now carry the Hello's `request_id` and always end with a `more = false` batch, so
+  clients know when the replay ends.
