@@ -18,7 +18,9 @@ Distil the session; never paste raw transcripts, credentials or real data.
   message vanished between its ack and its event; the test setup's timer held Vitest open for 10 s.
 - **PR #11 (3c):** the screens. A manual Chrome run found the composer unfocused on open and hover
   actions clipped in the thread panel; both fixed.
-- **Next:** 3d, passkeys and admin integrations pages.
+- **PR #12 (3d):** passkeys (tested with a software authenticator) and the admin integrations
+  dialog. Neither has been tried in a real browser with a real authenticator.
+- **Next:** the owner tries passkeys over HTTPS; then plans for mobile, TUI, desktop or v1.
 
 ## 2026-12-10 (evening): Phase 2 built and merged
 
