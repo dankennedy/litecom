@@ -218,6 +218,7 @@ Pion. The Go client library gains the signalling frames in 6a so bots and tests 
 ## 10. Sequence
 
 Each PR merges on its own with CI green; calls stay hidden in the web client until 6c.
+Progress: 6a merged in PR #23 (2026-12-10).
 
 | PR | Content |
 |---|---|

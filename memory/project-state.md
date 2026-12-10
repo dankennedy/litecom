@@ -34,8 +34,10 @@ dates.
   the web core is tested against a real `litecomd` in CI.
 - **Measured:** image 17.6 MB; idle memory 6.9 MiB; web bundle 212 KiB gzipped (budget 250, decision
   0014): sign-in screen about 35 KiB, chat screen with the editor 178 KiB loaded separately.
-- **Decided:** 0001 to 0014. Other clients (mobile, TUI, desktop) are parked at the owner's request
-  (2026-12-10).
+- **Decided:** 0001 to 0015. Other clients (mobile, TUI, desktop) are parked at the owner's request
+  (2026-12-10) until calls are done.
+- **Calls ([plan 006](../plans/006-voice-and-video-calls.md), decision 0015):** 6a merged
+  (PR #23, 2026-12-10): signalling, ringing, history and restart handling, no media. Next 6b.
 
 ## Branches
 
@@ -43,9 +45,11 @@ dates.
 
 ## Next
 
-1. Owner: try passkeys with a real authenticator (needs HTTPS and a domain) and the integrations
+1. **Calls 6b:** Pion SFU in `internal/rtc` with audio forwarding, UDP mux on the HTTP port
+   number, ICE-TCP fallback, advertised addresses, measurements against decision 0007.
+2. Owner: try passkeys with a real authenticator (needs HTTPS and a domain) and the integrations
    dialog in a browser; neither has been checked by hand.
-2. **v1 complete** per [plan 005](../plans/005-v1-features.md) (PRs #14 to #19, 2026-12-11):
+3. **v1 complete** per [plan 005](../plans/005-v1-features.md) (PRs #14 to #19, 2026-12-11):
    typing, custom status, also-in-channel, files, search, pins, thread follow and unread, bot
    accounts, `response_url`, retention. Checked in a browser 2026-12-10 (PR #20 fixed what that
    found and added the default `#general`). Not yet tried: passkeys with a real authenticator. Mobile, TUI and desktop clients are parked. Remaining "later"

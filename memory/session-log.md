@@ -6,6 +6,26 @@ Distil the session; never paste raw transcripts, credentials or real data.
 
 > New machine: clone, then follow `memory/project-state.md` → "▶ Start here".
 
+## 2026-12-10 (evening): Calls plan and signalling (6a)
+
+- **Owner:** voice and video calls before any other client. Plan 006 written; owner took the
+  defaults for Q-70 (every call through an SFU in `litecomd` on Pion), Q-72 (DMs ring, channels
+  do not), Q-75 (call history as events, missed call counts as a mention) and Q-77 (any member
+  may start a call): decision 0015.
+- **PR #23 (6a), merged:** `calls.proto`, call lifecycle in `internal/chat/calls.go` (one call
+  per channel and per user, 30 s ring, 30 s reconnect grace, moves between devices), an
+  `active_calls` table changed with its event so stops and crashes end calls as server restarts,
+  Go client call API with automatic rejoin, calls in the harness workload,
+  `LITECOM_CALLS` and `LITECOM_CALL_MAX_PARTICIPANTS`. No media yet; web unchanged.
+- **Choices beyond the plan** (owner told, not yet confirmed): a caller hanging up before an
+  answer is a missed call; in a group DM a decline only stops that person's ring (all declining
+  ends it as declined); group DM calls survive the caller leaving; a crash-ended call has no
+  participants and duration 0.
+- **Gotcha:** Python on this machine writes CRLF in text mode and some working-tree files are
+  CRLF, so string replaces silently missed twice; assert on every replace and write with
+  `newline='\n'`.
+- **Next:** 6b, the Pion SFU with audio forwarding (`internal/rtc`), ports and measurements.
+
 ## 2026-12-11: v1 plan, typing and status, files
 
 - **Owner:** continue with v1; plan 005 written (Q-60 to Q-65 on defaults).
