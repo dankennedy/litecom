@@ -47,7 +47,9 @@ type participant struct {
 	video        bool
 	screen       bool
 	reconnecting bool
-	grace        *time.Timer
+	// media is whether the participant's media session with the relay is connected.
+	media bool
+	grace *time.Timer
 }
 
 type callRegistry struct {
@@ -80,7 +82,7 @@ func (cl *call) state(ended bool) *litecomv1.CallState {
 	for _, p := range ps {
 		st.Participants = append(st.Participants, &litecomv1.CallParticipant{
 			UserId: p.userID, JoinedUnixMs: p.joined.UnixMilli(),
-			Audio: p.audio, Video: p.video, Screen: p.screen, Reconnecting: p.reconnecting,
+			Audio: p.audio, Video: p.video, Screen: p.screen, Reconnecting: p.reconnecting, Media: p.media,
 		})
 	}
 	return st
@@ -221,10 +223,28 @@ func (s *Service) joinCallLocked(ctx context.Context, c *conn, requestID uint64,
 			return err
 		}
 	}
+	if s.joinLocked(c, requestID, u, cl) {
+		// The call moved from another live connection, whose media session goes with it; the
+		// new connection starts its own. A connection that dropped keeps its media session,
+		// which may still be flowing.
+		s.mediaLeave(cl.info.GetId(), u.ID)
+	}
+	return nil
+}
+
+// joinLocked updates the call for joinCallLocked under callsMu and reports whether the call
+// moved from another live connection.
+func (s *Service) joinLocked(c *conn, requestID uint64, u store.User, cl *call) (moved bool) {
 	s.calls.mu.Lock()
 	defer s.calls.mu.Unlock()
 	if p := cl.participants[u.ID]; p != nil {
 		if p.conn != c {
+			select {
+			case <-p.conn.closed:
+			default:
+				moved = true
+				p.media = false
+			}
 			p.conn.enqueue(outbound{frame: newFrame(callLeftFrame(cl.info.GetId(), litecomv1.CallLeftReason_CALL_LEFT_REASON_MOVED))})
 			p.conn = c
 		}
@@ -244,7 +264,7 @@ func (s *Service) joinCallLocked(ctx context.Context, c *conn, requestID uint64,
 	}
 	c.reply(requestID, callStateFrame(cl.state(false)))
 	s.pushCallState(cl, false, c)
-	return nil
+	return moved
 }
 
 func (s *Service) leaveCall(ctx context.Context, c *conn, requestID uint64, u store.User, req *litecomv1.LeaveCall) error {
@@ -289,6 +309,7 @@ func (s *Service) removeParticipant(ctx context.Context, cl *call, userID int64,
 		s.pushCallState(cl, false, nil)
 	}
 	s.calls.mu.Unlock()
+	s.mediaLeave(cl.info.GetId(), userID)
 	if !ending {
 		return nil
 	}
@@ -320,6 +341,10 @@ func (s *Service) endCall(ctx context.Context, cl *call, reason litecomv1.CallEn
 		s.log.Error("could not store the end of a call", "call", cl.info.GetId(), "error", err)
 	} else {
 		s.hub.publish(ev)
+	}
+
+	if s.cfg.Media != nil {
+		s.cfg.Media.End(cl.info.GetId())
 	}
 
 	s.calls.mu.Lock()

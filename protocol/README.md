@@ -203,8 +203,8 @@ There is no raw HTML and no inline images; images come as attachments.
 
 ## Calls
 
-Voice and video calls (decision 0015, plan 006). `calls.proto` holds the messages. Media will
-flow over WebRTC to the server; until then these frames carry only call signalling and state.
+Voice and video calls (decision 0015, plan 006). `calls.proto` holds the messages. Media flows
+over WebRTC between each participant and the server, which forwards it to the others.
 
 - **One call per channel.** A call belongs to a channel; `StartCall` in a channel with an active
   call joins it instead, so two people starting a call at once end up in the same one. Only
@@ -234,6 +234,29 @@ flow over WebRTC to the server; until then these frames carry only call signalli
 - `CallLeft` tells a connection it is no longer in a call (moved, timed out, left the channel,
   the call ended, or the user left from another device); it is not sent in reply to the
   connection's own `LeaveCall`. `StartCall`, `JoinCall` and `DeclineCall` share the send rate.
+
+### Media
+
+- A participant that wants media sends `RtcSignal` with `connect` from the connection holding
+  its place in the call (others get `ERROR_CODE_INVALID`). Clients without media, such as bots,
+  never send it and cost the server nothing. `connect` again replaces the session, for example
+  after a page reload or a failed connection.
+- **The server makes every offer; the client only answers.** It sends a new offer whenever the
+  tracks change (someone starts or stops sending), and waits for the answer to the previous one
+  first, so offers never cross. The server is ICE-lite and lists all of its candidates in its
+  offers; clients may trickle theirs as `candidate`, which the server accepts but does not need.
+  No STUN or TURN server is involved.
+- **Tracks:** the client sends its microphone on the offer's audio section. Each forwarded track
+  is in a stream named `u<user id>`, with track id `mic`, so clients know whose it is. Audio is
+  Opus; clients should send the `ssrc-audio-level` header extension, from which the server finds
+  active speakers without decoding audio and pushes `ActiveSpeakers` to the call's participants.
+- `CallParticipant.media` is true while that participant's media session is connected. If a
+  session fails, the server sends `closed` and the client may `connect` again.
+- A dropped WebSocket does not end a media session: after reconnecting and sending `JoinCall`,
+  a client whose peer connection is still up carries on without `connect`. Moving the call to
+  another connection with `JoinCall` while the old one is still open ends the old session.
+- Media ports: UDP on `LITECOM_RTC_UDP_PORT` (by default the HTTP port's number) and the
+  ICE-over-TCP fallback on `LITECOM_RTC_TCP_PORT` (default 8081).
 
 ## Versioning
 

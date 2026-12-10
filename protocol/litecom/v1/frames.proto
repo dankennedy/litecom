@@ -44,6 +44,7 @@ message ClientFrame {
     LeaveCall leave_call = 38;
     DeclineCall decline_call = 39;
     SetCallMedia set_call_media = 40;
+    RtcSignal rtc_signal = 41;
   }
 }
 
@@ -84,6 +85,8 @@ message ServerFrame {
     CallRinging call_ringing = 31;
     CallRingStopped call_ring_stopped = 32;
     CallLeft call_left = 33;
+    RtcSignal rtc_signal = 34;
+    ActiveSpeakers active_speakers = 35;
   }
 }
 

@@ -218,7 +218,24 @@ Pion. The Go client library gains the signalling frames in 6a so bots and tests 
 ## 10. Sequence
 
 Each PR merges on its own with CI green; calls stay hidden in the web client until 6c.
-Progress: 6a merged in PR #23 (2026-12-10).
+Progress: 6a merged in PR #23 (2026-12-10). 6b on `feat/calls-sfu-audio`.
+
+**6b deviations and findings (2026-12-10):**
+
+- Signalling is simpler than §4: the server makes every offer and the client only answers, so
+  there is no glare to resolve; and a client asks for media with `RtcSignal{connect}`, so
+  clients without media (bots, the Go library) never cost a peer connection. ICE restart on a
+  network change becomes "connect again" until 6e.
+- When `LITECOM_RTC_PUBLIC_IPS` is set, only the address families it covers are offered (the
+  media sockets are bound to those families), so an IPv4-only setting no longer leaks the
+  host's IPv6 interface addresses.
+- The public-address rewrite and ICE over TCP were tested only on loopback; a container behind
+  Docker's NAT is untested.
+- Measured: binary 17.9 to 23.0 MB, image 17.6 to 25.2 MB, idle memory 6.9 to 8.4 MiB (all
+  within decision 0007). `BenchmarkAudioFanOut24`: 230 µs per packet delivered to 24 listeners
+  with the clients in the same process (an upper bound on the relay's share), about 100,000
+  packet deliveries a second on the development machine; per-participant cost on 1 vCPU is
+  measured with video in 6d.
 
 | PR | Content |
 |---|---|

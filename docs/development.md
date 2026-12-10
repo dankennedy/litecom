@@ -72,10 +72,19 @@ for s in $(seq 1 20); do go test -count=1 ./internal/harness -args -seed=$s || b
 
 ```sh
 docker build -t litecom:dev --build-arg VERSION=dev .
-docker run -p 8080:8080 -v litecom-data:/data litecom:dev
+docker run -p 8080:8080 -p 8080:8080/udp -p 8081:8081 \
+  -e LITECOM_RTC_PUBLIC_IPS=192.0.2.10 -v litecom-data:/data litecom:dev
 ```
 
 The image is distroless with no shell; `litecomd healthcheck` is its health check.
+
+Calls send their media to the server on UDP (by default the HTTP port's number, so `8080/udp`)
+with TCP `8081` as the fallback for networks that block UDP. Both must be reachable from
+clients, and in a container or behind NAT `LITECOM_RTC_PUBLIC_IPS` must name the address
+clients reach the host on (`192.0.2.10` above stands for the host's LAN address); otherwise the
+server offers its own interface addresses, which clients outside the container cannot reach.
+`LITECOM_CALLS=off` turns calls off. If the media ports cannot be opened, the server logs why
+and runs with calls off. Browsers allow the microphone and camera only on HTTPS or `localhost`.
 
 ## Storage
 

@@ -24,6 +24,14 @@
 //	LITECOM_CALLS       "off" turns voice and video calls off (default on)
 //	LITECOM_CALL_MAX_PARTICIPANTS
 //	                    most people in one call (default 25)
+//	LITECOM_RTC_UDP_PORT
+//	                    UDP port for call media (default: the number of the HTTP port)
+//	LITECOM_RTC_TCP_PORT
+//	                    TCP port for call media on networks that block UDP (default 8081;
+//	                    "off" for none)
+//	LITECOM_RTC_PUBLIC_IPS
+//	                    comma-separated addresses clients should send call media to, for a
+//	                    server behind NAT or in a container (default: the interface addresses)
 //
 // "litecomd healthcheck" probes a running server's /healthz and exits non-zero on failure; the
 // container image uses it because the image has no shell or curl.
@@ -49,6 +57,7 @@ import (
 	"github.com/dankennedy/litecom/internal/chat"
 	"github.com/dankennedy/litecom/internal/mail"
 	"github.com/dankennedy/litecom/internal/passkey"
+	"github.com/dankennedy/litecom/internal/rtc"
 	"github.com/dankennedy/litecom/internal/server"
 	"github.com/dankennedy/litecom/internal/store/sqlite"
 )
@@ -108,10 +117,15 @@ func run(log *slog.Logger, addr, dataDir string) error {
 		return err
 	}
 
+	media := startMedia(log, addr)
 	chatService, err := chat.New(ctx, st, authService, chat.Config{Blobs: blobs, Version: server.Version, Log: log, PublicURL: publicURL, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY"), DefaultRetentionDays: atoiOr(os.Getenv("LITECOM_RETENTION_DAYS"), 0), DefaultChannel: envOr("LITECOM_DEFAULT_CHANNEL", "general"),
-		CallsDisabled: strings.EqualFold(os.Getenv("LITECOM_CALLS"), "off"), MaxCallParticipants: atoiOr(os.Getenv("LITECOM_CALL_MAX_PARTICIPANTS"), 0)})
+		CallsDisabled: media == nil, MaxCallParticipants: atoiOr(os.Getenv("LITECOM_CALL_MAX_PARTICIPANTS"), 0), Media: mediaServer(media)})
 	if err != nil {
 		return err
+	}
+	if media != nil {
+		media.SetSink(chatService.MediaEvents())
+		defer media.Close()
 	}
 
 	passkeys, err := passkey.New(st, authService, publicURL)
@@ -198,4 +212,47 @@ func env(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// startMedia opens the call media relay, or returns nil with calls off: when an admin turned
+// them off, or when the media ports cannot be opened (chat keeps working without calls).
+func startMedia(log *slog.Logger, addr string) *rtc.SFU {
+	if strings.EqualFold(os.Getenv("LITECOM_CALLS"), "off") {
+		log.Info("calls are off (LITECOM_CALLS=off)")
+		return nil
+	}
+	_, httpPort, _ := net.SplitHostPort(addr)
+	cfg := rtc.Config{UDPPort: atoiOr(envOr("LITECOM_RTC_UDP_PORT", httpPort), 8080), TCPPort: 8081, Log: log}
+	if v := os.Getenv("LITECOM_RTC_TCP_PORT"); strings.EqualFold(v, "off") {
+		cfg.TCPPort = -1
+	} else if v != "" {
+		cfg.TCPPort = atoiOr(v, 8081)
+	}
+	for _, ip := range strings.Split(os.Getenv("LITECOM_RTC_PUBLIC_IPS"), ",") {
+		if ip = strings.TrimSpace(ip); ip != "" {
+			cfg.PublicIPs = append(cfg.PublicIPs, ip)
+		}
+	}
+	sfu, err := rtc.New(cfg)
+	if err != nil {
+		log.Error("calls are off: the media relay could not start", "error", err)
+		return nil
+	}
+	attrs := []any{"udp", sfu.UDPAddr().String(), "tcp", "off", "public_ips", cfg.PublicIPs}
+	if a := sfu.TCPAddr(); a != nil {
+		attrs[3] = a.String()
+	}
+	if len(cfg.PublicIPs) == 0 {
+		attrs = append(attrs, "note", "clients are offered this machine's interface addresses; set LITECOM_RTC_PUBLIC_IPS behind NAT or in a container")
+	}
+	log.Info("call media relay started", attrs...)
+	return sfu
+}
+
+// mediaServer avoids handing chat a typed nil, which would not compare equal to nil.
+func mediaServer(sfu *rtc.SFU) chat.MediaServer {
+	if sfu == nil {
+		return nil
+	}
+	return sfu
 }

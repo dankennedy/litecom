@@ -201,6 +201,55 @@ func (CallLeftReason) EnumDescriptor() ([]byte, []int) {
 	return file_litecom_v1_calls_proto_rawDescGZIP(), []int{2}
 }
 
+type RtcDescriptionType int32
+
+const (
+	RtcDescriptionType_RTC_DESCRIPTION_TYPE_UNSPECIFIED RtcDescriptionType = 0
+	RtcDescriptionType_RTC_DESCRIPTION_TYPE_OFFER       RtcDescriptionType = 1
+	RtcDescriptionType_RTC_DESCRIPTION_TYPE_ANSWER      RtcDescriptionType = 2
+)
+
+// Enum value maps for RtcDescriptionType.
+var (
+	RtcDescriptionType_name = map[int32]string{
+		0: "RTC_DESCRIPTION_TYPE_UNSPECIFIED",
+		1: "RTC_DESCRIPTION_TYPE_OFFER",
+		2: "RTC_DESCRIPTION_TYPE_ANSWER",
+	}
+	RtcDescriptionType_value = map[string]int32{
+		"RTC_DESCRIPTION_TYPE_UNSPECIFIED": 0,
+		"RTC_DESCRIPTION_TYPE_OFFER":       1,
+		"RTC_DESCRIPTION_TYPE_ANSWER":      2,
+	}
+)
+
+func (x RtcDescriptionType) Enum() *RtcDescriptionType {
+	p := new(RtcDescriptionType)
+	*p = x
+	return p
+}
+
+func (x RtcDescriptionType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RtcDescriptionType) Descriptor() protoreflect.EnumDescriptor {
+	return file_litecom_v1_calls_proto_enumTypes[3].Descriptor()
+}
+
+func (RtcDescriptionType) Type() protoreflect.EnumType {
+	return &file_litecom_v1_calls_proto_enumTypes[3]
+}
+
+func (x RtcDescriptionType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RtcDescriptionType.Descriptor instead.
+func (RtcDescriptionType) EnumDescriptor() ([]byte, []int) {
+	return file_litecom_v1_calls_proto_rawDescGZIP(), []int{3}
+}
+
 type Call struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Server-assigned, unique across restarts.
@@ -298,7 +347,9 @@ type CallParticipant struct {
 	Screen bool `protobuf:"varint,5,opt,name=screen,proto3" json:"screen,omitempty"`
 	// The participant's connection dropped; they stay in the call for a grace period while their
 	// client reconnects and rejoins.
-	Reconnecting  bool `protobuf:"varint,6,opt,name=reconnecting,proto3" json:"reconnecting,omitempty"`
+	Reconnecting bool `protobuf:"varint,6,opt,name=reconnecting,proto3" json:"reconnecting,omitempty"`
+	// The participant's media session with the server is connected.
+	Media         bool `protobuf:"varint,7,opt,name=media,proto3" json:"media,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -371,6 +422,13 @@ func (x *CallParticipant) GetScreen() bool {
 func (x *CallParticipant) GetReconnecting() bool {
 	if x != nil {
 		return x.Reconnecting
+	}
+	return false
+}
+
+func (x *CallParticipant) GetMedia() bool {
+	if x != nil {
+		return x.Media
 	}
 	return false
 }
@@ -991,6 +1049,393 @@ func (x *CallLeft) GetReason() CallLeftReason {
 	return CallLeftReason_CALL_LEFT_REASON_UNSPECIFIED
 }
 
+// WebRTC signalling between a participant's client and the server's media relay. Only the
+// connection holding the user's place in the call may send it. The server makes every offer and
+// the client answers, so offers never cross.
+type RtcSignal struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	CallId string                 `protobuf:"bytes,1,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	// Types that are valid to be assigned to Kind:
+	//
+	//	*RtcSignal_Connect
+	//	*RtcSignal_Description
+	//	*RtcSignal_Candidate
+	//	*RtcSignal_Closed
+	Kind          isRtcSignal_Kind `protobuf_oneof:"kind"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RtcSignal) Reset() {
+	*x = RtcSignal{}
+	mi := &file_litecom_v1_calls_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RtcSignal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RtcSignal) ProtoMessage() {}
+
+func (x *RtcSignal) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_calls_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RtcSignal.ProtoReflect.Descriptor instead.
+func (*RtcSignal) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_calls_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RtcSignal) GetCallId() string {
+	if x != nil {
+		return x.CallId
+	}
+	return ""
+}
+
+func (x *RtcSignal) GetKind() isRtcSignal_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return nil
+}
+
+func (x *RtcSignal) GetConnect() *RtcConnect {
+	if x != nil {
+		if x, ok := x.Kind.(*RtcSignal_Connect); ok {
+			return x.Connect
+		}
+	}
+	return nil
+}
+
+func (x *RtcSignal) GetDescription() *RtcDescription {
+	if x != nil {
+		if x, ok := x.Kind.(*RtcSignal_Description); ok {
+			return x.Description
+		}
+	}
+	return nil
+}
+
+func (x *RtcSignal) GetCandidate() *RtcCandidate {
+	if x != nil {
+		if x, ok := x.Kind.(*RtcSignal_Candidate); ok {
+			return x.Candidate
+		}
+	}
+	return nil
+}
+
+func (x *RtcSignal) GetClosed() *RtcClosed {
+	if x != nil {
+		if x, ok := x.Kind.(*RtcSignal_Closed); ok {
+			return x.Closed
+		}
+	}
+	return nil
+}
+
+type isRtcSignal_Kind interface {
+	isRtcSignal_Kind()
+}
+
+type RtcSignal_Connect struct {
+	// Client: start a media session for the call, replacing any the user already has. The server
+	// replies with an offer.
+	Connect *RtcConnect `protobuf:"bytes,2,opt,name=connect,proto3,oneof"`
+}
+
+type RtcSignal_Description struct {
+	// Server: an offer, sent again whenever the tracks to send or receive change. Client: the
+	// answer to the latest offer.
+	Description *RtcDescription `protobuf:"bytes,3,opt,name=description,proto3,oneof"`
+}
+
+type RtcSignal_Candidate struct {
+	// Client: a trickled ICE candidate. The server puts all of its own in its offers.
+	Candidate *RtcCandidate `protobuf:"bytes,4,opt,name=candidate,proto3,oneof"`
+}
+
+type RtcSignal_Closed struct {
+	// Server: the media session ended (it failed, or the user left the call); the client may send
+	// connect again while still in the call.
+	Closed *RtcClosed `protobuf:"bytes,5,opt,name=closed,proto3,oneof"`
+}
+
+func (*RtcSignal_Connect) isRtcSignal_Kind() {}
+
+func (*RtcSignal_Description) isRtcSignal_Kind() {}
+
+func (*RtcSignal_Candidate) isRtcSignal_Kind() {}
+
+func (*RtcSignal_Closed) isRtcSignal_Kind() {}
+
+type RtcConnect struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RtcConnect) Reset() {
+	*x = RtcConnect{}
+	mi := &file_litecom_v1_calls_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RtcConnect) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RtcConnect) ProtoMessage() {}
+
+func (x *RtcConnect) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_calls_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RtcConnect.ProtoReflect.Descriptor instead.
+func (*RtcConnect) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_calls_proto_rawDescGZIP(), []int{14}
+}
+
+type RtcDescription struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          RtcDescriptionType     `protobuf:"varint,1,opt,name=type,proto3,enum=litecom.v1.RtcDescriptionType" json:"type,omitempty"`
+	Sdp           string                 `protobuf:"bytes,2,opt,name=sdp,proto3" json:"sdp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RtcDescription) Reset() {
+	*x = RtcDescription{}
+	mi := &file_litecom_v1_calls_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RtcDescription) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RtcDescription) ProtoMessage() {}
+
+func (x *RtcDescription) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_calls_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RtcDescription.ProtoReflect.Descriptor instead.
+func (*RtcDescription) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_calls_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *RtcDescription) GetType() RtcDescriptionType {
+	if x != nil {
+		return x.Type
+	}
+	return RtcDescriptionType_RTC_DESCRIPTION_TYPE_UNSPECIFIED
+}
+
+func (x *RtcDescription) GetSdp() string {
+	if x != nil {
+		return x.Sdp
+	}
+	return ""
+}
+
+// The fields of a browser's RTCIceCandidateInit.
+type RtcCandidate struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Candidate        string                 `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	SdpMid           string                 `protobuf:"bytes,2,opt,name=sdp_mid,json=sdpMid,proto3" json:"sdp_mid,omitempty"`
+	SdpMlineIndex    uint32                 `protobuf:"varint,3,opt,name=sdp_mline_index,json=sdpMlineIndex,proto3" json:"sdp_mline_index,omitempty"`
+	UsernameFragment string                 `protobuf:"bytes,4,opt,name=username_fragment,json=usernameFragment,proto3" json:"username_fragment,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RtcCandidate) Reset() {
+	*x = RtcCandidate{}
+	mi := &file_litecom_v1_calls_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RtcCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RtcCandidate) ProtoMessage() {}
+
+func (x *RtcCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_calls_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RtcCandidate.ProtoReflect.Descriptor instead.
+func (*RtcCandidate) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_calls_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *RtcCandidate) GetCandidate() string {
+	if x != nil {
+		return x.Candidate
+	}
+	return ""
+}
+
+func (x *RtcCandidate) GetSdpMid() string {
+	if x != nil {
+		return x.SdpMid
+	}
+	return ""
+}
+
+func (x *RtcCandidate) GetSdpMlineIndex() uint32 {
+	if x != nil {
+		return x.SdpMlineIndex
+	}
+	return 0
+}
+
+func (x *RtcCandidate) GetUsernameFragment() string {
+	if x != nil {
+		return x.UsernameFragment
+	}
+	return ""
+}
+
+type RtcClosed struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reason        string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RtcClosed) Reset() {
+	*x = RtcClosed{}
+	mi := &file_litecom_v1_calls_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RtcClosed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RtcClosed) ProtoMessage() {}
+
+func (x *RtcClosed) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_calls_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RtcClosed.ProtoReflect.Descriptor instead.
+func (*RtcClosed) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_calls_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *RtcClosed) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+// Who is speaking in a call, loudest first; pushed to its participants when it changes, at most
+// four times a second. Empty when nobody is.
+type ActiveSpeakers struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CallId        string                 `protobuf:"bytes,1,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	UserIds       []int64                `protobuf:"varint,2,rep,packed,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActiveSpeakers) Reset() {
+	*x = ActiveSpeakers{}
+	mi := &file_litecom_v1_calls_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActiveSpeakers) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActiveSpeakers) ProtoMessage() {}
+
+func (x *ActiveSpeakers) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_calls_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActiveSpeakers.ProtoReflect.Descriptor instead.
+func (*ActiveSpeakers) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_calls_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ActiveSpeakers) GetCallId() string {
+	if x != nil {
+		return x.CallId
+	}
+	return ""
+}
+
+func (x *ActiveSpeakers) GetUserIds() []int64 {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
 var File_litecom_v1_calls_proto protoreflect.FileDescriptor
 
 const file_litecom_v1_calls_proto_rawDesc = "" +
@@ -1006,14 +1451,15 @@ const file_litecom_v1_calls_proto_rawDesc = "" +
 	"\n" +
 	"started_by\x18\x04 \x01(\x03R\tstartedBy\x12&\n" +
 	"\x0fstarted_unix_ms\x18\x05 \x01(\x03R\rstartedUnixMs\x12\x14\n" +
-	"\x05video\x18\x06 \x01(\bR\x05video\"\xb8\x01\n" +
+	"\x05video\x18\x06 \x01(\bR\x05video\"\xce\x01\n" +
 	"\x0fCallParticipant\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12$\n" +
 	"\x0ejoined_unix_ms\x18\x02 \x01(\x03R\fjoinedUnixMs\x12\x14\n" +
 	"\x05audio\x18\x03 \x01(\bR\x05audio\x12\x14\n" +
 	"\x05video\x18\x04 \x01(\bR\x05video\x12\x16\n" +
 	"\x06screen\x18\x05 \x01(\bR\x06screen\x12\"\n" +
-	"\freconnecting\x18\x06 \x01(\bR\freconnecting\"<\n" +
+	"\freconnecting\x18\x06 \x01(\bR\freconnecting\x12\x14\n" +
+	"\x05media\x18\a \x01(\bR\x05media\"<\n" +
 	"\vCallStarted\x12\x17\n" +
 	"\acall_id\x18\x01 \x01(\tR\x06callId\x12\x14\n" +
 	"\x05video\x18\x02 \x01(\bR\x05video\"\xc2\x01\n" +
@@ -1052,7 +1498,29 @@ const file_litecom_v1_calls_proto_rawDesc = "" +
 	"\x06reason\x18\x02 \x01(\x0e2\x1e.litecom.v1.CallRingStopReasonR\x06reason\"W\n" +
 	"\bCallLeft\x12\x17\n" +
 	"\acall_id\x18\x01 \x01(\tR\x06callId\x122\n" +
-	"\x06reason\x18\x02 \x01(\x0e2\x1a.litecom.v1.CallLeftReasonR\x06reason*\xa9\x01\n" +
+	"\x06reason\x18\x02 \x01(\x0e2\x1a.litecom.v1.CallLeftReasonR\x06reason\"\x8b\x02\n" +
+	"\tRtcSignal\x12\x17\n" +
+	"\acall_id\x18\x01 \x01(\tR\x06callId\x122\n" +
+	"\aconnect\x18\x02 \x01(\v2\x16.litecom.v1.RtcConnectH\x00R\aconnect\x12>\n" +
+	"\vdescription\x18\x03 \x01(\v2\x1a.litecom.v1.RtcDescriptionH\x00R\vdescription\x128\n" +
+	"\tcandidate\x18\x04 \x01(\v2\x18.litecom.v1.RtcCandidateH\x00R\tcandidate\x12/\n" +
+	"\x06closed\x18\x05 \x01(\v2\x15.litecom.v1.RtcClosedH\x00R\x06closedB\x06\n" +
+	"\x04kind\"\f\n" +
+	"\n" +
+	"RtcConnect\"V\n" +
+	"\x0eRtcDescription\x122\n" +
+	"\x04type\x18\x01 \x01(\x0e2\x1e.litecom.v1.RtcDescriptionTypeR\x04type\x12\x10\n" +
+	"\x03sdp\x18\x02 \x01(\tR\x03sdp\"\x9a\x01\n" +
+	"\fRtcCandidate\x12\x1c\n" +
+	"\tcandidate\x18\x01 \x01(\tR\tcandidate\x12\x17\n" +
+	"\asdp_mid\x18\x02 \x01(\tR\x06sdpMid\x12&\n" +
+	"\x0fsdp_mline_index\x18\x03 \x01(\rR\rsdpMlineIndex\x12+\n" +
+	"\x11username_fragment\x18\x04 \x01(\tR\x10usernameFragment\"#\n" +
+	"\tRtcClosed\x12\x16\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\"D\n" +
+	"\x0eActiveSpeakers\x12\x17\n" +
+	"\acall_id\x18\x01 \x01(\tR\x06callId\x12\x19\n" +
+	"\buser_ids\x18\x02 \x03(\x03R\auserIds*\xa9\x01\n" +
 	"\rCallEndReason\x12\x1f\n" +
 	"\x1bCALL_END_REASON_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CALL_END_REASON_ENDED\x10\x01\x12\x1a\n" +
@@ -1071,7 +1539,11 @@ const file_litecom_v1_calls_proto_rawDesc = "" +
 	"\x1aCALL_LEFT_REASON_TIMED_OUT\x10\x02\x12!\n" +
 	"\x1dCALL_LEFT_REASON_LEFT_CHANNEL\x10\x03\x12\x1a\n" +
 	"\x16CALL_LEFT_REASON_ENDED\x10\x04\x12\x19\n" +
-	"\x15CALL_LEFT_REASON_LEFT\x10\x05B\x9d\x01\n" +
+	"\x15CALL_LEFT_REASON_LEFT\x10\x05*{\n" +
+	"\x12RtcDescriptionType\x12$\n" +
+	" RTC_DESCRIPTION_TYPE_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aRTC_DESCRIPTION_TYPE_OFFER\x10\x01\x12\x1f\n" +
+	"\x1bRTC_DESCRIPTION_TYPE_ANSWER\x10\x02B\x9d\x01\n" +
 	"\x0ecom.litecom.v1B\n" +
 	"CallsProtoP\x01Z6github.com/dankennedy/litecom/gen/litecom/v1;litecomv1\xa2\x02\x03LXX\xaa\x02\n" +
 	"Litecom.V1\xca\x02\n" +
@@ -1089,38 +1561,50 @@ func file_litecom_v1_calls_proto_rawDescGZIP() []byte {
 	return file_litecom_v1_calls_proto_rawDescData
 }
 
-var file_litecom_v1_calls_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_litecom_v1_calls_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_litecom_v1_calls_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_litecom_v1_calls_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_litecom_v1_calls_proto_goTypes = []any{
 	(CallEndReason)(0),      // 0: litecom.v1.CallEndReason
 	(CallRingStopReason)(0), // 1: litecom.v1.CallRingStopReason
 	(CallLeftReason)(0),     // 2: litecom.v1.CallLeftReason
-	(*Call)(nil),            // 3: litecom.v1.Call
-	(*CallParticipant)(nil), // 4: litecom.v1.CallParticipant
-	(*CallStarted)(nil),     // 5: litecom.v1.CallStarted
-	(*CallEnded)(nil),       // 6: litecom.v1.CallEnded
-	(*StartCall)(nil),       // 7: litecom.v1.StartCall
-	(*JoinCall)(nil),        // 8: litecom.v1.JoinCall
-	(*LeaveCall)(nil),       // 9: litecom.v1.LeaveCall
-	(*DeclineCall)(nil),     // 10: litecom.v1.DeclineCall
-	(*SetCallMedia)(nil),    // 11: litecom.v1.SetCallMedia
-	(*CallState)(nil),       // 12: litecom.v1.CallState
-	(*CallRinging)(nil),     // 13: litecom.v1.CallRinging
-	(*CallRingStopped)(nil), // 14: litecom.v1.CallRingStopped
-	(*CallLeft)(nil),        // 15: litecom.v1.CallLeft
+	(RtcDescriptionType)(0), // 3: litecom.v1.RtcDescriptionType
+	(*Call)(nil),            // 4: litecom.v1.Call
+	(*CallParticipant)(nil), // 5: litecom.v1.CallParticipant
+	(*CallStarted)(nil),     // 6: litecom.v1.CallStarted
+	(*CallEnded)(nil),       // 7: litecom.v1.CallEnded
+	(*StartCall)(nil),       // 8: litecom.v1.StartCall
+	(*JoinCall)(nil),        // 9: litecom.v1.JoinCall
+	(*LeaveCall)(nil),       // 10: litecom.v1.LeaveCall
+	(*DeclineCall)(nil),     // 11: litecom.v1.DeclineCall
+	(*SetCallMedia)(nil),    // 12: litecom.v1.SetCallMedia
+	(*CallState)(nil),       // 13: litecom.v1.CallState
+	(*CallRinging)(nil),     // 14: litecom.v1.CallRinging
+	(*CallRingStopped)(nil), // 15: litecom.v1.CallRingStopped
+	(*CallLeft)(nil),        // 16: litecom.v1.CallLeft
+	(*RtcSignal)(nil),       // 17: litecom.v1.RtcSignal
+	(*RtcConnect)(nil),      // 18: litecom.v1.RtcConnect
+	(*RtcDescription)(nil),  // 19: litecom.v1.RtcDescription
+	(*RtcCandidate)(nil),    // 20: litecom.v1.RtcCandidate
+	(*RtcClosed)(nil),       // 21: litecom.v1.RtcClosed
+	(*ActiveSpeakers)(nil),  // 22: litecom.v1.ActiveSpeakers
 }
 var file_litecom_v1_calls_proto_depIdxs = []int32{
-	0, // 0: litecom.v1.CallEnded.reason:type_name -> litecom.v1.CallEndReason
-	3, // 1: litecom.v1.CallState.call:type_name -> litecom.v1.Call
-	4, // 2: litecom.v1.CallState.participants:type_name -> litecom.v1.CallParticipant
-	3, // 3: litecom.v1.CallRinging.call:type_name -> litecom.v1.Call
-	1, // 4: litecom.v1.CallRingStopped.reason:type_name -> litecom.v1.CallRingStopReason
-	2, // 5: litecom.v1.CallLeft.reason:type_name -> litecom.v1.CallLeftReason
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	0,  // 0: litecom.v1.CallEnded.reason:type_name -> litecom.v1.CallEndReason
+	4,  // 1: litecom.v1.CallState.call:type_name -> litecom.v1.Call
+	5,  // 2: litecom.v1.CallState.participants:type_name -> litecom.v1.CallParticipant
+	4,  // 3: litecom.v1.CallRinging.call:type_name -> litecom.v1.Call
+	1,  // 4: litecom.v1.CallRingStopped.reason:type_name -> litecom.v1.CallRingStopReason
+	2,  // 5: litecom.v1.CallLeft.reason:type_name -> litecom.v1.CallLeftReason
+	18, // 6: litecom.v1.RtcSignal.connect:type_name -> litecom.v1.RtcConnect
+	19, // 7: litecom.v1.RtcSignal.description:type_name -> litecom.v1.RtcDescription
+	20, // 8: litecom.v1.RtcSignal.candidate:type_name -> litecom.v1.RtcCandidate
+	21, // 9: litecom.v1.RtcSignal.closed:type_name -> litecom.v1.RtcClosed
+	3,  // 10: litecom.v1.RtcDescription.type:type_name -> litecom.v1.RtcDescriptionType
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_litecom_v1_calls_proto_init() }
@@ -1128,13 +1612,19 @@ func file_litecom_v1_calls_proto_init() {
 	if File_litecom_v1_calls_proto != nil {
 		return
 	}
+	file_litecom_v1_calls_proto_msgTypes[13].OneofWrappers = []any{
+		(*RtcSignal_Connect)(nil),
+		(*RtcSignal_Description)(nil),
+		(*RtcSignal_Candidate)(nil),
+		(*RtcSignal_Closed)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_litecom_v1_calls_proto_rawDesc), len(file_litecom_v1_calls_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   13,
+			NumEnums:      4,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
