@@ -45,38 +45,53 @@ describe('Markdown', () => {
 })
 
 describe('Composer', () => {
-  it('posts on Enter and keeps Shift+Enter for new lines', async () => {
+  type EditorHandle = { editor: import('@tiptap/core').Editor }
+  const setup = (threadRootSeq?: bigint) => {
     const client = fakeClient()
-    const w = mount(Composer, { props: { client, channelId: 7n, placeholder: 'msg' } })
-    const ta = w.find('textarea')
-    await ta.setValue('first line')
-    await ta.trigger('keydown', { key: 'Enter', shiftKey: true })
-    expect(client.post).not.toHaveBeenCalled()
-    await ta.trigger('keydown', { key: 'Enter' })
-    expect(client.post).toHaveBeenCalledWith(7n, 'first line', 0n)
-    expect((ta.element as HTMLTextAreaElement).value).toBe('')
+    const w = mount(Composer, { props: { client, channelId: 7n, threadRootSeq, placeholder: 'msg' }, attachTo: document.body })
+    const editor = (w.findComponent({ name: 'RichEditor' }).vm as unknown as EditorHandle).editor
+    const press = (key: string, init: KeyboardEventInit = {}) => editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }))
+    return { client, w, editor, press }
+  }
+
+  it('sends formatted text as Markdown on Enter', async () => {
+    const { client, w, editor, press } = setup()
+    editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ship ' }, { type: 'text', text: 'it', marks: [{ type: 'bold' }] }, { type: 'text', text: ' 2*3' }] }] })
+    press('Enter')
+    expect(client.post).toHaveBeenCalledWith(7n, 'ship **it** 2\\*3', 0n)
+    expect(editor.isEmpty).toBe(true)
+    w.unmount()
   })
 
-  it('runs slash commands instead of posting them', async () => {
-    const client = fakeClient()
-    const w = mount(Composer, { props: { client, channelId: 7n, threadRootSeq: 3n, placeholder: 'msg' } })
-    await w.find('textarea').setValue('/giphy cats')
-    await w.find('textarea').trigger('keydown', { key: 'Enter' })
+  it('keeps Enter for new list items and sends with Ctrl+Enter', async () => {
+    const { client, w, editor, press } = setup(4n)
+    editor.commands.setContent({ type: 'doc', content: [{ type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one' }] }] }] }] })
+    editor.commands.setTextSelection(6) // end of "one", inside the list item
+    press('Enter')
+    expect(client.post).not.toHaveBeenCalled()
+    expect(editor.getJSON().content?.[0].content).toHaveLength(2) // a new, empty item
+    press('Enter', { ctrlKey: true })
+    expect(client.post).toHaveBeenCalledWith(7n, '- one', 4n) // the new, empty item is not sent
+    w.unmount()
+  })
+
+  it('runs slash commands as typed', async () => {
+    const { client, w, editor, press } = setup(3n)
+    editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '/giphy cat_dog' }] }] })
+    press('Enter')
     await flushPromises()
-    expect(client.runCommand).toHaveBeenCalledWith(7n, '/giphy cats', 3n)
+    expect(client.runCommand).toHaveBeenCalledWith(7n, '/giphy cat_dog', 3n)
     expect(client.post).not.toHaveBeenCalled()
+    w.unmount()
   })
 
-  it('completes @mentions', async () => {
-    const client = fakeClient()
-    const w = mount(Composer, { props: { client, channelId: 7n, placeholder: 'msg' }, attachTo: document.body })
-    const ta = w.find('textarea')
-    await ta.setValue('hi @bo')
-    ;(ta.element as HTMLTextAreaElement).setSelectionRange(6, 6)
-    await ta.trigger('input')
-    expect(w.findAll('.suggestions li').map((l) => l.text())).toContain('@bob Bob')
-    await ta.trigger('keydown', { key: 'Tab' })
-    expect((ta.element as HTMLTextAreaElement).value).toBe('hi @bob ')
+  it('formats the selection from the toolbar', async () => {
+    const { client, w, editor } = setup()
+    editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'loud' }] }] })
+    editor.commands.selectAll()
+    await w.find('button.bold').trigger('click')
+    await w.find('button.send').trigger('click')
+    expect(client.post).toHaveBeenCalledWith(7n, '**loud**', 0n)
     w.unmount()
   })
 })

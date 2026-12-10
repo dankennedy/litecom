@@ -41,6 +41,8 @@ export default defineComponent({
         case 'ul':
         case 'ol':
           return h(b.t, b.items.map((it) => h('li', inline(it))))
+        case 'hr':
+          return h('hr')
       }
     }
     return () => h('div', { class: 'md' }, parseBlocks(props.text).map(block))

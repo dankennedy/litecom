@@ -13,4 +13,4 @@ small for slow links, and the server serves the built files itself.
 
 - The mobile app (decision 0013) wraps the same web build with Capacitor.
 - Protocol types for TypeScript are generated from `protocol/` with `protoc-gen-es`.
-- The bundle size is tracked like the server's footprint.
+- The bundle size is tracked like the server's footprint (budget in decision 0014).

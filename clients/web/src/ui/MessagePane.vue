@@ -46,11 +46,20 @@ const failed = computed(() => {
 
 watch(
   () => props.channelId,
-  async (id) => {
+  async () => {
     editing.value = null
-    void props.client.loadLatest(id).catch(() => {})
     await nextTick()
     composer.value?.focus()
+  },
+  { immediate: true },
+)
+
+// Load the channel whenever it is open, connected and not loaded: on opening, after a page load
+// (the channel is restored before the connection is up), and after a reset on reconnect.
+watch(
+  () => [props.channelId, state.tick] as const,
+  ([id]) => {
+    if (props.client.status === 'ready' && ch.value && !ch.value.loaded) void props.client.loadLatest(id).catch(() => {})
   },
   { immediate: true },
 )

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { loadSession, saveSession, type Session } from './api'
 import AuthView from './ui/AuthView.vue'
-import ChatView from './ui/ChatView.vue'
+// The chat screen, with the rich editor, is a separate download so the sign-in screen stays small.
+const ChatView = defineAsyncComponent(() => import('./ui/ChatView.vue'))
 import './ui/style.css'
 
 const session = ref<Session | null>(loadSession())

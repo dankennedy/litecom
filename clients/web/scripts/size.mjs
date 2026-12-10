@@ -1,9 +1,10 @@
-// Fails when the built client's gzipped JavaScript and CSS exceed the budget: litecom must load
-// on slow links (plan 001).
+// Fails when the built client's gzipped JavaScript and CSS exceed the budget (decision 0014):
+// litecom must load on slow links (plan 001). The rich editor is most of it; the sign-in screen
+// loads without it.
 import { readdirSync, readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 
-const budgetKiB = 150
+const budgetKiB = 250
 let total = 0
 for (const name of readdirSync('dist/assets')) {
   if (!/\.(js|css)$/.test(name)) continue

@@ -60,6 +60,14 @@ export const strings = {
   thread: 'Thread',
   close: 'Close',
 
+  // Editor
+  formatting: 'Formatting',
+  emoji: 'Emoji',
+  send: 'Send',
+  linkURL: 'Link address',
+  addLink: 'Add link',
+  editHint: 'Enter to save, Esc to cancel',
+
   // Composer
   messagePlaceholder: (where: string) => `Message ${where}`,
   replyPlaceholder: 'Reply…',

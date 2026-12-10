@@ -160,7 +160,9 @@ Message text is Markdown source. Clients render this subset and show anything el
 - fenced code blocks (```` ``` ````, optional language);
 - block quotes (`>`), bulleted and numbered lists;
 - links `[text](url)` and bare `http(s)://` autolinks;
-- `@mentions` and `:shortcodes:`.
+- `@mentions` and `:shortcodes:`;
+- a divider: a line of `---` on its own;
+- a backslash before any of `` \ ` * _ ~ [ ] ( ) > # + - . ! | @ : `` makes it literal.
 
 There is no raw HTML and no inline images; images come as attachments.
 
