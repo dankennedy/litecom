@@ -16,6 +16,8 @@ export interface MessageView {
   attachments: Attachment[]
   mentions?: Mentions
   threadRootSeq: bigint
+  // A thread reply also shown in the channel.
+  alsoInChannel: boolean
   edited: boolean
   deleted: boolean
   // emoji -> user ids, in first-reacted order
@@ -45,6 +47,7 @@ export function fold(events: readonly Event[]): MessageView[] {
       senderName: '',
       attachments: [] as Attachment[],
       threadRootSeq: ev.threadRootSeq,
+      alsoInChannel: false,
       edited: false,
       deleted: false,
       reactions: new Map<string, bigint[]>(),
@@ -62,6 +65,7 @@ export function fold(events: readonly Event[]): MessageView[] {
           senderName: body.value.senderName,
           attachments: body.value.attachments,
           mentions: body.value.mentions,
+          alsoInChannel: body.value.alsoInChannel,
         }
         bySeq.set(ev.seq, m)
         out.push(m)

@@ -22,7 +22,7 @@ let stick = true
 
 // Consecutive messages by the same author within five minutes are grouped under one header.
 const rows = computed(() => {
-  const all = [...props.messages.filter((m) => props.inThread || m.threadRootSeq === 0n), ...props.pending]
+  const all = [...props.messages.filter((m) => props.inThread || m.threadRootSeq === 0n || m.alsoInChannel), ...props.pending]
   return all.map((m, i) => {
     const prev = all[i - 1]
     const grouped = !!prev && prev.kind === 'message' && m.kind === 'message' && prev.authorId === m.authorId && !prev.senderName && !m.senderName && m.createdAt - prev.createdAt < 5 * 60_000

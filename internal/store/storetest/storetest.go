@@ -723,6 +723,22 @@ func testProfiles(t *testing.T, s store.Store) {
 	if _, err := s.SetAvatar(ctx(t), a.ID+100, "x"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("missing user: got %v, want ErrNotFound", err)
 	}
+
+	now := time.Now().Truncate(time.Millisecond)
+	b := mustUser(t, s, "bob")
+	if u, err = s.SetStatus(ctx(t), a.ID, store.Status{Emoji: "🌴", Text: "On holiday", Expires: now.Add(time.Hour)}); err != nil || u.Status.Text != "On holiday" || !u.Status.Expires.Equal(now.Add(time.Hour)) {
+		t.Fatalf("SetStatus: %+v, %v", u.Status, err)
+	}
+	if _, err := s.SetStatus(ctx(t), b.ID, store.Status{Emoji: "🎧", Text: "Focusing"}); err != nil {
+		t.Fatal(err)
+	}
+	cleared, err := s.ClearExpiredStatuses(ctx(t), now.Add(2*time.Hour))
+	if err != nil || len(cleared) != 1 || cleared[0].ID != a.ID || cleared[0].Status.Text != "" {
+		t.Fatalf("ClearExpiredStatuses: %+v, %v", cleared, err)
+	}
+	if got, _ := s.UserByID(ctx(t), b.ID); got.Status.Text != "Focusing" {
+		t.Fatalf("a status without expiry was cleared: %+v", got.Status)
+	}
 }
 
 func testCommands(t *testing.T, s store.Store) {

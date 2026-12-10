@@ -4,6 +4,7 @@ import type { LitecomClient } from '../core/client'
 import { ChannelKind, NotifyLevel, Presence } from '../gen/litecom/v1/types_pb'
 import { strings } from '../strings'
 import Avatar from './Avatar.vue'
+import { shortcode } from './markdown'
 import { displayName, state } from './store'
 
 const props = defineProps<{ client: LitecomClient; selected: bigint | null; token: string; isAdmin: boolean }>()
@@ -30,6 +31,8 @@ const rows = computed(() => {
       mentions: Number(ch.membership.mentionCount),
       muted: ch.membership.notifyLevel === NotifyLevel.NONE,
       private: info.kind === ChannelKind.PRIVATE,
+      status: direct && others.length === 1 ? shortcode(props.client.users.get(others[0])?.statusEmoji ?? '') : '',
+      statusText: direct && others.length === 1 ? props.client.users.get(others[0])?.statusText : undefined,
     }
   })
 })
@@ -76,6 +79,7 @@ const me = computed(() => {
           <button class="row" :class="{ active: r.id === selected, unread: r.unread, muted: r.muted }" @click="emit('select', r.id)">
             <span class="dot" :class="r.other ? presenceOf(r.other) : 'offline'"></span>
             <span class="name">{{ r.name }}</span>
+            <span v-if="r.status" :title="r.statusText">{{ r.status }}</span>
             <span v-if="r.mentions" class="count">{{ r.mentions }}</span>
           </button>
         </li>

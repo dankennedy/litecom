@@ -240,8 +240,13 @@ type User struct {
 	Role        UserRole               `protobuf:"varint,4,opt,name=role,proto3,enum=litecom.v1.UserRole" json:"role,omitempty"`
 	// Changes when the avatar changes, so clients can cache avatar images by (id, avatar_version).
 	AvatarVersion int64 `protobuf:"varint,5,opt,name=avatar_version,json=avatarVersion,proto3" json:"avatar_version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Custom status, for example "🌴" and "On holiday". Empty when not set; the server clears it
+	// at status_expires_unix_ms (0 means it does not expire).
+	StatusEmoji         string `protobuf:"bytes,6,opt,name=status_emoji,json=statusEmoji,proto3" json:"status_emoji,omitempty"`
+	StatusText          string `protobuf:"bytes,7,opt,name=status_text,json=statusText,proto3" json:"status_text,omitempty"`
+	StatusExpiresUnixMs int64  `protobuf:"varint,8,opt,name=status_expires_unix_ms,json=statusExpiresUnixMs,proto3" json:"status_expires_unix_ms,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *User) Reset() {
@@ -305,6 +310,27 @@ func (x *User) GetRole() UserRole {
 func (x *User) GetAvatarVersion() int64 {
 	if x != nil {
 		return x.AvatarVersion
+	}
+	return 0
+}
+
+func (x *User) GetStatusEmoji() string {
+	if x != nil {
+		return x.StatusEmoji
+	}
+	return ""
+}
+
+func (x *User) GetStatusText() string {
+	if x != nil {
+		return x.StatusText
+	}
+	return ""
+}
+
+func (x *User) GetStatusExpiresUnixMs() int64 {
+	if x != nil {
+		return x.StatusExpiresUnixMs
 	}
 	return 0
 }
@@ -470,13 +496,17 @@ var File_litecom_v1_types_proto protoreflect.FileDescriptor
 const file_litecom_v1_types_proto_rawDesc = "" +
 	"\n" +
 	"\x16litecom/v1/types.proto\x12\n" +
-	"litecom.v1\"\xa6\x01\n" +
+	"litecom.v1\"\x9f\x02\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12(\n" +
 	"\x04role\x18\x04 \x01(\x0e2\x14.litecom.v1.UserRoleR\x04role\x12%\n" +
-	"\x0eavatar_version\x18\x05 \x01(\x03R\ravatarVersion\"\x8b\x01\n" +
+	"\x0eavatar_version\x18\x05 \x01(\x03R\ravatarVersion\x12!\n" +
+	"\fstatus_emoji\x18\x06 \x01(\tR\vstatusEmoji\x12\x1f\n" +
+	"\vstatus_text\x18\a \x01(\tR\n" +
+	"statusText\x123\n" +
+	"\x16status_expires_unix_ms\x18\b \x01(\x03R\x13statusExpiresUnixMs\"\x8b\x01\n" +
 	"\aChannel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12+\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x17.litecom.v1.ChannelKindR\x04kind\x12\x12\n" +

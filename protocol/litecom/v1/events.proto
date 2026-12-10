@@ -42,6 +42,8 @@ message MessagePosted {
   Mentions mentions = 4;
   // Display name shown instead of the author's, for bot messages (webhooks, commands).
   string sender_name = 5;
+  // For a thread reply: also show it in the channel, as Slack's "Also send to channel".
+  bool also_in_channel = 6;
 }
 
 message MessageEdited {

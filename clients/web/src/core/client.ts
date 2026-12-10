@@ -87,6 +87,10 @@ export class LitecomClient {
   // Command replies shown only to this user, per channel; never stored on the server.
   readonly ephemeral = new Map<bigint, Ephemeral[]>()
   commands: CommandInfo[] = []
+  // Who is typing where: "channel/threadRoot" -> user id -> when it lapses (ms).
+  private typingState = new Map<string, Map<bigint, number>>()
+  private typingTimer?: ReturnType<typeof setInterval>
+  private lastTypingSent = new Map<string, number>()
   private threads = new Map<string, { channelId: bigint; rootSeq: bigint; events: Event[]; version: number; cache?: { version: number; messages: MessageView[] } }>()
 
   private ws?: WebSocket
@@ -143,6 +147,8 @@ export class LitecomClient {
 
   stop() {
     this.stopped = true
+    clearInterval(this.typingTimer)
+    this.typingTimer = undefined
     clearTimeout(this.reconnectTimer)
     clearTimeout(this.retryTimer)
     const ws = this.ws
@@ -256,6 +262,14 @@ export class LitecomClient {
       case 'presenceChanged':
         this.presence.set(k.value.userId, k.value.presence)
         break
+      case 'typingChanged': {
+        const key = `${k.value.channelId}/${k.value.threadRootSeq}`
+        const users = this.typingState.get(key) ?? new Map<bigint, number>()
+        users.set(k.value.userId, Date.now() + 5000)
+        this.typingState.set(key, users)
+        this.typingTimer ??= setInterval(() => this.pruneTyping(), 1000)
+        break
+      }
       case 'userUpdated':
         if (k.value.user) this.users.set(k.value.user.id, k.value.user)
         break
@@ -333,6 +347,8 @@ export class LitecomClient {
     const ch = this.channels.get(ev.channelId)
     if (!ch) return
     this.applyToThreads(ev)
+    // A message from someone ends their typing indicator there.
+    if (ev.body.case === 'messagePosted') this.typingState.get(`${ev.channelId}/${ev.threadRootSeq}`)?.delete(ev.authorId)
     if (ev.pos > this.cursor) this.cursor = ev.pos
     const info = ch.membership.channel!
     if (ev.seq > info.lastSeq) {
@@ -441,6 +457,35 @@ export class LitecomClient {
     return t.cache.messages
   }
 
+  private pruneTyping() {
+    const now = Date.now()
+    let any = false
+    for (const [key, users] of this.typingState) {
+      for (const [uid, until] of users) if (until <= now) users.delete(uid)
+      if (users.size === 0) this.typingState.delete(key)
+      else any = true
+    }
+    if (!any) {
+      clearInterval(this.typingTimer)
+      this.typingTimer = undefined
+    }
+    this.changed()
+  }
+
+  // typingUsers lists who is typing in a channel (thread root 0) or a thread.
+  typingUsers(channelId: bigint, threadRootSeq = 0n): bigint[] {
+    return [...(this.typingState.get(`${channelId}/${threadRootSeq}`)?.keys() ?? [])]
+  }
+
+  // typing reports that the user is typing, at most every 3 seconds per place.
+  typing(channelId: bigint, threadRootSeq = 0n) {
+    const key = `${channelId}/${threadRootSeq}`
+    const now = Date.now()
+    if (now - (this.lastTypingSent.get(key) ?? 0) < 3000) return
+    this.lastTypingSent.set(key, now)
+    void this.request({ case: 'setTyping', value: { channelId, threadRootSeq } }).catch(() => {})
+  }
+
   private applyToThreads(ev: Event) {
     for (const t of this.threads.values()) {
       if (t.channelId !== ev.channelId) continue
@@ -500,8 +545,8 @@ export class LitecomClient {
     return id
   }
 
-  post(channelId: bigint, text: string, threadRootSeq = 0n): string {
-    return this.send({ channelId, threadRootSeq, body: { case: 'messagePosted', value: { text } } })
+  post(channelId: bigint, text: string, threadRootSeq = 0n, alsoInChannel = false): string {
+    return this.send({ channelId, threadRootSeq, body: { case: 'messagePosted', value: { text, alsoInChannel } } })
   }
 
   edit(channelId: bigint, targetSeq: bigint, text: string): string {

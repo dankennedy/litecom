@@ -17,6 +17,11 @@ message User {
   UserRole role = 4;
   // Changes when the avatar changes, so clients can cache avatar images by (id, avatar_version).
   int64 avatar_version = 5;
+  // Custom status, for example "🌴" and "On holiday". Empty when not set; the server clears it
+  // at status_expires_unix_ms (0 means it does not expire).
+  string status_emoji = 6;
+  string status_text = 7;
+  int64 status_expires_unix_ms = 8;
 }
 
 enum ChannelKind {

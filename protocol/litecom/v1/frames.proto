@@ -31,6 +31,7 @@ message ClientFrame {
     UpdateProfile update_profile = 26;
     RunCommand run_command = 27;
     ListCommands list_commands = 28;
+    SetTyping set_typing = 29;
   }
 }
 
@@ -62,6 +63,8 @@ message ServerFrame {
     // Shown only to the user who ran a command; never stored.
     Ephemeral ephemeral = 24;
     CommandList command_list = 25;
+    // Someone in the channel is typing; not stored. Clients show it for 5 seconds unless renewed.
+    TypingChanged typing_changed = 26;
   }
 }
 
@@ -226,9 +229,26 @@ message SetPresence {
   Presence presence = 1;
 }
 
-// Change the sender's display name (1 to 64 characters); the reply is Ok.
+// Change the sender's profile; the reply is Ok. An empty display_name leaves it unchanged.
+// When set_status is true the custom status is replaced (empty fields clear it).
 message UpdateProfile {
   string display_name = 1;
+  bool set_status = 2;
+  string status_emoji = 3;
+  string status_text = 4;
+  int64 status_expires_unix_ms = 5;
+}
+
+// Sent while the user types, at most every 3 seconds.
+message SetTyping {
+  int64 channel_id = 1;
+  int64 thread_root_seq = 2;
+}
+
+message TypingChanged {
+  int64 channel_id = 1;
+  int64 thread_root_seq = 2;
+  int64 user_id = 3;
 }
 
 message UserUpdated {

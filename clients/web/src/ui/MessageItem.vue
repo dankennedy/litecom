@@ -78,6 +78,7 @@ const reactions = computed(() =>
     <div class="body">
       <header v-if="!grouped">
         <strong class="author">{{ name }}</strong>
+        <span v-if="author?.statusEmoji" class="status" :title="author.statusText">{{ shortcode(author.statusEmoji) }}</span>
         <span v-if="isBot" class="badge">bot</span>
         <time :title="fullTime">{{ time }}</time>
       </header>
@@ -103,6 +104,7 @@ const reactions = computed(() =>
             {{ r.glyph }} {{ r.count }}
           </button>
         </div>
+        <button v-if="!inThread && msg.threadRootSeq !== 0n" class="link replies" @click="emit('thread', msg.threadRootSeq)">{{ strings.repliedInThread }}</button>
         <button v-if="!inThread && msg.replyCount > 0" class="link replies" @click="emit('thread', msg.seq)">
           {{ strings.replies(msg.replyCount) }}
         </button>

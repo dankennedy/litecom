@@ -5,7 +5,7 @@ import { strings } from '../strings'
 import Composer from './Composer.vue'
 import MessageList from './MessageList.vue'
 import { pendingViews } from './pending'
-import { state } from './store'
+import { displayName, state } from './store'
 
 const props = defineProps<{ client: LitecomClient; channelId: bigint; rootSeq: bigint; token: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -24,6 +24,15 @@ onBeforeUnmount(() => props.client.closeThread(props.channelId, props.rootSeq))
 const messages = computed(() => {
   void state.tick
   return props.client.threadMessages(props.channelId, props.rootSeq)
+})
+const typing = computed(() => {
+  void state.tick
+  return props.client.typingUsers(props.channelId, props.rootSeq).map((id) => displayName(props.client, id))
+})
+const channelName = computed(() => {
+  void state.tick
+  const name = props.client.channels.get(props.channelId)?.membership.channel?.name
+  return name ? `#${name}` : ''
 })
 const pending = computed(() => {
   void state.tick
@@ -48,6 +57,7 @@ const pending = computed(() => {
       in-thread
       @edit="editing = $event"
     />
-    <Composer :client="client" :channel-id="channelId" :thread-root-seq="rootSeq" :placeholder="strings.replyPlaceholder" />
+    <p class="typing muted small-print" aria-live="polite">{{ typing.length ? strings.typing(typing) : '' }}</p>
+    <Composer :client="client" :channel-id="channelId" :thread-root-seq="rootSeq" :channel-name="channelName" :placeholder="strings.replyPlaceholder" />
   </aside>
 </template>

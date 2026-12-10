@@ -75,9 +75,27 @@ const away = computed(() => {
   void state.tick
   return props.client.user && props.client.presence.get(props.client.user.id) === Presence.AWAY
 })
+const statusEmoji = ref(props.client.user ? props.client.users.get(props.client.user.id)?.statusEmoji ?? '' : '')
+const statusText = ref(props.client.user ? props.client.users.get(props.client.user.id)?.statusText ?? '' : '')
+const clearAfter = ref('0')
+async function setStatus(clear: boolean) {
+  const hours = Number(clearAfter.value)
+  const endOfDay = new Date()
+  endOfDay.setHours(23, 59, 59, 0)
+  const expires = clear || hours === 0 ? 0 : hours < 0 ? endOfDay.getTime() : Date.now() + hours * 3_600_000
+  try {
+    await props.client.request({
+      case: 'updateProfile',
+      value: { setStatus: true, statusEmoji: clear ? '' : statusEmoji.value.trim(), statusText: clear ? '' : statusText.value.trim(), statusExpiresUnixMs: BigInt(expires) },
+    })
+    if (clear) statusEmoji.value = statusText.value = ''
+  } catch (e) {
+    fail(e)
+  }
+}
 async function saveProfile() {
   try {
-    await props.client.request({ case: 'updateProfile', value: { displayName: display.value } })
+    await props.client.request({ case: 'updateProfile', value: { displayName: display.value.trim() } })
     emit('close')
   } catch (e) {
     fail(e)
@@ -190,6 +208,25 @@ async function copy() {
       </div>
       <label>{{ strings.displayName }}<input v-model="display" required maxlength="64" /></label>
       <button type="submit">{{ strings.save }}</button>
+    </form>
+    <h3>{{ strings.status }}</h3>
+    <form class="status-form" @submit.prevent="setStatus(false)">
+      <div class="row">
+        <input v-model="statusEmoji" class="emoji-input" :placeholder="strings.statusEmoji" maxlength="16" />
+        <input v-model="statusText" :placeholder="strings.statusText" maxlength="100" />
+      </div>
+      <label>{{ strings.clearAfter }}
+        <select v-model="clearAfter">
+          <option value="0">{{ strings.neverClear }}</option>
+          <option value="1">{{ strings.oneHour }}</option>
+          <option value="4">{{ strings.fourHours }}</option>
+          <option value="-1">{{ strings.today }}</option>
+        </select>
+      </label>
+      <div class="row">
+        <button type="submit">{{ strings.save }}</button>
+        <button type="button" @click="setStatus(true)">{{ strings.clearStatus }}</button>
+      </div>
     </form>
     <button class="link" @click="toggleAway">{{ away ? strings.setOnline : strings.setAway }}</button>
     <button v-if="canNotify" class="link" @click="enableNotifications">{{ strings.enableNotifications }}</button>
