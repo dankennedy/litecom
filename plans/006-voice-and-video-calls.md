@@ -1,8 +1,7 @@
 # 006: Voice and video calls
 
-- **Status:** Proposed (2026-12-10). The owner asked for one-to-one and group calls before any
-  other client is built. Open points are Q-70 to Q-77; work proceeds on their defaults once the
-  plan is accepted.
+- **Status:** Accepted (2026-12-10). The owner chose the defaults for Q-70, Q-72, Q-75 and Q-77
+  (decision 0015); Q-71, Q-73, Q-74 and Q-76 proceed on their defaults.
 - **Scope:** voice and video calls in DMs (one-to-one, ringing) and in channels and group DMs
   (group calls that members join and leave), screen sharing, and the web client UI. Plan 001
   listed voice as "later, own plan"; this is that plan.
