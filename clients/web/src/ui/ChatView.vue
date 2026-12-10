@@ -9,7 +9,9 @@ import Dialogs from './Dialogs.vue'
 import Integrations from './Integrations.vue'
 import MessagePane from './MessagePane.vue'
 import Sidebar from './Sidebar.vue'
+import SearchPane from './SearchPane.vue'
 import ThreadPane from './ThreadPane.vue'
+import type { SearchHit } from '../gen/litecom/v1/frames_pb'
 import { watchNotifications } from './notify'
 import { bind, state } from './store'
 
@@ -24,6 +26,25 @@ client.start()
 const LAST = 'litecom.lastChannel'
 const selected = ref<bigint | null>(localStorage.getItem(LAST) ? BigInt(localStorage.getItem(LAST)!) : null)
 const thread = ref<{ channelId: bigint; rootSeq: bigint } | null>(null)
+const searchInput = ref('')
+const searchQuery = ref<string | null>(null)
+const focusSeq = ref<bigint | null>(null)
+function runSearch() {
+  const q = searchInput.value.trim()
+  if (q) {
+    thread.value = null
+    searchQuery.value = q
+  }
+}
+function openHit(hit: SearchHit) {
+  if (hit.threadRootSeq !== 0n) {
+    selected.value = hit.channelId
+    thread.value = { channelId: hit.channelId, rootSeq: hit.threadRootSeq }
+    return
+  }
+  selected.value = hit.channelId
+  focusSeq.value = hit.seq
+}
 const dialog = ref<'channel' | 'direct' | 'profile' | 'invite' | 'integrations' | null>(null)
 const stopNotify = watchNotifications(client, (id) => id === selected.value)
 
@@ -50,6 +71,9 @@ watch(selected, (id) => {
   if (id !== null) localStorage.setItem(LAST, String(id))
   thread.value = null
 })
+watch(thread, (t) => {
+  if (t) searchQuery.value = null
+})
 watch(status, (s) => {
   if (s === 'signedOut') signOut(false)
 })
@@ -74,14 +98,18 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="chat" :class="{ 'with-thread': thread }">
+  <div class="chat" :class="{ 'with-thread': thread || searchQuery }">
     <Sidebar :client="client" :selected="selected" :token="session.token" :is-admin="isAdmin" @select="select" @dialog="dialog = $event" @sign-out="signOut()" />
     <main>
+      <form class="searchbar" role="search" @submit.prevent="runSearch">
+        <input v-model="searchInput" type="search" :placeholder="strings.searchPlaceholder" :aria-label="strings.search" />
+      </form>
       <p v-if="status === 'offline'" class="banner warn" role="status">{{ strings.offline }}</p>
       <p v-else-if="status === 'connecting' || status === 'syncing'" class="banner" role="status">{{ status === 'connecting' ? strings.connecting : strings.syncing }}</p>
-      <MessagePane v-if="selected !== null" :key="String(selected)" :client="client" :channel-id="selected" :token="session.token" @thread="thread = { channelId: selected!, rootSeq: $event }" />
+      <MessagePane v-if="selected !== null" :key="String(selected)" :client="client" :channel-id="selected" :token="session.token" :focus-seq="focusSeq" @focused="focusSeq = null" @thread="thread = { channelId: selected!, rootSeq: $event }" />
       <section v-else class="pane empty"><p class="muted">{{ strings.noChannel }}</p></section>
     </main>
+    <SearchPane v-if="searchQuery && !thread" :client="client" :query="searchQuery" @close="searchQuery = null" @open="openHit" />
     <ThreadPane v-if="thread" :key="`${thread.channelId}/${thread.rootSeq}`" :client="client" :channel-id="thread.channelId" :root-seq="thread.rootSeq" :token="session.token" @close="thread = null" />
     <Integrations v-if="dialog === 'integrations'" :client="client" :token="session.token" @close="dialog = null" />
     <Dialogs v-else-if="dialog" :client="client" :which="dialog" :token="session.token" @close="dialog = null" @select="select" />

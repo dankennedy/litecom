@@ -186,6 +186,31 @@ type ChannelChange struct {
 	AttachFiles []string
 	// DeleteFilesOf marks the files of the message with this seq deleted, for a delete event.
 	DeleteFilesOf int64
+	// Index sets the searchable text of a message: this event's own (Seq 0, for a post) or an
+	// earlier one's (for an edit). Unindex removes a message from search (for a delete).
+	Index   *SearchEntry
+	Unindex int64
+}
+
+type SearchEntry struct {
+	Seq  int64 // 0 means the event being appended
+	Text string
+}
+
+type SearchQuery struct {
+	// Terms is an FTS5 match expression built by the caller.
+	Terms     string
+	ChannelID int64
+	AuthorID  int64
+}
+
+type SearchHit struct {
+	ChannelID     int64
+	Seq           int64
+	ThreadRootSeq int64
+	AuthorID      int64
+	CreatedAt     time.Time
+	Snippet       string
 }
 
 // File is an upload. ChannelID and Seq are zero until it is attached to a message.
@@ -356,6 +381,16 @@ type Store interface {
 	// staleBefore.
 	FilesToSweep(ctx context.Context, staleBefore time.Time, limit int) ([]File, error)
 	DeleteFileRecord(ctx context.Context, id string) error
+
+	// Search finds messages in channels the user currently belongs to, newest first.
+	Search(ctx context.Context, userID int64, q SearchQuery, limit int) ([]SearchHit, error)
+	// IndexMessage and UnindexMessage maintain the search index outside an append, for backfill.
+	IndexMessage(ctx context.Context, channelID, seq, authorID int64, text string) error
+	UnindexMessage(ctx context.Context, channelID, seq int64) error
+	Meta(ctx context.Context, key string) (string, error)
+	SetMeta(ctx context.Context, key, value string) error
+	// ChannelIDs lists every channel, for maintenance jobs.
+	ChannelIDs(ctx context.Context) ([]int64, error)
 
 	AddPasskey(ctx context.Context, p Passkey) error
 	PasskeysForUser(ctx context.Context, userID int64) ([]Passkey, error)

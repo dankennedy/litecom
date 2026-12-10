@@ -10,7 +10,7 @@ import {
   type Send,
   type ServerFrame,
 } from '../gen/litecom/v1/frames_pb'
-import { ErrorCode, type CommandInfo, type Ephemeral } from '../gen/litecom/v1/frames_pb'
+import { ErrorCode, type CommandInfo, type Ephemeral, type SearchHit } from '../gen/litecom/v1/frames_pb'
 import { Presence, type Membership, type User } from '../gen/litecom/v1/types_pb'
 import { fold, type MessageView } from './fold'
 import { memoryStorage, type KeyValue } from './storage'
@@ -512,6 +512,22 @@ export class LitecomClient {
     if (f.kind.case === 'commandList') this.commands = f.kind.value.commands
     this.changed()
     return this.commands
+  }
+
+  // search returns matching messages from the user's channels, newest first.
+  async search(query: string): Promise<SearchHit[]> {
+    const f = await this.request({ case: 'search', value: { query } })
+    return f.kind.case === 'searchResults' ? f.kind.value.hits : []
+  }
+
+  // loadUntil loads a channel's history back to (at least) seq, for jumping to a message.
+  async loadUntil(channelId: bigint, seq: bigint): Promise<void> {
+    await this.loadLatest(channelId)
+    for (let i = 0; i < 200; i++) {
+      const ch = this.channels.get(channelId)
+      if (!ch?.loaded || !ch.hasOlder || (ch.events.length && ch.events[0].seq <= seq)) return
+      await this.loadOlder(channelId)
+    }
   }
 
   messages(channelId: bigint): MessageView[] {

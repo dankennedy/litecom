@@ -276,6 +276,8 @@ func (s *Service) handle(ctx context.Context, c *conn, u store.User, f *litecomv
 		return s.updateProfile(ctx, c, id, u, k.UpdateProfile)
 	case *litecomv1.ClientFrame_RunCommand:
 		return s.runCommand(ctx, c, id, u, k.RunCommand)
+	case *litecomv1.ClientFrame_Search:
+		return s.replyWith(c, id)(s.search(ctx, u, k.Search))
 	case *litecomv1.ClientFrame_SetTyping:
 		return s.typing(c, u, k.SetTyping)
 	case *litecomv1.ClientFrame_ListCommands:

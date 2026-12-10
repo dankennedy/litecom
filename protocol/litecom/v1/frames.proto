@@ -32,6 +32,7 @@ message ClientFrame {
     RunCommand run_command = 27;
     ListCommands list_commands = 28;
     SetTyping set_typing = 29;
+    Search search = 30;
   }
 }
 
@@ -65,6 +66,7 @@ message ServerFrame {
     CommandList command_list = 25;
     // Someone in the channel is typing; not stored. Clients show it for 5 seconds unless renewed.
     TypingChanged typing_changed = 26;
+    SearchResults search_results = 27;
   }
 }
 
@@ -243,6 +245,29 @@ message UpdateProfile {
 message SetTyping {
   int64 channel_id = 1;
   int64 thread_root_seq = 2;
+}
+
+// Search messages in the channels the user belongs to. The query is words and "quoted phrases",
+// optionally with in:#channel and from:@username. Words match as prefixes and accents are
+// ignored. The reply is SearchResults, newest first.
+message Search {
+  string query = 1;
+  // Server caps this at 50; 0 means 20.
+  uint32 limit = 2;
+}
+
+message SearchResults {
+  repeated SearchHit hits = 1;
+}
+
+message SearchHit {
+  int64 channel_id = 1;
+  int64 seq = 2;
+  int64 thread_root_seq = 3;
+  int64 author_id = 4;
+  int64 created_unix_ms = 5;
+  // An excerpt of the message text with each match between U+0001 and U+0002.
+  string snippet = 6;
 }
 
 message TypingChanged {

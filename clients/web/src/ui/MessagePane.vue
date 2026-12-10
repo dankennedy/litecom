@@ -9,8 +9,24 @@ import MessageList from './MessageList.vue'
 import { pendingViews } from './pending'
 import { displayName, state } from './store'
 
-const props = defineProps<{ client: LitecomClient; channelId: bigint; token: string }>()
-const emit = defineEmits<{ thread: [seq: bigint] }>()
+const props = defineProps<{ client: LitecomClient; channelId: bigint; token: string; focusSeq?: bigint | null }>()
+const emit = defineEmits<{ thread: [seq: bigint]; focused: [] }>()
+
+// Jumping to a message (from search): load history back to it, scroll to it and highlight it.
+watch(
+  () => props.focusSeq,
+  async (seq) => {
+    if (seq === null || seq === undefined) return
+    await props.client.loadUntil(props.channelId, seq).catch(() => {})
+    await nextTick()
+    const el = document.getElementById(`msg-${props.channelId}-${seq}`)
+    el?.scrollIntoView({ block: 'center' })
+    el?.classList.add('highlight')
+    setTimeout(() => el?.classList.remove('highlight'), 2000)
+    emit('focused')
+  },
+  { immediate: true },
+)
 
 const editing = ref<bigint | null>(null)
 const composer = ref<InstanceType<typeof Composer>>()

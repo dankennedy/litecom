@@ -83,6 +83,13 @@ export const strings = {
   fileSize: (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1 << 20 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / (1 << 20)).toFixed(1)} MB`),
   dropFiles: 'Drop files to attach',
 
+  // Search
+  search: 'Search',
+  searchPlaceholder: 'Search messages (in:#channel, from:@person)',
+  searchResults: (n: number) => `${n} result${n === 1 ? '' : 's'}`,
+  noResults: 'No messages match.',
+  inThread: 'in a thread',
+
   // Editor
   formatting: 'Formatting',
   emoji: 'Emoji',

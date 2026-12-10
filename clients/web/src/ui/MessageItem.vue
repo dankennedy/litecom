@@ -71,7 +71,7 @@ const reactions = computed(() =>
       <template v-if="msg.newTopic">{{ strings.topicSet(msg.newTopic) }}</template>
     </template>
   </div>
-  <article v-else class="message" :class="{ grouped, pending, deleted: msg.deleted }">
+  <article v-else :id="pending ? undefined : `msg-${channelId}-${msg.seq}`" class="message" :class="{ grouped, pending, deleted: msg.deleted }">
     <div class="gutter">
       <Avatar v-if="!grouped && author" :token="token" :user-id="msg.authorId" :version="author.avatarVersion" :name="name" />
       <time v-else :datetime="new Date(msg.createdAt).toISOString()" :title="fullTime">{{ time }}</time>
