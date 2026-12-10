@@ -139,6 +139,15 @@ func testSessions(t *testing.T, s store.Store) {
 	if err != nil || got.UserID != u.ID || !got.ExpiresAt.Equal(sess.ExpiresAt) {
 		t.Fatalf("SessionByTokenHash: %+v, %v", got, err)
 	}
+	if err := s.CreateSession(ctx(t), store.Session{TokenHash: []byte("hash-2"), UserID: u.ID, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteSessionsForUser(ctx(t), u.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SessionByTokenHash(ctx(t), []byte("hash-2")); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("session survived DeleteSessionsForUser: %v", err)
+	}
 	if err := s.DeleteSession(ctx(t), []byte("hash-1")); err != nil {
 		t.Fatal(err)
 	}

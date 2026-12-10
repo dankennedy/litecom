@@ -294,6 +294,11 @@ func (s *Store) SessionByTokenHash(ctx context.Context, tokenHash []byte) (store
 	return sess, mapErr(err)
 }
 
+func (s *Store) DeleteSessionsForUser(ctx context.Context, userID int64) error {
+	_, err := s.write.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID)
+	return err
+}
+
 func (s *Store) TouchSession(ctx context.Context, tokenHash []byte, lastUsed, expires time.Time) error {
 	res, err := s.write.ExecContext(ctx,
 		`UPDATE sessions SET last_used_unix_ms = ?, expires_unix_ms = ? WHERE token_hash = ?`,

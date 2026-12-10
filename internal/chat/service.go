@@ -95,6 +95,8 @@ type Service struct {
 	cmdMu      sync.RWMutex
 	extensions map[string]store.Command
 
+	responses responseGrants
+
 	hookMu         sync.RWMutex
 	outgoing       []store.Webhook
 	incomingLimits map[int64]*rate.Limiter

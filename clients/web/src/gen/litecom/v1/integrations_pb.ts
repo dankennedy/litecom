@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { User } from "./types_pb";
+import { file_litecom_v1_types } from "./types_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file litecom/v1/integrations.proto.
  */
 export const file_litecom_v1_integrations: GenFile = /*@__PURE__*/
-  fileDesc("Ch1saXRlY29tL3YxL2ludGVncmF0aW9ucy5wcm90bxIKbGl0ZWNvbS52MSJdChBFeHRlbnNpb25Db21tYW5kEgoKAmlkGAEgASgDEgwKBG5hbWUYAiABKAkSCwoDdXJsGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEg0KBXVzYWdlGAUgASgJIlUKFENyZWF0ZUNvbW1hbmRSZXF1ZXN0EgwKBG5hbWUYASABKAkSCwoDdXJsGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEg0KBXVzYWdlGAQgASgJIl4KFUNyZWF0ZUNvbW1hbmRSZXNwb25zZRItCgdjb21tYW5kGAEgASgLMhwubGl0ZWNvbS52MS5FeHRlbnNpb25Db21tYW5kEhYKDnNpZ25pbmdfc2VjcmV0GAIgASgJIkYKFExpc3RDb21tYW5kc1Jlc3BvbnNlEi4KCGNvbW1hbmRzGAEgAygLMhwubGl0ZWNvbS52MS5FeHRlbnNpb25Db21tYW5kIlQKD0luY29taW5nV2ViaG9vaxIKCgJpZBgBIAEoAxIMCgRuYW1lGAIgASgJEhIKCmNoYW5uZWxfaWQYAyABKAMSEwoLYm90X3VzZXJfaWQYBCABKAMiQAocQ3JlYXRlSW5jb21pbmdXZWJob29rUmVxdWVzdBIMCgRuYW1lGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAMiWgodQ3JlYXRlSW5jb21pbmdXZWJob29rUmVzcG9uc2USLAoHd2ViaG9vaxgBIAEoCzIbLmxpdGVjb20udjEuSW5jb21pbmdXZWJob29rEgsKA3VybBgCIAEoCSJNChxMaXN0SW5jb21pbmdXZWJob29rc1Jlc3BvbnNlEi0KCHdlYmhvb2tzGAEgAygLMhsubGl0ZWNvbS52MS5JbmNvbWluZ1dlYmhvb2sieAoPT3V0Z29pbmdXZWJob29rEgoKAmlkGAEgASgDEgwKBG5hbWUYAiABKAkSEgoKY2hhbm5lbF9pZBgDIAEoAxIVCg10cmlnZ2VyX3dvcmRzGAQgAygJEgsKA3VybBgFIAEoCRITCgtib3RfdXNlcl9pZBgGIAEoAyJkChxDcmVhdGVPdXRnb2luZ1dlYmhvb2tSZXF1ZXN0EgwKBG5hbWUYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoAxIVCg10cmlnZ2VyX3dvcmRzGAMgAygJEgsKA3VybBgEIAEoCSJlCh1DcmVhdGVPdXRnb2luZ1dlYmhvb2tSZXNwb25zZRIsCgd3ZWJob29rGAEgASgLMhsubGl0ZWNvbS52MS5PdXRnb2luZ1dlYmhvb2sSFgoOc2lnbmluZ19zZWNyZXQYAiABKAkiTQocTGlzdE91dGdvaW5nV2ViaG9va3NSZXNwb25zZRItCgh3ZWJob29rcxgBIAMoCzIbLmxpdGVjb20udjEuT3V0Z29pbmdXZWJob29rQqQBCg5jb20ubGl0ZWNvbS52MUIRSW50ZWdyYXRpb25zUHJvdG9QAVo2Z2l0aHViLmNvbS9kYW5rZW5uZWR5L2xpdGVjb20vZ2VuL2xpdGVjb20vdjE7bGl0ZWNvbXYxogIDTFhYqgIKTGl0ZWNvbS5WMcoCCkxpdGVjb21cVjHiAhZMaXRlY29tXFYxXEdQQk1ldGFkYXRh6gILTGl0ZWNvbTo6VjFiBnByb3RvMw");
+  fileDesc("Ch1saXRlY29tL3YxL2ludGVncmF0aW9ucy5wcm90bxIKbGl0ZWNvbS52MSJdChBFeHRlbnNpb25Db21tYW5kEgoKAmlkGAEgASgDEgwKBG5hbWUYAiABKAkSCwoDdXJsGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEg0KBXVzYWdlGAUgASgJIlUKFENyZWF0ZUNvbW1hbmRSZXF1ZXN0EgwKBG5hbWUYASABKAkSCwoDdXJsGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEg0KBXVzYWdlGAQgASgJIl4KFUNyZWF0ZUNvbW1hbmRSZXNwb25zZRItCgdjb21tYW5kGAEgASgLMhwubGl0ZWNvbS52MS5FeHRlbnNpb25Db21tYW5kEhYKDnNpZ25pbmdfc2VjcmV0GAIgASgJIkYKFExpc3RDb21tYW5kc1Jlc3BvbnNlEi4KCGNvbW1hbmRzGAEgAygLMhwubGl0ZWNvbS52MS5FeHRlbnNpb25Db21tYW5kIlQKD0luY29taW5nV2ViaG9vaxIKCgJpZBgBIAEoAxIMCgRuYW1lGAIgASgJEhIKCmNoYW5uZWxfaWQYAyABKAMSEwoLYm90X3VzZXJfaWQYBCABKAMiQAocQ3JlYXRlSW5jb21pbmdXZWJob29rUmVxdWVzdBIMCgRuYW1lGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAMiWgodQ3JlYXRlSW5jb21pbmdXZWJob29rUmVzcG9uc2USLAoHd2ViaG9vaxgBIAEoCzIbLmxpdGVjb20udjEuSW5jb21pbmdXZWJob29rEgsKA3VybBgCIAEoCSJNChxMaXN0SW5jb21pbmdXZWJob29rc1Jlc3BvbnNlEi0KCHdlYmhvb2tzGAEgAygLMhsubGl0ZWNvbS52MS5JbmNvbWluZ1dlYmhvb2sieAoPT3V0Z29pbmdXZWJob29rEgoKAmlkGAEgASgDEgwKBG5hbWUYAiABKAkSEgoKY2hhbm5lbF9pZBgDIAEoAxIVCg10cmlnZ2VyX3dvcmRzGAQgAygJEgsKA3VybBgFIAEoCRITCgtib3RfdXNlcl9pZBgGIAEoAyJkChxDcmVhdGVPdXRnb2luZ1dlYmhvb2tSZXF1ZXN0EgwKBG5hbWUYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoAxIVCg10cmlnZ2VyX3dvcmRzGAMgAygJEgsKA3VybBgEIAEoCSJlCh1DcmVhdGVPdXRnb2luZ1dlYmhvb2tSZXNwb25zZRIsCgd3ZWJob29rGAEgASgLMhsubGl0ZWNvbS52MS5PdXRnb2luZ1dlYmhvb2sSFgoOc2lnbmluZ19zZWNyZXQYAiABKAkiTQocTGlzdE91dGdvaW5nV2ViaG9va3NSZXNwb25zZRItCgh3ZWJob29rcxgBIAMoCzIbLmxpdGVjb20udjEuT3V0Z29pbmdXZWJob29rIiAKEENyZWF0ZUJvdFJlcXVlc3QSDAoEbmFtZRgBIAEoCSJAChBCb3RUb2tlblJlc3BvbnNlEh0KA2JvdBgBIAEoCzIQLmxpdGVjb20udjEuVXNlchINCgV0b2tlbhgCIAEoCSIyChBMaXN0Qm90c1Jlc3BvbnNlEh4KBGJvdHMYASADKAsyEC5saXRlY29tLnYxLlVzZXJCpAEKDmNvbS5saXRlY29tLnYxQhFJbnRlZ3JhdGlvbnNQcm90b1ABWjZnaXRodWIuY29tL2Rhbmtlbm5lZHkvbGl0ZWNvbS9nZW4vbGl0ZWNvbS92MTtsaXRlY29tdjGiAgNMWFiqAgpMaXRlY29tLlYxygIKTGl0ZWNvbVxWMeICFkxpdGVjb21cVjFcR1BCTWV0YWRhdGHqAgtMaXRlY29tOjpWMWIGcHJvdG8z", [file_litecom_v1_types]);
 
 /**
  * An extension slash command: litecom POSTs invocations to url, signed with the secret.
@@ -353,4 +355,68 @@ export type ListOutgoingWebhooksResponse = Message<"litecom.v1.ListOutgoingWebho
  */
 export const ListOutgoingWebhooksResponseSchema: GenMessage<ListOutgoingWebhooksResponse> = /*@__PURE__*/
   messageDesc(file_litecom_v1_integrations, 11);
+
+/**
+ * POST /v1/integrations/bots creates a bot account; POST /v1/integrations/bots/{id}/token
+ * replaces its token (revoking the old one); DELETE /v1/integrations/bots/{id}/token revokes it.
+ * A bot signs in by sending its token as the session token, over WebSocket or REST.
+ *
+ * @generated from message litecom.v1.CreateBotRequest
+ */
+export type CreateBotRequest = Message<"litecom.v1.CreateBotRequest"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message litecom.v1.CreateBotRequest.
+ * Use `create(CreateBotRequestSchema)` to create a new message.
+ */
+export const CreateBotRequestSchema: GenMessage<CreateBotRequest> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_integrations, 12);
+
+/**
+ * @generated from message litecom.v1.BotTokenResponse
+ */
+export type BotTokenResponse = Message<"litecom.v1.BotTokenResponse"> & {
+  /**
+   * @generated from field: litecom.v1.User bot = 1;
+   */
+  bot?: User | undefined;
+
+  /**
+   * Shown once. It does not expire; revoke or replace it if it leaks.
+   *
+   * @generated from field: string token = 2;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message litecom.v1.BotTokenResponse.
+ * Use `create(BotTokenResponseSchema)` to create a new message.
+ */
+export const BotTokenResponseSchema: GenMessage<BotTokenResponse> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_integrations, 13);
+
+/**
+ * GET /v1/integrations/bots
+ *
+ * @generated from message litecom.v1.ListBotsResponse
+ */
+export type ListBotsResponse = Message<"litecom.v1.ListBotsResponse"> & {
+  /**
+   * @generated from field: repeated litecom.v1.User bots = 1;
+   */
+  bots: User[];
+};
+
+/**
+ * Describes the message litecom.v1.ListBotsResponse.
+ * Use `create(ListBotsResponseSchema)` to create a new message.
+ */
+export const ListBotsResponseSchema: GenMessage<ListBotsResponse> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_integrations, 14);
 

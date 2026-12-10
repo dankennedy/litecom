@@ -219,6 +219,15 @@ func (h *hub) closeSession(tokenHash []byte) {
 	}
 }
 
+// closeUser closes every connection of a user, for a revoked bot token.
+func (h *hub) closeUser(userID int64, reason string) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for c := range h.conns[userID] {
+		c.kill(reason)
+	}
+}
+
 func (h *hub) closeAll(reason string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

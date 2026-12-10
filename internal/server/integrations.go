@@ -209,3 +209,91 @@ func (s *Server) postHook(w http.ResponseWriter, r *http.Request) {
 	}
 	io.WriteString(w, "ok")
 }
+
+func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
+	u, err := s.auth.Authenticate(r.Context(), bearerToken(r))
+	if err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	var req litecomv1.CreateBotRequest
+	if err := decode(r, &req); err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	bot, token, err := s.chat.CreateBot(r.Context(), u, req.GetName())
+	if err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	write(w, r, http.StatusCreated, &litecomv1.BotTokenResponse{Bot: userProto(bot), Token: token})
+}
+
+func (s *Server) listBots(w http.ResponseWriter, r *http.Request) {
+	u, err := s.auth.Authenticate(r.Context(), bearerToken(r))
+	if err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	bots, err := s.chat.ListBots(r.Context(), u)
+	if err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	out := &litecomv1.ListBotsResponse{}
+	for _, b := range bots {
+		out.Bots = append(out.Bots, userProto(b))
+	}
+	write(w, r, http.StatusOK, out)
+}
+
+func (s *Server) botToken(w http.ResponseWriter, r *http.Request) {
+	u, err := s.auth.Authenticate(r.Context(), bearerToken(r))
+	if err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method == http.MethodDelete {
+		if err := s.chat.RevokeBotToken(r.Context(), u, id); err != nil {
+			s.writeErr(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	bot, token, err := s.chat.ReissueBotToken(r.Context(), u, id)
+	if err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	write(w, r, http.StatusOK, &litecomv1.BotTokenResponse{Bot: userProto(bot), Token: token})
+}
+
+// respond receives a delayed reply from an extension command's response_url.
+func (s *Server) respond(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	if err != nil {
+		http.Error(w, "invalid_payload", http.StatusBadRequest)
+		return
+	}
+	err = s.chat.Respond(r.Context(), r.PathValue("token"), body)
+	if e := apierr.As(err); e != nil {
+		status := http.StatusBadRequest
+		if e.Code == litecomv1.ErrorCode_ERROR_CODE_NOT_FOUND {
+			status = http.StatusNotFound
+		}
+		http.Error(w, e.Message, status)
+		return
+	}
+	if err != nil {
+		s.log.Error("response_url failed", "error", err)
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	io.WriteString(w, "ok")
+}

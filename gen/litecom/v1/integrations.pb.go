@@ -739,12 +739,157 @@ func (x *ListOutgoingWebhooksResponse) GetWebhooks() []*OutgoingWebhook {
 	return nil
 }
 
+// POST /v1/integrations/bots creates a bot account; POST /v1/integrations/bots/{id}/token
+// replaces its token (revoking the old one); DELETE /v1/integrations/bots/{id}/token revokes it.
+// A bot signs in by sending its token as the session token, over WebSocket or REST.
+type CreateBotRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateBotRequest) Reset() {
+	*x = CreateBotRequest{}
+	mi := &file_litecom_v1_integrations_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateBotRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateBotRequest) ProtoMessage() {}
+
+func (x *CreateBotRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_integrations_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateBotRequest.ProtoReflect.Descriptor instead.
+func (*CreateBotRequest) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_integrations_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *CreateBotRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type BotTokenResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Bot   *User                  `protobuf:"bytes,1,opt,name=bot,proto3" json:"bot,omitempty"`
+	// Shown once. It does not expire; revoke or replace it if it leaks.
+	Token         string `protobuf:"bytes,2,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotTokenResponse) Reset() {
+	*x = BotTokenResponse{}
+	mi := &file_litecom_v1_integrations_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotTokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotTokenResponse) ProtoMessage() {}
+
+func (x *BotTokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_integrations_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotTokenResponse.ProtoReflect.Descriptor instead.
+func (*BotTokenResponse) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_integrations_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *BotTokenResponse) GetBot() *User {
+	if x != nil {
+		return x.Bot
+	}
+	return nil
+}
+
+func (x *BotTokenResponse) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+// GET /v1/integrations/bots
+type ListBotsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Bots          []*User                `protobuf:"bytes,1,rep,name=bots,proto3" json:"bots,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotsResponse) Reset() {
+	*x = ListBotsResponse{}
+	mi := &file_litecom_v1_integrations_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotsResponse) ProtoMessage() {}
+
+func (x *ListBotsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_integrations_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotsResponse.ProtoReflect.Descriptor instead.
+func (*ListBotsResponse) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_integrations_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListBotsResponse) GetBots() []*User {
+	if x != nil {
+		return x.Bots
+	}
+	return nil
+}
+
 var File_litecom_v1_integrations_proto protoreflect.FileDescriptor
 
 const file_litecom_v1_integrations_proto_rawDesc = "" +
 	"\n" +
 	"\x1dlitecom/v1/integrations.proto\x12\n" +
-	"litecom.v1\"\x80\x01\n" +
+	"litecom.v1\x1a\x16litecom/v1/types.proto\"\x80\x01\n" +
 	"\x10ExtensionCommand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -794,7 +939,14 @@ const file_litecom_v1_integrations_proto_rawDesc = "" +
 	"\awebhook\x18\x01 \x01(\v2\x1b.litecom.v1.OutgoingWebhookR\awebhook\x12%\n" +
 	"\x0esigning_secret\x18\x02 \x01(\tR\rsigningSecret\"W\n" +
 	"\x1cListOutgoingWebhooksResponse\x127\n" +
-	"\bwebhooks\x18\x01 \x03(\v2\x1b.litecom.v1.OutgoingWebhookR\bwebhooksB\xa4\x01\n" +
+	"\bwebhooks\x18\x01 \x03(\v2\x1b.litecom.v1.OutgoingWebhookR\bwebhooks\"&\n" +
+	"\x10CreateBotRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"L\n" +
+	"\x10BotTokenResponse\x12\"\n" +
+	"\x03bot\x18\x01 \x01(\v2\x10.litecom.v1.UserR\x03bot\x12\x14\n" +
+	"\x05token\x18\x02 \x01(\tR\x05token\"8\n" +
+	"\x10ListBotsResponse\x12$\n" +
+	"\x04bots\x18\x01 \x03(\v2\x10.litecom.v1.UserR\x04botsB\xa4\x01\n" +
 	"\x0ecom.litecom.v1B\x11IntegrationsProtoP\x01Z6github.com/dankennedy/litecom/gen/litecom/v1;litecomv1\xa2\x02\x03LXX\xaa\x02\n" +
 	"Litecom.V1\xca\x02\n" +
 	"Litecom\\V1\xe2\x02\x16Litecom\\V1\\GPBMetadata\xea\x02\vLitecom::V1b\x06proto3"
@@ -811,7 +963,7 @@ func file_litecom_v1_integrations_proto_rawDescGZIP() []byte {
 	return file_litecom_v1_integrations_proto_rawDescData
 }
 
-var file_litecom_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_litecom_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_litecom_v1_integrations_proto_goTypes = []any{
 	(*ExtensionCommand)(nil),              // 0: litecom.v1.ExtensionCommand
 	(*CreateCommandRequest)(nil),          // 1: litecom.v1.CreateCommandRequest
@@ -825,19 +977,25 @@ var file_litecom_v1_integrations_proto_goTypes = []any{
 	(*CreateOutgoingWebhookRequest)(nil),  // 9: litecom.v1.CreateOutgoingWebhookRequest
 	(*CreateOutgoingWebhookResponse)(nil), // 10: litecom.v1.CreateOutgoingWebhookResponse
 	(*ListOutgoingWebhooksResponse)(nil),  // 11: litecom.v1.ListOutgoingWebhooksResponse
+	(*CreateBotRequest)(nil),              // 12: litecom.v1.CreateBotRequest
+	(*BotTokenResponse)(nil),              // 13: litecom.v1.BotTokenResponse
+	(*ListBotsResponse)(nil),              // 14: litecom.v1.ListBotsResponse
+	(*User)(nil),                          // 15: litecom.v1.User
 }
 var file_litecom_v1_integrations_proto_depIdxs = []int32{
-	0, // 0: litecom.v1.CreateCommandResponse.command:type_name -> litecom.v1.ExtensionCommand
-	0, // 1: litecom.v1.ListCommandsResponse.commands:type_name -> litecom.v1.ExtensionCommand
-	4, // 2: litecom.v1.CreateIncomingWebhookResponse.webhook:type_name -> litecom.v1.IncomingWebhook
-	4, // 3: litecom.v1.ListIncomingWebhooksResponse.webhooks:type_name -> litecom.v1.IncomingWebhook
-	8, // 4: litecom.v1.CreateOutgoingWebhookResponse.webhook:type_name -> litecom.v1.OutgoingWebhook
-	8, // 5: litecom.v1.ListOutgoingWebhooksResponse.webhooks:type_name -> litecom.v1.OutgoingWebhook
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	0,  // 0: litecom.v1.CreateCommandResponse.command:type_name -> litecom.v1.ExtensionCommand
+	0,  // 1: litecom.v1.ListCommandsResponse.commands:type_name -> litecom.v1.ExtensionCommand
+	4,  // 2: litecom.v1.CreateIncomingWebhookResponse.webhook:type_name -> litecom.v1.IncomingWebhook
+	4,  // 3: litecom.v1.ListIncomingWebhooksResponse.webhooks:type_name -> litecom.v1.IncomingWebhook
+	8,  // 4: litecom.v1.CreateOutgoingWebhookResponse.webhook:type_name -> litecom.v1.OutgoingWebhook
+	8,  // 5: litecom.v1.ListOutgoingWebhooksResponse.webhooks:type_name -> litecom.v1.OutgoingWebhook
+	15, // 6: litecom.v1.BotTokenResponse.bot:type_name -> litecom.v1.User
+	15, // 7: litecom.v1.ListBotsResponse.bots:type_name -> litecom.v1.User
+	8,  // [8:8] is the sub-list for method output_type
+	8,  // [8:8] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_litecom_v1_integrations_proto_init() }
@@ -845,13 +1003,14 @@ func file_litecom_v1_integrations_proto_init() {
 	if File_litecom_v1_integrations_proto != nil {
 		return
 	}
+	file_litecom_v1_types_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_litecom_v1_integrations_proto_rawDesc), len(file_litecom_v1_integrations_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

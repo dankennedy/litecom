@@ -326,6 +326,7 @@ type Store interface {
 	CreateSession(ctx context.Context, s Session) error
 	SessionByTokenHash(ctx context.Context, tokenHash []byte) (Session, error)
 	DeleteSession(ctx context.Context, tokenHash []byte) error
+	DeleteSessionsForUser(ctx context.Context, userID int64) error
 	// TouchSession records use of a session and extends its expiry.
 	TouchSession(ctx context.Context, tokenHash []byte, lastUsed, expires time.Time) error
 

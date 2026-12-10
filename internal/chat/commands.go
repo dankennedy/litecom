@@ -300,6 +300,7 @@ func (s *Service) runExtension(ctx context.Context, c *conn, id uint64, u store.
 		"channel_id":      {strconv.FormatInt(ch.ID, 10)},
 		"channel_name":    {ch.Name},
 		"thread_root_seq": {strconv.FormatInt(cmd.GetThreadRootSeq(), 10)},
+		"response_url":    {s.newResponseURL(u, ch.ID, cmd.GetThreadRootSeq())},
 	}
 	body := []byte(form.Encode())
 	ectx, cancel := context.WithTimeout(ctx, extensionTimeout)
