@@ -123,6 +123,59 @@ func (ChannelKind) EnumDescriptor() ([]byte, []int) {
 	return file_litecom_v1_types_proto_rawDescGZIP(), []int{1}
 }
 
+// What a client should notify about for a channel. The server only stores the choice.
+type NotifyLevel int32
+
+const (
+	NotifyLevel_NOTIFY_LEVEL_UNSPECIFIED NotifyLevel = 0
+	NotifyLevel_NOTIFY_LEVEL_ALL         NotifyLevel = 1
+	NotifyLevel_NOTIFY_LEVEL_MENTIONS    NotifyLevel = 2
+	NotifyLevel_NOTIFY_LEVEL_NONE        NotifyLevel = 3
+)
+
+// Enum value maps for NotifyLevel.
+var (
+	NotifyLevel_name = map[int32]string{
+		0: "NOTIFY_LEVEL_UNSPECIFIED",
+		1: "NOTIFY_LEVEL_ALL",
+		2: "NOTIFY_LEVEL_MENTIONS",
+		3: "NOTIFY_LEVEL_NONE",
+	}
+	NotifyLevel_value = map[string]int32{
+		"NOTIFY_LEVEL_UNSPECIFIED": 0,
+		"NOTIFY_LEVEL_ALL":         1,
+		"NOTIFY_LEVEL_MENTIONS":    2,
+		"NOTIFY_LEVEL_NONE":        3,
+	}
+)
+
+func (x NotifyLevel) Enum() *NotifyLevel {
+	p := new(NotifyLevel)
+	*p = x
+	return p
+}
+
+func (x NotifyLevel) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (NotifyLevel) Descriptor() protoreflect.EnumDescriptor {
+	return file_litecom_v1_types_proto_enumTypes[2].Descriptor()
+}
+
+func (NotifyLevel) Type() protoreflect.EnumType {
+	return &file_litecom_v1_types_proto_enumTypes[2]
+}
+
+func (x NotifyLevel) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use NotifyLevel.Descriptor instead.
+func (NotifyLevel) EnumDescriptor() ([]byte, []int) {
+	return file_litecom_v1_types_proto_rawDescGZIP(), []int{2}
+}
+
 type Presence int32
 
 const (
@@ -159,11 +212,11 @@ func (x Presence) String() string {
 }
 
 func (Presence) Descriptor() protoreflect.EnumDescriptor {
-	return file_litecom_v1_types_proto_enumTypes[2].Descriptor()
+	return file_litecom_v1_types_proto_enumTypes[3].Descriptor()
 }
 
 func (Presence) Type() protoreflect.EnumType {
-	return &file_litecom_v1_types_proto_enumTypes[2]
+	return &file_litecom_v1_types_proto_enumTypes[3]
 }
 
 func (x Presence) Number() protoreflect.EnumNumber {
@@ -172,7 +225,7 @@ func (x Presence) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Presence.Descriptor instead.
 func (Presence) EnumDescriptor() ([]byte, []int) {
-	return file_litecom_v1_types_proto_rawDescGZIP(), []int{2}
+	return file_litecom_v1_types_proto_rawDescGZIP(), []int{3}
 }
 
 type User struct {
@@ -334,8 +387,11 @@ type Membership struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Channel *Channel               `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
 	// Highest seq the user has read, across all their clients.
-	ReadSeq       int64   `protobuf:"varint,2,opt,name=read_seq,json=readSeq,proto3" json:"read_seq,omitempty"`
-	MemberIds     []int64 `protobuf:"varint,3,rep,packed,name=member_ids,json=memberIds,proto3" json:"member_ids,omitempty"`
+	ReadSeq   int64   `protobuf:"varint,2,opt,name=read_seq,json=readSeq,proto3" json:"read_seq,omitempty"`
+	MemberIds []int64 `protobuf:"varint,3,rep,packed,name=member_ids,json=memberIds,proto3" json:"member_ids,omitempty"`
+	// Messages after read_seq that mention the user (directly, @channel or @here).
+	MentionCount  int64       `protobuf:"varint,4,opt,name=mention_count,json=mentionCount,proto3" json:"mention_count,omitempty"`
+	NotifyLevel   NotifyLevel `protobuf:"varint,5,opt,name=notify_level,json=notifyLevel,proto3,enum=litecom.v1.NotifyLevel" json:"notify_level,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -391,6 +447,20 @@ func (x *Membership) GetMemberIds() []int64 {
 	return nil
 }
 
+func (x *Membership) GetMentionCount() int64 {
+	if x != nil {
+		return x.MentionCount
+	}
+	return 0
+}
+
+func (x *Membership) GetNotifyLevel() NotifyLevel {
+	if x != nil {
+		return x.NotifyLevel
+	}
+	return NotifyLevel_NOTIFY_LEVEL_UNSPECIFIED
+}
+
 var File_litecom_v1_types_proto protoreflect.FileDescriptor
 
 const file_litecom_v1_types_proto_rawDesc = "" +
@@ -408,13 +478,15 @@ const file_litecom_v1_types_proto_rawDesc = "" +
 	"\x04kind\x18\x02 \x01(\x0e2\x17.litecom.v1.ChannelKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
 	"\x05topic\x18\x04 \x01(\tR\x05topic\x12\x19\n" +
-	"\blast_seq\x18\x05 \x01(\x03R\alastSeq\"u\n" +
+	"\blast_seq\x18\x05 \x01(\x03R\alastSeq\"\xd6\x01\n" +
 	"\n" +
 	"Membership\x12-\n" +
 	"\achannel\x18\x01 \x01(\v2\x13.litecom.v1.ChannelR\achannel\x12\x19\n" +
 	"\bread_seq\x18\x02 \x01(\x03R\areadSeq\x12\x1d\n" +
 	"\n" +
-	"member_ids\x18\x03 \x03(\x03R\tmemberIds*P\n" +
+	"member_ids\x18\x03 \x03(\x03R\tmemberIds\x12#\n" +
+	"\rmention_count\x18\x04 \x01(\x03R\fmentionCount\x12:\n" +
+	"\fnotify_level\x18\x05 \x01(\x0e2\x17.litecom.v1.NotifyLevelR\vnotifyLevel*P\n" +
 	"\bUserRole\x12\x19\n" +
 	"\x15USER_ROLE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10USER_ROLE_MEMBER\x10\x01\x12\x13\n" +
@@ -423,7 +495,12 @@ const file_litecom_v1_types_proto_rawDesc = "" +
 	"\x18CHANNEL_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13CHANNEL_KIND_PUBLIC\x10\x01\x12\x18\n" +
 	"\x14CHANNEL_KIND_PRIVATE\x10\x02\x12\x17\n" +
-	"\x13CHANNEL_KIND_DIRECT\x10\x03*b\n" +
+	"\x13CHANNEL_KIND_DIRECT\x10\x03*s\n" +
+	"\vNotifyLevel\x12\x1c\n" +
+	"\x18NOTIFY_LEVEL_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10NOTIFY_LEVEL_ALL\x10\x01\x12\x19\n" +
+	"\x15NOTIFY_LEVEL_MENTIONS\x10\x02\x12\x15\n" +
+	"\x11NOTIFY_LEVEL_NONE\x10\x03*b\n" +
 	"\bPresence\x12\x18\n" +
 	"\x14PRESENCE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fPRESENCE_ONLINE\x10\x01\x12\x11\n" +
@@ -446,25 +523,27 @@ func file_litecom_v1_types_proto_rawDescGZIP() []byte {
 	return file_litecom_v1_types_proto_rawDescData
 }
 
-var file_litecom_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_litecom_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
 var file_litecom_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_litecom_v1_types_proto_goTypes = []any{
 	(UserRole)(0),      // 0: litecom.v1.UserRole
 	(ChannelKind)(0),   // 1: litecom.v1.ChannelKind
-	(Presence)(0),      // 2: litecom.v1.Presence
-	(*User)(nil),       // 3: litecom.v1.User
-	(*Channel)(nil),    // 4: litecom.v1.Channel
-	(*Membership)(nil), // 5: litecom.v1.Membership
+	(NotifyLevel)(0),   // 2: litecom.v1.NotifyLevel
+	(Presence)(0),      // 3: litecom.v1.Presence
+	(*User)(nil),       // 4: litecom.v1.User
+	(*Channel)(nil),    // 5: litecom.v1.Channel
+	(*Membership)(nil), // 6: litecom.v1.Membership
 }
 var file_litecom_v1_types_proto_depIdxs = []int32{
 	0, // 0: litecom.v1.User.role:type_name -> litecom.v1.UserRole
 	1, // 1: litecom.v1.Channel.kind:type_name -> litecom.v1.ChannelKind
-	4, // 2: litecom.v1.Membership.channel:type_name -> litecom.v1.Channel
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	5, // 2: litecom.v1.Membership.channel:type_name -> litecom.v1.Channel
+	2, // 3: litecom.v1.Membership.notify_level:type_name -> litecom.v1.NotifyLevel
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_litecom_v1_types_proto_init() }
@@ -477,7 +556,7 @@ func file_litecom_v1_types_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_litecom_v1_types_proto_rawDesc), len(file_litecom_v1_types_proto_rawDesc)),
-			NumEnums:      3,
+			NumEnums:      4,
 			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,

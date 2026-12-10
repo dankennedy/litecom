@@ -64,9 +64,46 @@ what the schema cannot say: transport, ordering and delivery rules.
 - A client's sends are applied in the order it sent them on a connection. A client that retries
   must resend unacked sends in their original order and not send past one that is waiting to
   retry.
+- A connection whose `Hello` has a missing, invalid or expired session is closed with WebSocket
+  close code 4001; clients should stop reconnecting and sign in again. Other closes are
+  transient.
 - `Hello` must arrive within 10 seconds. The server pings every 30 seconds and closes connections
   that stop answering.
-- Threads and reactions are rejected with `ERROR_CODE_INVALID` until phase 2.
+
+## Conversation rules
+
+- **Threads** (decision 0011): a reply is `MessagePosted` with `thread_root_seq` set to a live,
+  top-level message in the same channel; replies cannot have replies. Edits, deletes and
+  reactions of a reply carry the reply's `thread_root_seq`, so `FetchThread` returns a whole
+  thread. Clients paging history backwards from the newest event always hold a message's later
+  replies, edits and reactions.
+- **Edits and deletes:** authors only, plus admin deletes. A deleted message keeps its seq (a
+  tombstone) and cannot be edited, replied to or reacted to.
+- **Reactions:** a Unicode emoji sequence (up to 32 bytes) or a `:shortcode:`
+  (`[a-z0-9_+-]{1,32}`), at most 50 different emoji per message. Adding a reaction the user
+  already has, or removing one they do not, is `ERROR_CODE_INVALID`, so the log holds only real
+  changes.
+- **Mentions:** the server fills `Mentions` from `@username`, `@channel` (or `@everyone`) and
+  `@here`; a client-supplied value is ignored. Only channel members count. `Membership` and
+  `ReadMarker` carry `mention_count`: messages by others after the read marker that mention the
+  user, `@channel`, or `@here` while the user was online. Mentions added by an edit are shown but
+  not counted.
+- **Notification levels** are stored per membership and synced to the user's devices; clients
+  decide what to notify.
+- `attachments`, `action` and `sender_name` on `MessagePosted` are set by the server for
+  integrations and commands; clients cannot send them.
+
+## Markdown
+
+Message text is Markdown source. Clients render this subset and show anything else as text:
+
+- `*emphasis*` or `_emphasis_`, `**strong**`, `~~strikethrough~~`, `` `inline code` ``;
+- fenced code blocks (```` ``` ````, optional language);
+- block quotes (`>`), bulleted and numbered lists;
+- links `[text](url)` and bare `http(s)://` autolinks;
+- `@mentions` and `:shortcodes:`.
+
+There is no raw HTML and no inline images; images come as attachments.
 
 ## Versioning
 

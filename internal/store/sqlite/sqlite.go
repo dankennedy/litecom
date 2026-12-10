@@ -385,7 +385,7 @@ func (s *Store) PublicChannels(ctx context.Context) ([]store.Channel, error) {
 
 func (s *Store) ChannelsForUser(ctx context.Context, userID int64) ([]store.Channel, []store.Member, error) {
 	rows, err := s.read.QueryContext(ctx,
-		`SELECT `+channelCols+`, m.joined_unix_ms, m.read_seq
+		`SELECT `+channelCols+`, m.joined_unix_ms, m.read_seq, m.notify_level, `+mentionCount+`
 		   FROM members m JOIN channels c ON c.id = m.channel_id
 		  WHERE m.user_id = ? ORDER BY id`, userID)
 	if err != nil {
@@ -397,7 +397,7 @@ func (s *Store) ChannelsForUser(ctx context.Context, userID int64) ([]store.Chan
 	for rows.Next() {
 		m := store.Member{UserID: userID}
 		var joined int64
-		c, err := scanChannel(rows, &joined, &m.ReadSeq)
+		c, err := scanChannel(rows, &joined, &m.ReadSeq, &m.NotifyLevel, &m.MentionCount)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -405,6 +405,26 @@ func (s *Store) ChannelsForUser(ctx context.Context, userID int64) ([]store.Chan
 		chans, members = append(chans, c), append(members, m)
 	}
 	return chans, members, rows.Err()
+}
+
+// mentionCount counts mentions of m.user_id after its read marker, by other authors. It expects
+// the members row aliased as m.
+const mentionCount = `(SELECT count(*) FROM mentions x
+	WHERE x.channel_id = m.channel_id AND x.user_id IN (m.user_id, 0) AND x.seq > m.read_seq AND x.author_id <> m.user_id)`
+
+func (s *Store) MemberOf(ctx context.Context, channelID, userID int64) (store.Member, error) {
+	m := store.Member{ChannelID: channelID, UserID: userID}
+	var joined int64
+	err := s.read.QueryRowContext(ctx,
+		`SELECT m.joined_unix_ms, m.read_seq, m.notify_level, `+mentionCount+` FROM members m WHERE m.channel_id = ? AND m.user_id = ?`,
+		channelID, userID).Scan(&joined, &m.ReadSeq, &m.NotifyLevel, &m.MentionCount)
+	m.JoinedAt = fromMS(joined)
+	return m, mapErr(err)
+}
+
+func (s *Store) SetNotifyLevel(ctx context.Context, channelID, userID int64, level store.NotifyLevel) error {
+	res, err := s.write.ExecContext(ctx, `UPDATE members SET notify_level = ? WHERE channel_id = ? AND user_id = ?`, level, channelID, userID)
+	return affectedOne(res, err)
 }
 
 func (s *Store) AddMember(ctx context.Context, channelID, userID int64) error {
@@ -421,7 +441,7 @@ func (s *Store) RemoveMember(ctx context.Context, channelID, userID int64) error
 
 func (s *Store) Members(ctx context.Context, channelID int64) ([]store.Member, error) {
 	rows, err := s.read.QueryContext(ctx,
-		`SELECT user_id, joined_unix_ms, read_seq FROM members WHERE channel_id = ? ORDER BY user_id`, channelID)
+		`SELECT user_id, joined_unix_ms, read_seq, notify_level FROM members WHERE channel_id = ? ORDER BY user_id`, channelID)
 	if err != nil {
 		return nil, err
 	}
@@ -430,7 +450,7 @@ func (s *Store) Members(ctx context.Context, channelID int64) ([]store.Member, e
 	for rows.Next() {
 		m := store.Member{ChannelID: channelID}
 		var joined int64
-		if err := rows.Scan(&m.UserID, &joined, &m.ReadSeq); err != nil {
+		if err := rows.Scan(&m.UserID, &joined, &m.ReadSeq, &m.NotifyLevel); err != nil {
 			return nil, err
 		}
 		m.JoinedAt = fromMS(joined)
@@ -476,12 +496,12 @@ func (s *Store) AppendEvent(ctx context.Context, n store.NewEvent) (store.Event,
 				return err
 			}
 		}
-		if err := applyChange(ctx, tx, n.ChannelID, n.Change); err != nil {
-			return err
-		}
 		var seq int64
 		if err := tx.QueryRowContext(ctx,
 			`UPDATE channels SET last_seq = last_seq + 1 WHERE id = ? RETURNING last_seq`, n.ChannelID).Scan(&seq); err != nil {
+			return err
+		}
+		if err := applyChange(ctx, tx, n, seq); err != nil {
 			return err
 		}
 		payload := n.Payload
@@ -498,9 +518,29 @@ func (s *Store) AppendEvent(ctx context.Context, n store.NewEvent) (store.Event,
 	return ev, duplicate, mapErr(err)
 }
 
-func applyChange(ctx context.Context, tx *sql.Tx, channelID int64, c *store.ChannelChange) error {
+func applyChange(ctx context.Context, tx *sql.Tx, n store.NewEvent, seq int64) error {
+	c, channelID := n.Change, n.ChannelID
 	if c == nil {
 		return nil
+	}
+	if r := c.AddReaction; r != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO reactions (channel_id, target_seq, user_id, emoji) VALUES (?, ?, ?, ?)`,
+			channelID, r.TargetSeq, r.UserID, r.Emoji); err != nil {
+			return err
+		}
+	}
+	if r := c.RemoveReaction; r != nil {
+		res, err := tx.ExecContext(ctx, `DELETE FROM reactions WHERE channel_id = ? AND target_seq = ? AND user_id = ? AND emoji = ?`,
+			channelID, r.TargetSeq, r.UserID, r.Emoji)
+		if err := affectedOne(res, err); err != nil {
+			return err
+		}
+	}
+	for _, uid := range c.Mentions {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO mentions (user_id, channel_id, seq, author_id) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+			uid, channelID, seq, n.AuthorID); err != nil {
+			return err
+		}
 	}
 	if c.AddMember != 0 {
 		if _, err := tx.ExecContext(ctx,
@@ -525,6 +565,31 @@ func applyChange(ctx context.Context, tx *sql.Tx, channelID int64, c *store.Chan
 		}
 	}
 	return nil
+}
+
+func (s *Store) EventsInThread(ctx context.Context, channelID, rootSeq int64, limit int) ([]store.Event, error) {
+	return s.queryEvents(ctx,
+		`SELECT `+eventCols+` FROM events
+		  WHERE channel_id = ? AND (seq = ? OR thread_root_seq = ? OR target_seq = ?)
+		  ORDER BY seq LIMIT ?`, channelID, rootSeq, rootSeq, rootSeq, limit)
+}
+
+func (s *Store) Reactions(ctx context.Context, channelID, targetSeq int64) ([]store.Reaction, error) {
+	rows, err := s.read.QueryContext(ctx,
+		`SELECT user_id, emoji FROM reactions WHERE channel_id = ? AND target_seq = ? ORDER BY emoji, user_id`, channelID, targetSeq)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Reaction
+	for rows.Next() {
+		r := store.Reaction{TargetSeq: targetSeq}
+		if err := rows.Scan(&r.UserID, &r.Emoji); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) EventsTargeting(ctx context.Context, channelID, seq int64) ([]store.Event, error) {

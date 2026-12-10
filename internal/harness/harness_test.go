@@ -218,7 +218,7 @@ func TestNoLossDuplicationOrReordering(t *testing.T) {
 	time.Sleep(500 * time.Millisecond)
 	cl.faults.Store(false)
 	<-faultsDone
-	t.Logf("faults: %d connections cut, all connections cut at %d lost-ack points, %d server restarts", p.cuts, cl.ackCuts.Load(), cl.restarted.Load())
+	t.Logf("faults: %d connections cut, all connections cut at %d lost-ack points, %d server restarts", p.cutCount(), cl.ackCuts.Load(), cl.restarted.Load())
 	if cl.restarted.Load() != int64(*restarts) || (*lostAcks > 0 && cl.ackCuts.Load() == 0) {
 		t.Fatal("the planned faults did not all happen; the run proves less than it claims")
 	}
@@ -227,7 +227,13 @@ func TestNoLossDuplicationOrReordering(t *testing.T) {
 	defer waitCancel()
 	for _, pt := range parts {
 		if err := pt.client.WaitFor(waitCtx, func(v client.View) bool { return caughtUp(waitCtx, cl.store(), pt, v) }); err != nil {
+			chans, _, _ := cl.store().ChannelsForUser(ctx, pt.id)
 			pt.client.Inspect(func(v client.View) {
+				for _, ch := range chans {
+					if lastSeq(v.Log(ch.ID)) != ch.LastSeq {
+						t.Errorf("%s channel %d: server last seq %d; %s", pt.name, ch.ID, ch.LastSeq, v.ChannelDebug(ch.ID))
+					}
+				}
 				t.Fatalf("%s did not converge: %d pending, cursor %d", pt.name, v.Pending(), v.Cursor())
 			})
 		}
@@ -314,9 +320,13 @@ func setUpChannels(t *testing.T, ctx context.Context, parts []*participant) map[
 	return out
 }
 
-// workload posts messages at random intervals and sometimes edits or deletes an acked one.
+// workload posts messages at random intervals and sometimes edits, deletes, replies to or
+// reacts to one of its own acked messages. Acting only on its own messages keeps every send
+// valid regardless of what other clients do, so any rejection is a delivery bug.
 func workload(ctx context.Context, pt *participant, channels []int64, rng *lockedRand) {
-	var deleted = map[string]bool{}
+	deleted := map[string]bool{}
+	isReply := map[string]bool{}
+	reacted := map[string]bool{}
 	var posts []string
 	for i := range *perUser {
 		select {
@@ -329,21 +339,42 @@ func workload(ctx context.Context, pt *participant, channels []int64, rng *locke
 		pt.sent = append(pt.sent, id)
 		posts = append(posts, id)
 
-		if r := rng.float(); r < 0.3 && len(posts) > 1 {
-			target := posts[rng.intN(len(posts)-1)]
-			var ack *litecomv1.SendAck
-			pt.client.Inspect(func(v client.View) { ack = v.Ack(target) })
-			if ack == nil || deleted[target] {
+		r := rng.float()
+		if r >= 0.6 || len(posts) < 2 {
+			continue
+		}
+		target := posts[rng.intN(len(posts)-1)]
+		var ack *litecomv1.SendAck
+		pt.client.Inspect(func(v client.View) { ack = v.Ack(target) })
+		if ack == nil || deleted[target] {
+			continue
+		}
+		s := &litecomv1.Send{ChannelId: ack.GetChannelId()}
+		switch {
+		case r < 0.15:
+			s.Body = &litecomv1.Send_MessageEdited{MessageEdited: &litecomv1.MessageEdited{TargetSeq: ack.GetSeq(), Text: fmt.Sprintf("%s edit %d", pt.name, i)}}
+		case r < 0.25:
+			s.Body = &litecomv1.Send_MessageDeleted{MessageDeleted: &litecomv1.MessageDeleted{TargetSeq: ack.GetSeq()}}
+			deleted[target] = true
+		case r < 0.45:
+			if isReply[target] {
 				continue
 			}
-			s := &litecomv1.Send{ChannelId: ack.GetChannelId()}
-			if r < 0.2 {
-				s.Body = &litecomv1.Send_MessageEdited{MessageEdited: &litecomv1.MessageEdited{TargetSeq: ack.GetSeq(), Text: fmt.Sprintf("%s edit %d", pt.name, i)}}
+			s.ThreadRootSeq = ack.GetSeq()
+			s.Body = &litecomv1.Send_MessagePosted{MessagePosted: &litecomv1.MessagePosted{Text: fmt.Sprintf("%s reply %d", pt.name, i)}}
+		default:
+			if reacted[target] {
+				s.Body = &litecomv1.Send_ReactionRemoved{ReactionRemoved: &litecomv1.ReactionRemoved{TargetSeq: ack.GetSeq(), Emoji: ":+1:"}}
 			} else {
-				s.Body = &litecomv1.Send_MessageDeleted{MessageDeleted: &litecomv1.MessageDeleted{TargetSeq: ack.GetSeq()}}
-				deleted[target] = true
+				s.Body = &litecomv1.Send_ReactionAdded{ReactionAdded: &litecomv1.ReactionAdded{TargetSeq: ack.GetSeq(), Emoji: ":+1:"}}
 			}
-			pt.sent = append(pt.sent, pt.client.Send(s))
+			reacted[target] = !reacted[target]
+		}
+		sent := pt.client.Send(s)
+		pt.sent = append(pt.sent, sent)
+		if s.ThreadRootSeq != 0 {
+			posts = append(posts, sent)
+			isReply[sent] = true
 		}
 	}
 }
@@ -357,12 +388,18 @@ func caughtUp(ctx context.Context, st store.Store, pt *participant, v client.Vie
 		return false
 	}
 	for _, ch := range chans {
-		log := v.Log(ch.ID)
-		if len(log) == 0 || log[len(log)-1].GetSeq() != ch.LastSeq {
+		if lastSeq(v.Log(ch.ID)) != ch.LastSeq {
 			return false
 		}
 	}
 	return true
+}
+
+func lastSeq(log []*litecomv1.Event) int64 {
+	if len(log) == 0 {
+		return 0
+	}
+	return log[len(log)-1].GetSeq()
 }
 
 func verify(t *testing.T, ctx context.Context, st store.Store, parts []*participant) {

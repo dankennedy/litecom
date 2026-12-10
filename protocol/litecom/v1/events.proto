@@ -33,13 +33,40 @@ message Event {
 }
 
 message MessagePosted {
-  // Markdown source (CommonMark subset); clients render it.
+  // Markdown source (the subset in protocol/README.md); clients render it.
   string text = 1;
+  // An action message from /me, shown as "* name text".
+  bool action = 2;
+  repeated Attachment attachments = 3;
+  // Filled by the server from the text; ignored when a client sends it.
+  Mentions mentions = 4;
+  // Display name shown instead of the author's, for bot messages (webhooks, commands).
+  string sender_name = 5;
 }
 
 message MessageEdited {
   int64 target_seq = 1;
   string text = 2;
+  // Filled by the server from the new text.
+  Mentions mentions = 3;
+}
+
+message Mentions {
+  repeated int64 user_ids = 1;
+  // @channel or @everyone.
+  bool channel = 2;
+  // @here: members online when the message was sent.
+  bool here = 3;
+}
+
+// A rich block under a message, as used by /giphy, extension commands and webhooks.
+message Attachment {
+  string title = 1;
+  string title_url = 2;
+  string text = 3;
+  string image_url = 4;
+  // Accent colour as #rrggbb.
+  string color = 5;
 }
 
 // Deletes leave a tombstone: the original message's seq stays in the log.

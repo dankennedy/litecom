@@ -26,6 +26,8 @@ message ClientFrame {
     ListChannels list_channels = 21;
     ListUsers list_users = 22;
     SetPresence set_presence = 23;
+    FetchThread fetch_thread = 24;
+    SetNotifyLevel set_notify_level = 25;
   }
 }
 
@@ -135,6 +137,22 @@ message MarkRead {
 message ReadMarker {
   int64 channel_id = 1;
   int64 seq = 2;
+  // Mentions remaining after the marker.
+  int64 mention_count = 3;
+}
+
+// Fetch a thread: its root, replies, and the edits, deletes and reactions of all of them, oldest
+// first, in an EventBatch.
+message FetchThread {
+  int64 channel_id = 1;
+  int64 root_seq = 2;
+}
+
+// Change the user's notification level for a channel; the reply is the updated Membership, which
+// is also pushed to the user's other connections.
+message SetNotifyLevel {
+  int64 channel_id = 1;
+  NotifyLevel level = 2;
 }
 
 message PresenceChanged {

@@ -91,6 +91,12 @@ func (p *proxy) cut(frac float64, rng *rand.Rand) {
 	}
 }
 
+func (p *proxy) cutCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.cuts
+}
+
 func (p *proxy) close() {
 	p.ln.Close()
 	p.cut(1, rand.New(rand.NewPCG(0, 0)))

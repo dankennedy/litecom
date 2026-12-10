@@ -21,6 +21,10 @@ const (
 	SubprotocolProto = "litecom.v1.proto"
 	SubprotocolJSON  = "litecom.v1.json"
 
+	// CloseUnauthenticated is the WebSocket close code for a missing, invalid or expired session.
+	// Clients stop reconnecting on it; every other close is worth a retry.
+	CloseUnauthenticated websocket.StatusCode = 4001
+
 	maxFrameBytes = 64 << 10
 	helloTimeout  = 10 * time.Second
 	writeTimeout  = 10 * time.Second
@@ -49,6 +53,9 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		code, reason := websocket.StatusInternalError, "internal error"
 		if e := apierr.As(err); e != nil {
 			code, reason = websocket.StatusPolicyViolation, e.Message
+			if e.Code == litecomv1.ErrorCode_ERROR_CODE_UNAUTHENTICATED {
+				code = CloseUnauthenticated
+			}
 		}
 		ws.Close(code, reason)
 		return
@@ -107,7 +114,7 @@ func (s *Service) handshake(ctx context.Context, ws *websocket.Conn, json bool) 
 	}
 	welcome := &litecomv1.Welcome{User: UserProto(u), ServerVersion: s.cfg.Version, HeadPos: head, Presence: s.hub.presenceSnapshot()}
 	for i, ch := range chans {
-		welcome.Memberships = append(welcome.Memberships, &litecomv1.Membership{Channel: channelProto(ch), ReadSeq: members[i].ReadSeq, MemberIds: s.hub.memberIDs(ch.ID)})
+		welcome.Memberships = append(welcome.Memberships, s.membershipProto(ch, members[i]))
 	}
 	after := hello.GetResumeAfterPos()
 	welcome.ResumeTruncated = after > head || head-after > s.cfg.ReplayLimit
@@ -258,6 +265,10 @@ func (s *Service) handle(ctx context.Context, c *conn, u store.User, f *litecomv
 		return s.openDirect(ctx, c, id, u, k.OpenDirect)
 	case *litecomv1.ClientFrame_UpdateChannel:
 		return s.updateChannel(ctx, c, id, u, k.UpdateChannel)
+	case *litecomv1.ClientFrame_FetchThread:
+		return s.replyWith(c, id)(s.fetchThread(ctx, u, k.FetchThread))
+	case *litecomv1.ClientFrame_SetNotifyLevel:
+		return s.setNotifyLevel(ctx, c, id, u, k.SetNotifyLevel)
 	case *litecomv1.ClientFrame_ListChannels:
 		return s.replyWith(c, id)(s.listChannels(ctx))
 	case *litecomv1.ClientFrame_ListUsers:
