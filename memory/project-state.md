@@ -3,7 +3,7 @@
 Machine-portable state of play for humans and agents. Update whenever it changes; use absolute
 dates.
 
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-10
 
 ## ▶ Start here
 
@@ -15,7 +15,7 @@ dates.
 
 ## Where things are
 
-- **Phase 0 built** on `feat/phase-0-skeleton`, PR #1, not merged (2026-12-09):
+- **Phase 0 merged** to `main` (PR #1, 2026-12-10):
   - `litecom.v1` protobuf schema and delivery rules (`protocol/`), generated Go in `gen/`.
   - `store.Store`, the `storetest` conformance suite (15 tests, including concurrent appends and
     retries) and the SQLite store.
@@ -29,16 +29,14 @@ dates.
 
 ## Branches
 
-- `main`: docs and decisions only.
-- `feat/phase-0-skeleton`: phase 0, PR #1, awaiting the owner's go-ahead to merge.
+- `main`: phase 0, merged from PR #1 on 2026-12-10 at the owner's request. No open branches.
 
 ## Next
 
-1. Owner: review and merge PR #1.
-2. Phase 1 plan (002): accounts and sessions (Argon2id, invite links per Q-22's default), the
-   WebSocket gateway, the send pipeline (validate, append, ack, fan-out), resume and gap fill,
-   read markers, presence; and a fault-injection harness proving no loss, duplication or
-   reordering across forced disconnects. Q-12 and Q-21 block phase 1 but have defaults.
+1. Owner: review [plan 002](../plans/002-phase-1-messaging.md) and answer Q-12, Q-21 and Q-22
+   (blocking phase 1; defaults given), or accept the defaults.
+2. Phase 1 in three PRs (plan 002 §10): 1a auth and store additions, 1b gateway and sequencer,
+   1c Go client and fault-injection harness.
 
 ## Environment notes
 

@@ -25,6 +25,9 @@ section with the date, and any resulting decision goes in `decisions/`.
 | Q-21 | Encryption: TLS only, encrypted data volume, or end-to-end (breaks server-side search and webhooks)? | phase 1 | TLS only; at-rest left to the host |
 | Q-22 | Accounts: admin-issued invite links only, or open sign-up with a domain or code? | phase 1 | Invite links only |
 | Q-23 | Message history retention: keep forever by default, with optional per-channel limits? | phase 4 | Keep forever |
+| Q-25 | First admin: a one-time setup URL logged on first start, rather than an admin password in environment variables? | phase 1 | Setup URL |
+| Q-26 | Session lifetime: 30 days, extended on each use? | phase 1 | 30 days sliding |
+| Q-27 | Maximum message text size? (Slack allows about 40,000 characters.) | phase 1 | 16 KiB |
 | Q-24 | Guest (single-channel) accounts needed? | phase 4 | Not in v1 |
 
 ## Clients

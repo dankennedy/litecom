@@ -6,6 +6,19 @@ Distil the session; never paste raw transcripts, credentials or real data.
 
 > New machine: clone, then follow `memory/project-state.md` → "▶ Start here".
 
+## 2026-12-10: Phase 0 merged, phase 1 planned
+
+- **Owner:** confirmed CI is GitHub Actions (already so, decision 0006); approved merging PR #1
+  and starting the phase 1 plan.
+- **Merged** PR #1 to `main` with a merge commit; branch deleted; tests pass on `main`.
+- **Plan 002** (proposed): first admin by setup URL, invite links, Argon2id, hashed session
+  tokens; WebSocket gateway that drops slow connections rather than waiting (safe because clients
+  resume); one sequencer so publish order equals `pos` order; register-then-replay resume with no
+  race; `Welcome.memberships` authoritative; a Go client package and a fault-injection harness as
+  the exit test.
+- **New questions:** Q-25 to Q-27.
+- **Next:** owner answers Q-12, Q-21, Q-22 (or accepts defaults); then PR 1a.
+
 ## 2026-12-09 (evening): Phase 0 skeleton
 
 - **Owner:** install Go; SQLite as the default store; an efficient wire format such as MessagePack
