@@ -16,8 +16,23 @@ go test ./...                              # includes the storage conformance su
 go test -run '^$' -bench . ./internal/store/sqlite/
 ```
 
-Configuration is by environment variable: `LITECOM_ADDR` (default `:8080`) and
-`LITECOM_DATA_DIR` (default `./data`).
+Configuration is by environment variable; the full list is at the top of
+`cmd/litecomd/main.go`. The main ones: `LITECOM_ADDR` (default `:8080`), `LITECOM_DATA_DIR`
+(default `./data`), `LITECOM_PUBLIC_URL` (used in setup and invite links), `LITECOM_TLS_CERT` and
+`LITECOM_TLS_KEY`, and the optional `LITECOM_SMTP_*` relay for invite emails.
+
+## First start
+
+With an empty database the server logs a warning with `setup_url` and `setup_token`. Until the web
+client exists, create the admin with the API:
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"setupToken":"<token>","username":"admin","password":"<at least 8 characters>"}' \
+  http://localhost:8080/v1/auth/setup
+```
+
+A restart before setup issues a new token; the old one stops working.
 
 ## Protocol
 

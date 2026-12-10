@@ -5,6 +5,9 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -26,9 +29,11 @@ const (
 )
 
 type User struct {
-	ID            int64
-	Username      string
-	DisplayName   string
+	ID          int64
+	Username    string
+	DisplayName string
+	// Email is where the user's invite was sent; empty for accounts created without one.
+	Email         string
 	PasswordHash  []byte
 	Role          Role
 	AvatarVersion int64
@@ -38,15 +43,28 @@ type User struct {
 type NewUser struct {
 	Username     string
 	DisplayName  string
+	Email        string
 	PasswordHash []byte
 	Role         Role
 }
 
 type Session struct {
+	TokenHash  []byte
+	UserID     int64
+	CreatedAt  time.Time
+	LastUsedAt time.Time
+	ExpiresAt  time.Time
+}
+
+// Invite lets one person create an account. Only the token's hash is stored.
+type Invite struct {
 	TokenHash []byte
-	UserID    int64
+	Email     string
+	CreatedBy int64
 	CreatedAt time.Time
 	ExpiresAt time.Time
+	UsedAt    time.Time // zero until used
+	UsedBy    int64
 }
 
 type ChannelKind int
@@ -58,10 +76,12 @@ const (
 )
 
 type Channel struct {
-	ID        int64
-	Kind      ChannelKind
-	Name      string // empty for direct channels
-	Topic     string
+	ID    int64
+	Kind  ChannelKind
+	Name  string // empty for direct channels
+	Topic string
+	// DirectKey identifies a direct channel by its member set (see DirectKey); empty otherwise.
+	DirectKey string
 	CreatedBy int64
 	CreatedAt time.Time
 	LastSeq   int64
@@ -71,6 +91,7 @@ type NewChannel struct {
 	Kind      ChannelKind
 	Name      string
 	Topic     string
+	DirectKey string
 	CreatedBy int64
 	MemberIDs []int64
 }
@@ -114,6 +135,9 @@ type NewEvent struct {
 // Store is the persistence contract. All methods are safe for concurrent use.
 type Store interface {
 	CreateUser(ctx context.Context, u NewUser) (User, error)
+	// CreateFirstUser creates u only if no user exists yet, atomically; otherwise ErrExists.
+	CreateFirstUser(ctx context.Context, u NewUser) (User, error)
+	CountUsers(ctx context.Context) (int, error)
 	UserByID(ctx context.Context, id int64) (User, error)
 	UserByUsername(ctx context.Context, username string) (User, error)
 	ListUsers(ctx context.Context) ([]User, error)
@@ -121,10 +145,22 @@ type Store interface {
 	CreateSession(ctx context.Context, s Session) error
 	SessionByTokenHash(ctx context.Context, tokenHash []byte) (Session, error)
 	DeleteSession(ctx context.Context, tokenHash []byte) error
+	// TouchSession records use of a session and extends its expiry.
+	TouchSession(ctx context.Context, tokenHash []byte, lastUsed, expires time.Time) error
+
+	CreateInvite(ctx context.Context, inv Invite) error
+	InviteByTokenHash(ctx context.Context, tokenHash []byte) (Invite, error)
+	// RegisterWithInvite atomically consumes an unused, unexpired invite and creates the user.
+	// A missing, used or expired invite is ErrNotFound; a taken username is ErrExists and leaves
+	// the invite unused.
+	RegisterWithInvite(ctx context.Context, tokenHash []byte, u NewUser, now time.Time) (User, error)
 
 	// CreateChannel creates the channel and adds MemberIDs as members in one transaction.
 	CreateChannel(ctx context.Context, c NewChannel) (Channel, error)
 	ChannelByID(ctx context.Context, id int64) (Channel, error)
+	ChannelByDirectKey(ctx context.Context, key string) (Channel, error)
+	// PublicChannels lists every public channel, for the channel directory.
+	PublicChannels(ctx context.Context) ([]Channel, error)
 	// ChannelsForUser returns the channels the user belongs to, with the user's membership.
 	ChannelsForUser(ctx context.Context, userID int64) ([]Channel, []Member, error)
 	AddMember(ctx context.Context, channelID, userID int64) error
@@ -135,6 +171,7 @@ type Store interface {
 	// author already stored an event with the same ClientMsgID in the same channel, it returns
 	// that event and duplicate=true without writing anything.
 	AppendEvent(ctx context.Context, e NewEvent) (ev Event, duplicate bool, err error)
+	EventBySeq(ctx context.Context, channelID, seq int64) (Event, error)
 	// Events returns up to limit events of a channel with seq > afterSeq, oldest first.
 	Events(ctx context.Context, channelID, afterSeq int64, limit int) ([]Event, error)
 	// EventsBefore returns up to limit events of a channel with seq < beforeSeq, newest first.
@@ -151,4 +188,17 @@ type Store interface {
 
 	Ping(ctx context.Context) error
 	Close() error
+}
+
+// DirectKey is the canonical key of a direct channel between exactly these users: their sorted,
+// de-duplicated ids. A unique index on it stops concurrent opens creating two channels.
+func DirectKey(userIDs []int64) string {
+	ids := slices.Clone(userIDs)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = strconv.FormatInt(id, 10)
+	}
+	return strings.Join(parts, ",")
 }

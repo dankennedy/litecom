@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dankennedy/litecom/internal/auth"
 	"github.com/dankennedy/litecom/internal/server"
 	"github.com/dankennedy/litecom/internal/store/sqlite"
 )
@@ -15,7 +16,7 @@ func TestHealthAndReadiness(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(server.New(st).Handler())
+	srv := httptest.NewServer(server.New(st, auth.New(st, auth.Config{}), nil).Handler())
 	defer srv.Close()
 
 	for _, path := range []string{"/healthz", "/readyz", "/version"} {

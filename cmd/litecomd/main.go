@@ -2,8 +2,15 @@
 //
 // Configuration comes from the environment:
 //
-//	LITECOM_ADDR      listen address (default ":8080")
-//	LITECOM_DATA_DIR  directory for the database and files (default "./data")
+//	LITECOM_ADDR        listen address (default ":8080")
+//	LITECOM_DATA_DIR    directory for the database and files (default "./data")
+//	LITECOM_PUBLIC_URL  base URL people use to reach the server, for setup and invite links
+//	                    (default "http://localhost" plus the listen port)
+//	LITECOM_TLS_CERT, LITECOM_TLS_KEY
+//	                    certificate and key files; without them the server speaks plain HTTP and
+//	                    expects a TLS-terminating proxy in front (decision 0009)
+//	LITECOM_SMTP_ADDR, LITECOM_SMTP_USERNAME, LITECOM_SMTP_PASSWORD, LITECOM_SMTP_FROM
+//	                    optional relay for invite emails (decision 0010)
 //
 // "litecomd healthcheck" probes a running server's /healthz and exits non-zero on failure; the
 // container image uses it because the image has no shell or curl.
@@ -22,6 +29,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dankennedy/litecom/internal/auth"
+	"github.com/dankennedy/litecom/internal/mail"
 	"github.com/dankennedy/litecom/internal/server"
 	"github.com/dankennedy/litecom/internal/store/sqlite"
 )
@@ -57,14 +66,39 @@ func run(log *slog.Logger, addr, dataDir string) error {
 	}
 	defer st.Close()
 
+	publicURL := os.Getenv("LITECOM_PUBLIC_URL")
+	if publicURL == "" {
+		_, port, _ := net.SplitHostPort(addr)
+		publicURL = "http://localhost:" + port
+	}
+	authCfg := auth.Config{PublicURL: publicURL, Log: log}
+	if smtpAddr := os.Getenv("LITECOM_SMTP_ADDR"); smtpAddr != "" {
+		authCfg.Mailer = &mail.SMTP{
+			Addr:     smtpAddr,
+			Username: os.Getenv("LITECOM_SMTP_USERNAME"),
+			Password: os.Getenv("LITECOM_SMTP_PASSWORD"),
+			From:     os.Getenv("LITECOM_SMTP_FROM"),
+		}
+	}
+	authService := auth.New(st, authCfg)
+	if _, err := authService.PrepareSetup(ctx); err != nil {
+		return err
+	}
+
 	httpServer := &http.Server{
 		Addr:              addr,
-		Handler:           server.New(st).Handler(),
+		Handler:           server.New(st, authService, log).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	certFile, keyFile := os.Getenv("LITECOM_TLS_CERT"), os.Getenv("LITECOM_TLS_KEY")
 	errc := make(chan error, 1)
-	go func() { errc <- httpServer.ListenAndServe() }()
-	log.Info("litecom started", "addr", addr, "data_dir", dataDir, "version", server.Version)
+	if certFile != "" && keyFile != "" {
+		go func() { errc <- httpServer.ListenAndServeTLS(certFile, keyFile) }()
+	} else {
+		log.Warn("TLS is not configured; serving plain HTTP, which is only safe behind a TLS-terminating proxy or on a trusted network")
+		go func() { errc <- httpServer.ListenAndServe() }()
+	}
+	log.Info("litecom started", "addr", addr, "public_url", publicURL, "data_dir", dataDir, "tls", certFile != "", "version", server.Version)
 
 	select {
 	case err := <-errc:

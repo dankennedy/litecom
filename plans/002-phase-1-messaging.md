@@ -133,7 +133,8 @@ with messages.
 ## 9. Store additions
 
 All with conformance tests: users gain an optional email address; invites (email, create,
-consume once, expiry), setup token state,
+consume once, expiry), creating the first user atomically (the setup token itself is held in
+memory, and each start issues a new one),
 session last-used time and expiry, direct channel lookup by member set, public channel directory,
 and an event lookup by `(channel, seq)` for edit and delete validation.
 

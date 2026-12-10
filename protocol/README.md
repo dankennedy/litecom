@@ -9,8 +9,11 @@ what the schema cannot say: transport, ordering and delivery rules.
 - The client offers a subprotocol: `litecom.v1.proto` (binary protobuf, the default) or
   `litecom.v1.json` (the canonical protobuf JSON mapping, for debugging and scripts). Each
   WebSocket message carries exactly one `ClientFrame` or `ServerFrame`.
-- REST endpoints (history, uploads, admin) accept and return the same messages as
-  `application/x-protobuf` or `application/json`.
+- REST endpoints accept and return the same messages as `application/x-protobuf` or
+  `application/json`; the response uses `Accept` if it names one, otherwise the request's type.
+  Sign-in and invites are REST (`auth.proto` lists the endpoints); authenticated requests send
+  `Authorization: Bearer <session token>`. Errors are an `Error` message with a matching HTTP
+  status.
 - Webhooks and HTTP slash-command extensions use Slack-compatible JSON, not this schema.
 
 ## Identity and ordering

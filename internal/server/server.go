@@ -4,9 +4,11 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"time"
 
+	"github.com/dankennedy/litecom/internal/auth"
 	"github.com/dankennedy/litecom/internal/store"
 )
 
@@ -15,10 +17,15 @@ var Version = "dev"
 
 type Server struct {
 	store store.Store
+	auth  *auth.Service
+	log   *slog.Logger
 }
 
-func New(s store.Store) *Server {
-	return &Server{store: s}
+func New(s store.Store, a *auth.Service, log *slog.Logger) *Server {
+	if log == nil {
+		log = slog.Default()
+	}
+	return &Server{store: s, auth: a, log: log}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -26,6 +33,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /readyz", s.readyz)
 	mux.HandleFunc("GET /version", s.version)
+	mux.HandleFunc("POST /v1/auth/setup", s.setup)
+	mux.HandleFunc("POST /v1/auth/login", s.login)
+	mux.HandleFunc("POST /v1/auth/register", s.register)
+	mux.HandleFunc("POST /v1/auth/logout", s.logout)
+	mux.HandleFunc("POST /v1/invites", s.createInvite)
+	mux.HandleFunc("POST /v1/invites/lookup", s.lookupInvite)
 	return mux
 }
 
