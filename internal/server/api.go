@@ -51,6 +51,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, r, err)
 		return
 	}
+	s.ensureDefaultChannel(r)
 	write(w, r, http.StatusCreated, authResponse(res))
 }
 
@@ -79,6 +80,11 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, r, err)
 		return
 	}
+	if s.chat != nil {
+		// Connected clients load the user directory once, so they must hear about newcomers.
+		s.chat.UserUpdated(res.User)
+	}
+	s.ensureDefaultChannel(r)
 	write(w, r, http.StatusCreated, authResponse(res))
 }
 
@@ -130,4 +136,15 @@ func (s *Server) lookupInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	write(w, r, http.StatusOK, &litecomv1.LookupInviteResponse{Email: inv.Email, ExpiresUnixMs: inv.ExpiresAt.UnixMilli()})
+}
+
+// ensureDefaultChannel adds a new account to the default channel. A failure is logged, not
+// returned: the account exists, and the next start-up adds it.
+func (s *Server) ensureDefaultChannel(r *http.Request) {
+	if s.chat == nil {
+		return
+	}
+	if err := s.chat.EnsureDefaultChannel(r.Context()); err != nil {
+		s.log.Error("could not add the new account to the default channel", "error", err)
+	}
 }

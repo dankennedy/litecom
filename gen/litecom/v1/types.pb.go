@@ -346,6 +346,8 @@ type Channel struct {
 	// Messages older than this many days are removed; 0 means the server default (which may be to
 	// keep everything).
 	RetentionDays int32 `protobuf:"varint,6,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
+	// The server's default channel (normally #general): everyone is a member and nobody can leave.
+	IsDefault     bool `protobuf:"varint,7,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -420,6 +422,13 @@ func (x *Channel) GetRetentionDays() int32 {
 		return x.RetentionDays
 	}
 	return 0
+}
+
+func (x *Channel) GetIsDefault() bool {
+	if x != nil {
+		return x.IsDefault
+	}
+	return false
 }
 
 // The current user's view of a channel they belong to.
@@ -516,14 +525,16 @@ const file_litecom_v1_types_proto_rawDesc = "" +
 	"\fstatus_emoji\x18\x06 \x01(\tR\vstatusEmoji\x12\x1f\n" +
 	"\vstatus_text\x18\a \x01(\tR\n" +
 	"statusText\x123\n" +
-	"\x16status_expires_unix_ms\x18\b \x01(\x03R\x13statusExpiresUnixMs\"\xb2\x01\n" +
+	"\x16status_expires_unix_ms\x18\b \x01(\x03R\x13statusExpiresUnixMs\"\xd1\x01\n" +
 	"\aChannel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12+\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x17.litecom.v1.ChannelKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
 	"\x05topic\x18\x04 \x01(\tR\x05topic\x12\x19\n" +
 	"\blast_seq\x18\x05 \x01(\x03R\alastSeq\x12%\n" +
-	"\x0eretention_days\x18\x06 \x01(\x05R\rretentionDays\"\xd6\x01\n" +
+	"\x0eretention_days\x18\x06 \x01(\x05R\rretentionDays\x12\x1d\n" +
+	"\n" +
+	"is_default\x18\a \x01(\bR\tisDefault\"\xd6\x01\n" +
 	"\n" +
 	"Membership\x12-\n" +
 	"\achannel\x18\x01 \x01(\v2\x13.litecom.v1.ChannelR\achannel\x12\x19\n" +

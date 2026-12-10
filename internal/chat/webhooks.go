@@ -63,7 +63,11 @@ func (s *Service) outgoingHook(id int64) (store.Webhook, bool) {
 func (s *Service) createBot(ctx context.Context, name string) (store.User, error) {
 	suffix := make([]byte, 4)
 	_, _ = rand.Read(suffix)
-	return s.store.CreateUser(ctx, store.NewUser{Username: "bot-" + hex.EncodeToString(suffix), DisplayName: name, Role: store.RoleBot})
+	bot, err := s.store.CreateUser(ctx, store.NewUser{Username: "bot-" + hex.EncodeToString(suffix), DisplayName: name, Role: store.RoleBot})
+	if err == nil {
+		s.UserUpdated(bot)
+	}
+	return bot, err
 }
 
 func checkWebhookName(name string) (string, error) {

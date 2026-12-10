@@ -645,8 +645,9 @@ func applyChange(ctx context.Context, tx *sql.Tx, n store.NewEvent, seq int64) e
 	if f := c.Follow; f != nil {
 		for _, uid := range f.Users {
 			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO thread_follows (user_id, channel_id, root_seq, following) VALUES (?, ?, ?, 1) ON CONFLICT DO NOTHING`,
-				uid, channelID, f.RootSeq); err != nil {
+				`INSERT INTO thread_follows (user_id, channel_id, root_seq, following) VALUES (?, ?, ?, ?)
+				 ON CONFLICT (user_id, channel_id, root_seq) DO UPDATE SET following = excluded.following WHERE following = ?`,
+				uid, channelID, f.RootSeq, followYes, followUndecided); err != nil {
 				return err
 			}
 		}
@@ -1133,17 +1134,25 @@ func (s *Store) ThreadFollows(ctx context.Context, userID int64) ([]store.Thread
 		if err := rows.Scan(&f.ChannelID, &f.RootSeq, &following, &f.ReadSeq); err != nil {
 			return nil, err
 		}
-		f.Following = following != 0
+		f.Following = following == followYes
 		out = append(out, f)
 	}
 	return out, rows.Err()
 }
 
+// thread_follows.following: an explicit unfollow must survive later replies and mentions, but a
+// thread that was only read (opened) has no decision yet, so a reply or mention may still follow it.
+const (
+	followNo        = 0
+	followYes       = 1
+	followUndecided = 2
+)
+
 func markThreadRead(ctx context.Context, db execer, userID, channelID, rootSeq, seq int64) error {
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO thread_follows (user_id, channel_id, root_seq, following, read_seq) VALUES (?, ?, ?, 0, ?)
+		`INSERT INTO thread_follows (user_id, channel_id, root_seq, following, read_seq) VALUES (?, ?, ?, ?, ?)
 		 ON CONFLICT (user_id, channel_id, root_seq) DO UPDATE SET read_seq = max(read_seq, excluded.read_seq)`,
-		userID, channelID, rootSeq, seq)
+		userID, channelID, rootSeq, followUndecided, seq)
 	return err
 }
 
@@ -1155,7 +1164,7 @@ func (s *Store) SetThreadFollow(ctx context.Context, userID, channelID, rootSeq 
 	_, err := s.write.ExecContext(ctx,
 		`INSERT INTO thread_follows (user_id, channel_id, root_seq, following) VALUES (?, ?, ?, ?)
 		 ON CONFLICT (user_id, channel_id, root_seq) DO UPDATE SET following = excluded.following`,
-		userID, channelID, rootSeq, boolInt(follow))
+		userID, channelID, rootSeq, map[bool]int{true: followYes, false: followNo}[follow])
 	return err
 }
 

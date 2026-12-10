@@ -116,9 +116,12 @@ onBeforeUnmount(() => {
   <div class="chat" :class="{ 'with-thread': thread || searchQuery || list }">
     <Sidebar :client="client" :selected="selected" :token="session.token" :is-admin="isAdmin" @select="select" @dialog="dialog = $event" @sign-out="signOut()" @threads="(thread = null), (searchQuery = null), (list = { kind: 'threads' })" />
     <main>
-      <form class="searchbar" role="search" @submit.prevent="runSearch">
-        <input v-model="searchInput" type="search" :placeholder="strings.searchPlaceholder" :aria-label="strings.search" />
-      </form>
+      <div class="toolbar">
+        <form class="searchbar" role="search" @submit.prevent="runSearch">
+          <input v-model="searchInput" type="search" :placeholder="strings.searchPlaceholder" :aria-label="strings.search" />
+        </form>
+        <div id="channel-tools" class="channel-tools"></div>
+      </div>
       <p v-if="status === 'offline'" class="banner warn" role="status">{{ strings.offline }}</p>
       <p v-else-if="status === 'connecting' || status === 'syncing'" class="banner" role="status">{{ status === 'connecting' ? strings.connecting : strings.syncing }}</p>
       <MessagePane v-if="selected !== null" :key="String(selected)" :client="client" :channel-id="selected" :token="session.token" :focus-seq="focusSeq" @focused="focusSeq = null" @pins="(thread = null), (searchQuery = null), (list = { kind: 'pins', channelId: selected! })" @thread="thread = { channelId: selected!, rootSeq: $event }" />
