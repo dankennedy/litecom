@@ -15,8 +15,9 @@ import (
 
 const maxMentions = 50
 
-// A mention is "@name" not preceded by a word character, so email addresses do not match.
-var mentionPattern = regexp.MustCompile(`(?:^|[^\w@.])@([a-zA-Z0-9][a-zA-Z0-9._-]{1,31})`)
+// A mention is "@name" not preceded by a word character (so email addresses do not match) or a
+// backslash (an escaped "\@", which clients render as plain text).
+var mentionPattern = regexp.MustCompile(`(?:^|[^\w@.\\])@([a-zA-Z0-9][a-zA-Z0-9._-]{1,31})`)
 
 // mentions finds who text mentions among the channel's members. It returns the protocol form
 // and the rows for unread counts: mentioned users other than the author, 0 for @channel, and the

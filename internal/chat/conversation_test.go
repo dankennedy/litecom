@@ -104,7 +104,7 @@ func TestMentions(t *testing.T) {
 	})
 
 	// Clients cannot set mentions themselves; the server fills them from the text.
-	spoof := &litecomv1.MessagePosted{Text: "hi @Bob and @dave (not a member), mail me@root.example", Mentions: &litecomv1.Mentions{UserIds: []int64{e.ids["carol"]}}}
+	spoof := &litecomv1.MessagePosted{Text: "hi @Bob and @dave (not a member), mail me@root.example, not \\@carol", Mentions: &litecomv1.Mentions{UserIds: []int64{e.ids["carol"]}}}
 	root.ack(sendFrame(ch, "m1", 0, spoof))
 	f, _ := bob.await("mention", func(f *litecomv1.ServerFrame) bool { return f.GetEvent().GetEvent().GetMessagePosted() != nil })
 	if got := f.GetEvent().GetEvent().GetMessagePosted().GetMentions(); !slices.Equal(got.GetUserIds(), []int64{e.ids["bob"]}) || got.GetChannel() || got.GetHere() {
