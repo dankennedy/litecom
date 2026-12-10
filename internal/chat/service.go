@@ -26,18 +26,22 @@ const (
 	maxDirectMembers  = 8
 	defaultFetchLimit = 100
 	maxFetchLimit     = 500
+	maxThreadEvents   = 2000
+	maxReactionEmoji  = 50
 )
 
 var channelNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
 // Event kinds stored with each event are the protocol's Event body field numbers.
 const (
-	kindPosted         store.EventKind = 10
-	kindEdited         store.EventKind = 11
-	kindDeleted        store.EventKind = 12
-	kindMemberJoined   store.EventKind = 15
-	kindMemberLeft     store.EventKind = 16
-	kindChannelUpdated store.EventKind = 17
+	kindPosted          store.EventKind = 10
+	kindEdited          store.EventKind = 11
+	kindDeleted         store.EventKind = 12
+	kindReactionAdded   store.EventKind = 13
+	kindReactionRemoved store.EventKind = 14
+	kindMemberJoined    store.EventKind = 15
+	kindMemberLeft      store.EventKind = 16
+	kindChannelUpdated  store.EventKind = 17
 )
 
 type Config struct {
@@ -200,9 +204,6 @@ func (s *Service) send(ctx context.Context, c *conn, requestID uint64, u store.U
 	if req.GetClientMsgId() == "" || len(req.GetClientMsgId()) > 64 {
 		return apierr.Invalid("client_msg_id is required, up to 64 characters")
 	}
-	if req.GetThreadRootSeq() != 0 {
-		return apierr.Invalid("threads are not supported yet")
-	}
 	n := store.NewEvent{ChannelID: req.GetChannelId(), AuthorID: u.ID, ClientMsgID: req.GetClientMsgId()}
 	body := &litecomv1.Event{}
 	return s.inSequence(ctx, func() error {
@@ -223,32 +224,16 @@ func (s *Service) send(ctx context.Context, c *conn, requestID uint64, u store.U
 		if err := s.requireMember(n.ChannelID, u.ID); err != nil {
 			return err
 		}
-		switch b := req.GetBody().(type) {
-		case *litecomv1.Send_MessagePosted:
-			if err := checkText(b.MessagePosted.GetText()); err != nil {
-				return err
-			}
-			n.Kind, body.Body = kindPosted, &litecomv1.Event_MessagePosted{MessagePosted: b.MessagePosted}
-		case *litecomv1.Send_MessageEdited:
-			if err := checkText(b.MessageEdited.GetText()); err != nil {
-				return err
-			}
-			if err := s.checkTarget(ctx, n.ChannelID, b.MessageEdited.GetTargetSeq(), u, false); err != nil {
-				return err
-			}
-			n.Kind, n.TargetSeq, body.Body = kindEdited, b.MessageEdited.GetTargetSeq(), &litecomv1.Event_MessageEdited{MessageEdited: b.MessageEdited}
-		case *litecomv1.Send_MessageDeleted:
-			if err := s.checkTarget(ctx, n.ChannelID, b.MessageDeleted.GetTargetSeq(), u, true); err != nil {
-				return err
-			}
-			n.Kind, n.TargetSeq, body.Body = kindDeleted, b.MessageDeleted.GetTargetSeq(), &litecomv1.Event_MessageDeleted{MessageDeleted: b.MessageDeleted}
-		case nil:
-			return apierr.Invalid("send has no body")
-		default:
-			return apierr.Invalid("reactions are not supported yet")
+		if err := s.prepare(ctx, u, req, &n, body); err != nil {
+			return err
 		}
 		ev, dup, err := s.append(ctx, n, body)
-		if err != nil {
+		switch {
+		case n.Kind == kindReactionAdded && errors.Is(err, store.ErrExists):
+			return apierr.Invalid("you already reacted with that")
+		case n.Kind == kindReactionRemoved && errors.Is(err, store.ErrNotFound):
+			return apierr.Invalid("you have not reacted with that")
+		case err != nil:
 			return storeErr(err)
 		}
 		c.reply(requestID, &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_SendAck{SendAck: &litecomv1.SendAck{
@@ -261,27 +246,123 @@ func (s *Service) send(ctx context.Context, c *conn, requestID uint64, u store.U
 	})
 }
 
-// checkTarget allows an edit or delete only of a live message by the same author; admins may also
-// delete others' messages.
-func (s *Service) checkTarget(ctx context.Context, channelID, seq int64, u store.User, deleting bool) error {
+// prepare validates a send and fills in the event to append (sequencer only).
+func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send, n *store.NewEvent, body *litecomv1.Event) error {
+	switch b := req.GetBody().(type) {
+	case *litecomv1.Send_MessagePosted:
+		mp := proto.CloneOf(b.MessagePosted)
+		if err := checkText(mp.GetText()); err != nil {
+			return err
+		}
+		if len(mp.GetAttachments()) > 0 || mp.GetSenderName() != "" {
+			return apierr.Invalid("attachments and sender names are for integrations")
+		}
+		if root := req.GetThreadRootSeq(); root != 0 {
+			if _, err := s.liveTarget(ctx, n.ChannelID, root); err != nil {
+				return err
+			}
+			target, _ := s.store.EventBySeq(ctx, n.ChannelID, root)
+			if target.ThreadRootSeq != 0 {
+				return apierr.Invalid("replies cannot have replies; reply to the thread's root")
+			}
+			n.ThreadRootSeq = root
+		}
+		mentions, rows, err := s.mentions(ctx, n.ChannelID, u.ID, mp.GetText())
+		if err != nil {
+			return err
+		}
+		mp.Mentions = mentions
+		n.Kind, n.Change = kindPosted, &store.ChannelChange{Mentions: rows}
+		body.Body = &litecomv1.Event_MessagePosted{MessagePosted: mp}
+	case *litecomv1.Send_MessageEdited:
+		me := proto.CloneOf(b.MessageEdited)
+		if err := checkText(me.GetText()); err != nil {
+			return err
+		}
+		target, err := s.ownTarget(ctx, n.ChannelID, me.GetTargetSeq(), u, false)
+		if err != nil {
+			return err
+		}
+		// Mentions added by an edit are shown but do not raise unread mention counts.
+		if me.Mentions, _, err = s.mentions(ctx, n.ChannelID, u.ID, me.GetText()); err != nil {
+			return err
+		}
+		n.Kind, n.TargetSeq, n.ThreadRootSeq = kindEdited, target.Seq, target.ThreadRootSeq
+		body.Body = &litecomv1.Event_MessageEdited{MessageEdited: me}
+	case *litecomv1.Send_MessageDeleted:
+		target, err := s.ownTarget(ctx, n.ChannelID, b.MessageDeleted.GetTargetSeq(), u, true)
+		if err != nil {
+			return err
+		}
+		n.Kind, n.TargetSeq, n.ThreadRootSeq = kindDeleted, target.Seq, target.ThreadRootSeq
+		body.Body = &litecomv1.Event_MessageDeleted{MessageDeleted: b.MessageDeleted}
+	case *litecomv1.Send_ReactionAdded:
+		r := b.ReactionAdded
+		if !validEmoji(r.GetEmoji()) {
+			return apierr.Invalid("not an emoji or :shortcode:")
+		}
+		target, err := s.liveTarget(ctx, n.ChannelID, r.GetTargetSeq())
+		if err != nil {
+			return err
+		}
+		existing, err := s.store.Reactions(ctx, n.ChannelID, target.Seq)
+		if err != nil {
+			return err
+		}
+		emoji := map[string]bool{}
+		for _, e := range existing {
+			emoji[e.Emoji] = true
+		}
+		if !emoji[r.GetEmoji()] && len(emoji) >= maxReactionEmoji {
+			return apierr.Invalid("a message can have at most %d different reactions", maxReactionEmoji)
+		}
+		n.Kind, n.TargetSeq, n.ThreadRootSeq = kindReactionAdded, target.Seq, target.ThreadRootSeq
+		n.Change = &store.ChannelChange{AddReaction: &store.Reaction{TargetSeq: target.Seq, UserID: u.ID, Emoji: r.GetEmoji()}}
+		body.Body = &litecomv1.Event_ReactionAdded{ReactionAdded: r}
+	case *litecomv1.Send_ReactionRemoved:
+		r := b.ReactionRemoved
+		target, err := s.liveTarget(ctx, n.ChannelID, r.GetTargetSeq())
+		if err != nil {
+			return err
+		}
+		n.Kind, n.TargetSeq, n.ThreadRootSeq = kindReactionRemoved, target.Seq, target.ThreadRootSeq
+		n.Change = &store.ChannelChange{RemoveReaction: &store.Reaction{TargetSeq: target.Seq, UserID: u.ID, Emoji: r.GetEmoji()}}
+		body.Body = &litecomv1.Event_ReactionRemoved{ReactionRemoved: r}
+	default:
+		return apierr.Invalid("send has no body")
+	}
+	return nil
+}
+
+// liveTarget returns a message that exists and is not deleted.
+func (s *Service) liveTarget(ctx context.Context, channelID, seq int64) (store.Event, error) {
 	target, err := s.store.EventBySeq(ctx, channelID, seq)
 	if errors.Is(err, store.ErrNotFound) || (err == nil && target.Kind != kindPosted) {
-		return apierr.New(litecomv1.ErrorCode_ERROR_CODE_NOT_FOUND, "no such message")
+		return store.Event{}, apierr.New(litecomv1.ErrorCode_ERROR_CODE_NOT_FOUND, "no such message")
 	}
 	if err != nil {
-		return err
-	}
-	if target.AuthorID != u.ID && !(deleting && u.Role == store.RoleAdmin) {
-		return apierr.Forbidden
+		return store.Event{}, err
 	}
 	later, err := s.store.EventsTargeting(ctx, channelID, seq)
 	if err != nil {
-		return err
+		return store.Event{}, err
 	}
 	if slices.ContainsFunc(later, func(e store.Event) bool { return e.Kind == kindDeleted }) {
-		return apierr.New(litecomv1.ErrorCode_ERROR_CODE_NOT_FOUND, "that message was deleted")
+		return store.Event{}, apierr.New(litecomv1.ErrorCode_ERROR_CODE_NOT_FOUND, "that message was deleted")
 	}
-	return nil
+	return target, nil
+}
+
+// ownTarget is liveTarget restricted to the author's own messages; admins may also delete others'.
+func (s *Service) ownTarget(ctx context.Context, channelID, seq int64, u store.User, deleting bool) (store.Event, error) {
+	target, err := s.liveTarget(ctx, channelID, seq)
+	if err != nil {
+		return store.Event{}, err
+	}
+	if target.AuthorID != u.ID && !(deleting && u.Role == store.RoleAdmin) {
+		return store.Event{}, apierr.Forbidden
+	}
+	return target, nil
 }
 
 func (s *Service) membership(ctx context.Context, channelID, userID int64) (*litecomv1.Membership, error) {
@@ -289,17 +370,20 @@ func (s *Service) membership(ctx context.Context, channelID, userID int64) (*lit
 	if err != nil {
 		return nil, err
 	}
-	var readSeq int64
-	if ms, err := s.store.Members(ctx, channelID); err == nil {
-		for _, m := range ms {
-			if m.UserID == userID {
-				readSeq = m.ReadSeq
-			}
-		}
+	m, err := s.store.MemberOf(ctx, channelID, userID)
+	if err != nil {
+		return nil, err
 	}
-	ids := s.hub.memberIDs(channelID)
+	return s.membershipProto(c, m), nil
+}
+
+func (s *Service) membershipProto(c store.Channel, m store.Member) *litecomv1.Membership {
+	ids := s.hub.memberIDs(c.ID)
 	slices.Sort(ids)
-	return &litecomv1.Membership{Channel: channelProto(c), ReadSeq: readSeq, MemberIds: ids}, nil
+	return &litecomv1.Membership{
+		Channel: channelProto(c), ReadSeq: m.ReadSeq, MemberIds: ids,
+		MentionCount: m.MentionCount, NotifyLevel: litecomv1.NotifyLevel(m.NotifyLevel),
+	}
 }
 
 func channelProto(c store.Channel) *litecomv1.Channel {
@@ -560,9 +644,57 @@ func (s *Service) markRead(ctx context.Context, c *conn, requestID uint64, u sto
 	if err != nil {
 		return storeErr(err)
 	}
-	marker := &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_ReadMarker{ReadMarker: &litecomv1.ReadMarker{ChannelId: req.GetChannelId(), Seq: seq}}}
+	m, err := s.store.MemberOf(ctx, req.GetChannelId(), u.ID)
+	if err != nil {
+		return storeErr(err)
+	}
+	marker := &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_ReadMarker{ReadMarker: &litecomv1.ReadMarker{
+		ChannelId: req.GetChannelId(), Seq: seq, MentionCount: m.MentionCount,
+	}}}
 	c.reply(requestID, proto.CloneOf(marker))
 	s.hub.sendToUser(u.ID, marker, c)
+	return nil
+}
+
+func (s *Service) fetchThread(ctx context.Context, u store.User, req *litecomv1.FetchThread) (*litecomv1.ServerFrame, error) {
+	if err := s.requireMember(req.GetChannelId(), u.ID); err != nil {
+		return nil, err
+	}
+	evs, err := s.store.EventsInThread(ctx, req.GetChannelId(), req.GetRootSeq(), maxThreadEvents+1)
+	if err != nil {
+		return nil, err
+	}
+	if len(evs) == 0 || evs[0].Seq != req.GetRootSeq() {
+		return nil, apierr.New(litecomv1.ErrorCode_ERROR_CODE_NOT_FOUND, "no such thread")
+	}
+	batch := &litecomv1.EventBatch{More: len(evs) > maxThreadEvents}
+	for _, ev := range evs[:min(len(evs), maxThreadEvents)] {
+		pe, err := decodeEvent(ev)
+		if err != nil {
+			return nil, err
+		}
+		batch.Events = append(batch.Events, pe)
+	}
+	return &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_EventBatch{EventBatch: batch}}, nil
+}
+
+func (s *Service) setNotifyLevel(ctx context.Context, c *conn, requestID uint64, u store.User, req *litecomv1.SetNotifyLevel) error {
+	level := store.NotifyLevel(req.GetLevel())
+	if level < store.NotifyAll || level > store.NotifyNone {
+		return apierr.Invalid("level must be all, mentions or none")
+	}
+	if err := s.requireMember(req.GetChannelId(), u.ID); err != nil {
+		return err
+	}
+	if err := s.store.SetNotifyLevel(ctx, req.GetChannelId(), u.ID, level); err != nil {
+		return storeErr(err)
+	}
+	m, err := s.membership(ctx, req.GetChannelId(), u.ID)
+	if err != nil {
+		return err
+	}
+	c.reply(requestID, membershipFrame(m))
+	s.hub.sendToUser(u.ID, membershipFrame(proto.CloneOf(m)), c)
 	return nil
 }
 

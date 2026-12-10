@@ -96,11 +96,29 @@ type NewChannel struct {
 	MemberIDs []int64
 }
 
+type NotifyLevel int
+
+const (
+	NotifyAll      NotifyLevel = 1
+	NotifyMentions NotifyLevel = 2
+	NotifyNone     NotifyLevel = 3
+)
+
 type Member struct {
-	ChannelID int64
+	ChannelID   int64
+	UserID      int64
+	JoinedAt    time.Time
+	ReadSeq     int64
+	NotifyLevel NotifyLevel
+	// MentionCount is set by ChannelsForUser and MemberOf: events after ReadSeq, by others, that
+	// mention the user or the whole channel.
+	MentionCount int64
+}
+
+type Reaction struct {
+	TargetSeq int64
 	UserID    int64
-	JoinedAt  time.Time
-	ReadSeq   int64
+	Emoji     string
 }
 
 // EventKind mirrors the Event body cases in the protocol. The store does not interpret it; it is
@@ -141,6 +159,13 @@ type ChannelChange struct {
 	RemoveMember int64
 	Name         string
 	Topic        *string // nil leaves the topic unchanged; "" clears it
+	// AddReaction fails with ErrExists if the user already has it; RemoveReaction fails with
+	// ErrNotFound if they do not.
+	AddReaction    *Reaction
+	RemoveReaction *Reaction
+	// Mentions records who the event mentions (user id 0 for the whole channel), for unread
+	// mention counts.
+	Mentions []int64
 }
 
 // Store is the persistence contract. All methods are safe for concurrent use.
@@ -177,6 +202,11 @@ type Store interface {
 	AddMember(ctx context.Context, channelID, userID int64) error
 	RemoveMember(ctx context.Context, channelID, userID int64) error
 	Members(ctx context.Context, channelID int64) ([]Member, error)
+	// MemberOf returns one membership with its mention count; ErrNotFound if not a member.
+	MemberOf(ctx context.Context, channelID, userID int64) (Member, error)
+	SetNotifyLevel(ctx context.Context, channelID, userID int64, level NotifyLevel) error
+	// Reactions returns the current reactions on a message.
+	Reactions(ctx context.Context, channelID, targetSeq int64) ([]Reaction, error)
 
 	// AppendEvent durably stores an event with the channel's next seq and a new pos. When the
 	// author already stored an event with the same ClientMsgID in the same channel, it returns
@@ -186,6 +216,9 @@ type Store interface {
 	EventBySeq(ctx context.Context, channelID, seq int64) (Event, error)
 	// EventByClientMsgID finds an author's event by its idempotency key.
 	EventByClientMsgID(ctx context.Context, authorID int64, clientMsgID string) (Event, error)
+	// EventsInThread returns a thread's root, its replies and every event targeting them, oldest
+	// first, up to limit.
+	EventsInThread(ctx context.Context, channelID, rootSeq int64, limit int) ([]Event, error)
 	// EventsTargeting returns the events whose TargetSeq is seq (edits, deletes), oldest first.
 	EventsTargeting(ctx context.Context, channelID, seq int64) ([]Event, error)
 	// Events returns up to limit events of a channel with seq > afterSeq, oldest first.

@@ -40,6 +40,17 @@ message Membership {
   // Highest seq the user has read, across all their clients.
   int64 read_seq = 2;
   repeated int64 member_ids = 3;
+  // Messages after read_seq that mention the user (directly, @channel or @here).
+  int64 mention_count = 4;
+  NotifyLevel notify_level = 5;
+}
+
+// What a client should notify about for a channel. The server only stores the choice.
+enum NotifyLevel {
+  NOTIFY_LEVEL_UNSPECIFIED = 0;
+  NOTIFY_LEVEL_ALL = 1;
+  NOTIFY_LEVEL_MENTIONS = 2;
+  NOTIFY_LEVEL_NONE = 3;
 }
 
 enum Presence {

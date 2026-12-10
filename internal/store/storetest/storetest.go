@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -42,6 +43,10 @@ func Run(t *testing.T, open Open) {
 		{"EventBySeq", testEventBySeq},
 		{"ChangesApplyWithTheirEvent", testChannelChanges},
 		{"EventsTargeting", testEventsTargeting},
+		{"Reactions", testReactions},
+		{"MentionCounts", testMentionCounts},
+		{"NotifyLevel", testNotifyLevel},
+		{"EventsInThread", testEventsInThread},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -569,6 +574,131 @@ func testEventsTargeting(t *testing.T, s store.Store) {
 	evs, err := s.EventsTargeting(ctx(t), c.ID, 1)
 	if err != nil || len(evs) != 2 || evs[0].ClientMsgID != "edit0" {
 		t.Fatalf("EventsTargeting: %v, %v", seqsOf(evs), err)
+	}
+}
+
+func testReactions(t *testing.T, s store.Store) {
+	a, b := mustUser(t, s, "alice"), mustUser(t, s, "bob")
+	c := mustChannel(t, s, "general", a.ID, b.ID)
+	msg := mustAppend(t, s, c.ID, a.ID, "m1")
+	react := func(user int64, add bool, emoji string) error {
+		r := &store.Reaction{TargetSeq: msg.Seq, UserID: user, Emoji: emoji}
+		change := &store.ChannelChange{AddReaction: r}
+		if !add {
+			change = &store.ChannelChange{RemoveReaction: r}
+		}
+		_, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: user, Kind: 13, TargetSeq: msg.Seq, Change: change})
+		return err
+	}
+	for _, step := range []struct {
+		user  int64
+		add   bool
+		emoji string
+		want  error
+	}{
+		{a.ID, true, ":+1:", nil},
+		{b.ID, true, ":+1:", nil},
+		{b.ID, true, "🎉", nil},
+		{a.ID, true, ":+1:", store.ErrExists},
+		{a.ID, false, "🎉", store.ErrNotFound},
+		{b.ID, false, ":+1:", nil},
+	} {
+		if err := react(step.user, step.add, step.emoji); !errors.Is(err, step.want) && !(err == nil && step.want == nil) {
+			t.Fatalf("react %+v: got %v, want %v", step, err, step.want)
+		}
+	}
+	rs, err := s.Reactions(ctx(t), c.ID, msg.Seq)
+	if err != nil || len(rs) != 2 || rs[0].Emoji != ":+1:" || rs[0].UserID != a.ID || rs[1].Emoji != "🎉" {
+		t.Fatalf("Reactions: %+v, %v", rs, err)
+	}
+	// Rejected reactions store no event.
+	if ch, _ := s.ChannelByID(ctx(t), c.ID); ch.LastSeq != 5 {
+		t.Fatalf("last seq %d, want 5 (one message and four accepted reaction changes)", ch.LastSeq)
+	}
+}
+
+func testMentionCounts(t *testing.T, s store.Store) {
+	a, b := mustUser(t, s, "alice"), mustUser(t, s, "bob")
+	c := mustChannel(t, s, "general", a.ID, b.ID)
+	mention := func(author int64, who ...int64) store.Event {
+		ev, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: author, Kind: 10, Change: &store.ChannelChange{Mentions: who}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ev
+	}
+	mention(a.ID, b.ID)
+	mention(a.ID, 0)      // @channel
+	mention(b.ID, 0)      // bob's own @channel does not count for bob
+	last := mention(a.ID) // no mentions
+	count := func(user int64) int64 {
+		m, err := s.MemberOf(ctx(t), c.ID, user)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.MentionCount
+	}
+	if n := count(b.ID); n != 2 {
+		t.Fatalf("bob has %d mentions, want 2", n)
+	}
+	if n := count(a.ID); n != 1 {
+		t.Fatalf("alice has %d mentions, want 1 (bob's @channel)", n)
+	}
+	if _, err := s.SetReadMarker(ctx(t), c.ID, b.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(b.ID); n != 1 {
+		t.Fatalf("after reading seq 1 bob has %d mentions, want 1", n)
+	}
+	_, members, _ := s.ChannelsForUser(ctx(t), b.ID)
+	if members[0].MentionCount != 1 {
+		t.Fatalf("ChannelsForUser mention count %d, want 1", members[0].MentionCount)
+	}
+	s.SetReadMarker(ctx(t), c.ID, b.ID, last.Seq)
+	if n := count(b.ID); n != 0 {
+		t.Fatalf("after reading everything bob has %d mentions", n)
+	}
+	if _, err := s.MemberOf(ctx(t), c.ID, 999); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("non-member: got %v, want ErrNotFound", err)
+	}
+}
+
+func testNotifyLevel(t *testing.T, s store.Store) {
+	a := mustUser(t, s, "alice")
+	c := mustChannel(t, s, "general", a.ID)
+	if m, _ := s.MemberOf(ctx(t), c.ID, a.ID); m.NotifyLevel != store.NotifyAll {
+		t.Fatalf("default notify level %d, want all", m.NotifyLevel)
+	}
+	if err := s.SetNotifyLevel(ctx(t), c.ID, a.ID, store.NotifyNone); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := s.MemberOf(ctx(t), c.ID, a.ID); m.NotifyLevel != store.NotifyNone {
+		t.Fatalf("notify level %d, want none", m.NotifyLevel)
+	}
+	if err := s.SetNotifyLevel(ctx(t), c.ID, a.ID+1, store.NotifyNone); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("non-member: got %v, want ErrNotFound", err)
+	}
+}
+
+func testEventsInThread(t *testing.T, s store.Store) {
+	a := mustUser(t, s, "alice")
+	c := mustChannel(t, s, "general", a.ID)
+	app := func(id string, root, target int64) store.Event {
+		ev, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: a.ID, ClientMsgID: id, Kind: 10, ThreadRootSeq: root, TargetSeq: target})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ev
+	}
+	root := app("root", 0, 0)              // 1
+	app("other", 0, 0)                     // 2
+	reply := app("reply", root.Seq, 0)     // 3
+	app("react-root", 0, root.Seq)         // 4: reaction on the root
+	app("edit-reply", root.Seq, reply.Seq) // 5: edit of the reply carries the root
+	app("unrelated", 0, 2)                 // 6
+	evs, err := s.EventsInThread(ctx(t), c.ID, root.Seq, 100)
+	if got := seqsOf(evs); err != nil || !slices.Equal(got, []int64{1, 3, 4, 5}) {
+		t.Fatalf("EventsInThread: %v, %v", got, err)
 	}
 }
 

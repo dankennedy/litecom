@@ -181,6 +181,15 @@ func (h *hub) setPresence(userID int64, p litecomv1.Presence) {
 	h.broadcastLocked(presenceFrame(userID, p))
 }
 
+func (h *hub) presenceOf(userID int64) litecomv1.Presence {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if p, ok := h.presence[userID]; ok {
+		return p
+	}
+	return litecomv1.Presence_PRESENCE_OFFLINE
+}
+
 func (h *hub) presenceSnapshot() []*litecomv1.PresenceChanged {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
