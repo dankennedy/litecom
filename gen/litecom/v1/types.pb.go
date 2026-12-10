@@ -342,7 +342,10 @@ type Channel struct {
 	Name  string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	Topic string                 `protobuf:"bytes,4,opt,name=topic,proto3" json:"topic,omitempty"`
 	// Highest seq in the channel when this was sent.
-	LastSeq       int64 `protobuf:"varint,5,opt,name=last_seq,json=lastSeq,proto3" json:"last_seq,omitempty"`
+	LastSeq int64 `protobuf:"varint,5,opt,name=last_seq,json=lastSeq,proto3" json:"last_seq,omitempty"`
+	// Messages older than this many days are removed; 0 means the server default (which may be to
+	// keep everything).
+	RetentionDays int32 `protobuf:"varint,6,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -408,6 +411,13 @@ func (x *Channel) GetTopic() string {
 func (x *Channel) GetLastSeq() int64 {
 	if x != nil {
 		return x.LastSeq
+	}
+	return 0
+}
+
+func (x *Channel) GetRetentionDays() int32 {
+	if x != nil {
+		return x.RetentionDays
 	}
 	return 0
 }
@@ -506,13 +516,14 @@ const file_litecom_v1_types_proto_rawDesc = "" +
 	"\fstatus_emoji\x18\x06 \x01(\tR\vstatusEmoji\x12\x1f\n" +
 	"\vstatus_text\x18\a \x01(\tR\n" +
 	"statusText\x123\n" +
-	"\x16status_expires_unix_ms\x18\b \x01(\x03R\x13statusExpiresUnixMs\"\x8b\x01\n" +
+	"\x16status_expires_unix_ms\x18\b \x01(\x03R\x13statusExpiresUnixMs\"\xb2\x01\n" +
 	"\aChannel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12+\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x17.litecom.v1.ChannelKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
 	"\x05topic\x18\x04 \x01(\tR\x05topic\x12\x19\n" +
-	"\blast_seq\x18\x05 \x01(\x03R\alastSeq\"\xd6\x01\n" +
+	"\blast_seq\x18\x05 \x01(\x03R\alastSeq\x12%\n" +
+	"\x0eretention_days\x18\x06 \x01(\x05R\rretentionDays\"\xd6\x01\n" +
 	"\n" +
 	"Membership\x12-\n" +
 	"\achannel\x18\x01 \x01(\v2\x13.litecom.v1.ChannelR\achannel\x12\x19\n" +

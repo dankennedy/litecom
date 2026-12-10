@@ -1,7 +1,7 @@
 # 005: v1 features
 
 - **Status:** Accepted (2026-12-11): the owner asked to continue with the v1 items. Open points
-  proceed on the defaults in Q-60 to Q-65.
+  proceed on the defaults in Q-60 to Q-65. **Implemented** 2026-12-11 in PRs #14 to #19; see §8.
 - **Scope:** the v1 rows of plan 001's feature table and the items plan 003 §10 deferred:
   typing indicators, custom status, "also send to channel", file and image uploads, full-text
   search, pins, thread follow and unread, bot accounts with API tokens, delayed command responses,
@@ -73,3 +73,17 @@
 New, all proceeding on their defaults: Q-60 upload limit (25 MB), Q-61 retention default (forever),
 Q-62 who may pin (any member), Q-63 who may create bots (admins), Q-64 search covers only channels
 the user is in now (yes), Q-65 per-user storage quota (none).
+
+## 8. Outcome (2026-12-11)
+
+All six PRs merged, each after CI passed on its own head commit, with tests against a real server
+and clean `-race` runs. Deviations from this plan:
+
+- Retention expires messages **in place** (seq kept; text, files, search entry, mentions and pin
+  removed; `expired = true`) instead of appending a delete event per message, so a large expiry
+  run does not flood clients. Clients holding the text keep it until they reload.
+- Thread unread counts are computed from each thread's events when listed, not stored per reply.
+- Search jumps load history back to the hit (`loadUntil`) rather than adding an `around_seq` fetch.
+- Not checked by hand in a browser: uploads, pins and threads panels, bots, retention. Search was.
+- The harness workload was not extended with the new event kinds; they use the same sequencer and
+  append path it already proves.

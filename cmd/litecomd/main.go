@@ -11,6 +11,9 @@
 //	                    expects a TLS-terminating proxy in front (decision 0009)
 //	LITECOM_SMTP_ADDR, LITECOM_SMTP_USERNAME, LITECOM_SMTP_PASSWORD, LITECOM_SMTP_FROM
 //	                    optional relay for invite emails (decision 0010)
+//	LITECOM_RETENTION_DAYS
+//	                    default message retention in days for channels without their own
+//	                    setting (default 0: keep everything)
 //	LITECOM_MAX_UPLOAD_MB
 //	                    largest file upload in megabytes (default 25)
 //	LITECOM_GIPHY_API_KEY
@@ -98,7 +101,7 @@ func run(log *slog.Logger, addr, dataDir string) error {
 		return err
 	}
 
-	chatService, err := chat.New(ctx, st, authService, chat.Config{Blobs: blobs, Version: server.Version, Log: log, PublicURL: publicURL, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY")})
+	chatService, err := chat.New(ctx, st, authService, chat.Config{Blobs: blobs, Version: server.Version, Log: log, PublicURL: publicURL, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY"), DefaultRetentionDays: atoiOr(os.Getenv("LITECOM_RETENTION_DAYS"), 0)})
 	if err != nil {
 		return err
 	}
@@ -157,6 +160,13 @@ func healthcheck(addr string) error {
 		return fmt.Errorf("healthz returned %d", res.StatusCode)
 	}
 	return nil
+}
+
+func atoiOr(s string, fallback int) int {
+	if n, err := strconv.Atoi(s); err == nil && n >= 0 {
+		return n
+	}
+	return fallback
 }
 
 func maxUploadBytes() int64 {

@@ -70,6 +70,10 @@ type Config struct {
 	OutboxPoll, OutboxBaseDelay, OutboxMaxDelay, OutboxGiveUp time.Duration
 	// StatusSweep is how often expired custom statuses are cleared (default 1 minute).
 	StatusSweep time.Duration
+	// DefaultRetentionDays applies to channels without their own setting; 0 keeps everything
+	// (Q-61). RetentionSweep is how often expiry runs (default 1 hour).
+	DefaultRetentionDays int
+	RetentionSweep       time.Duration
 	// Blobs holds uploaded files; with FileSweep (default 1 hour) it lets the service remove
 	// deleted and abandoned uploads. Nil disables the sweep.
 	Blobs     blob.Store
@@ -133,6 +137,7 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	cfg.OutboxGiveUp = cmp.Or(cfg.OutboxGiveUp, 24*time.Hour)
 	cfg.StatusSweep = cmp.Or(cfg.StatusSweep, time.Minute)
 	cfg.FileSweep = cmp.Or(cfg.FileSweep, time.Hour)
+	cfg.RetentionSweep = cmp.Or(cfg.RetentionSweep, time.Hour)
 	svc := &Service{
 		store: s, auth: a, hub: newHub(cfg.PresenceGrace), log: cfg.Log, cfg: cfg,
 		work: make(chan func()), stop: make(chan struct{}), stopped: make(chan struct{}),
@@ -155,6 +160,7 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	go svc.dispatch()
 	go svc.expireStatuses()
 	go svc.sweepFiles()
+	go svc.enforceRetention()
 	return svc, nil
 }
 
@@ -347,7 +353,7 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 	switch b := req.GetBody().(type) {
 	case *litecomv1.Send_MessagePosted:
 		mp := proto.CloneOf(b.MessagePosted)
-		if !trusted && (len(mp.GetAttachments()) > 0 || mp.GetSenderName() != "" || mp.GetAction()) {
+		if !trusted && (len(mp.GetAttachments()) > 0 || mp.GetSenderName() != "" || mp.GetAction() || mp.GetExpired()) {
 			return apierr.Invalid("attachments, actions and sender names are set by the server")
 		}
 		if err := checkAttachments(mp.GetAttachments()); err != nil {
@@ -540,6 +546,9 @@ func (s *Service) liveTarget(ctx context.Context, channelID, seq int64) (store.E
 	if slices.ContainsFunc(later, func(e store.Event) bool { return e.Kind == kindDeleted }) {
 		return store.Event{}, apierr.New(litecomv1.ErrorCode_ERROR_CODE_NOT_FOUND, "that message was deleted")
 	}
+	if isExpired(target) {
+		return store.Event{}, apierr.New(litecomv1.ErrorCode_ERROR_CODE_NOT_FOUND, "that message has expired")
+	}
 	return target, nil
 }
 
@@ -577,7 +586,7 @@ func (s *Service) membershipProto(c store.Channel, m store.Member) *litecomv1.Me
 }
 
 func channelProto(c store.Channel) *litecomv1.Channel {
-	return &litecomv1.Channel{Id: c.ID, Kind: litecomv1.ChannelKind(c.Kind), Name: c.Name, Topic: c.Topic, LastSeq: c.LastSeq}
+	return &litecomv1.Channel{Id: c.ID, Kind: litecomv1.ChannelKind(c.Kind), Name: c.Name, Topic: c.Topic, LastSeq: c.LastSeq, RetentionDays: int32(c.RetentionDays)}
 }
 
 func membershipFrame(m *litecomv1.Membership) *litecomv1.ServerFrame {

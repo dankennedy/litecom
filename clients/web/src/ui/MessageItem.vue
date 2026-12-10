@@ -85,6 +85,7 @@ const reactions = computed(() =>
         <time :title="fullTime">{{ time }}</time>
       </header>
       <p v-if="msg.deleted" class="muted">{{ strings.deleted }}</p>
+      <p v-else-if="msg.expired" class="muted">{{ strings.expired }}</p>
       <div v-else-if="editing" class="edit">
         <RichEditor :client="client" :placeholder="strings.editPlaceholder" :initial="msg.text" mode="edit" @submit="saveEdit" @cancel="emit('edit', null)" />
       </div>
@@ -115,7 +116,7 @@ const reactions = computed(() =>
         </button>
       </template>
     </div>
-    <div v-if="!msg.deleted && !pending && !editing" class="actions">
+    <div v-if="!msg.deleted && !msg.expired && !pending && !editing" class="actions">
       <button class="icon" :title="strings.react" @click="showPicker = !showPicker">☺</button>
       <button v-if="!inThread && msg.threadRootSeq === 0n" class="icon" :title="strings.reply" @click="emit('thread', msg.seq)">💬</button>
       <button class="icon" :title="msg.pinned ? strings.unpin : strings.pin" @click="client.pin(channelId, msg.seq, !msg.pinned)">📌</button>

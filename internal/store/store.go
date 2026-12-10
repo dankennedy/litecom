@@ -97,6 +97,8 @@ type Channel struct {
 	CreatedBy int64
 	CreatedAt time.Time
 	LastSeq   int64
+	// RetentionDays is how long messages are kept; 0 means the server default.
+	RetentionDays int
 }
 
 type NewChannel struct {
@@ -424,6 +426,16 @@ type Store interface {
 	// MarkThreadRead moves the read marker forward, without changing whether the user follows.
 	MarkThreadRead(ctx context.Context, userID, channelID, rootSeq, seq int64) error
 	SetThreadFollow(ctx context.Context, userID, channelID, rootSeq int64, follow bool) error
+
+	SetChannelRetention(ctx context.Context, channelID int64, days int) error
+	// EventsCreatedBefore returns up to limit events of a channel created before the time, with
+	// seq > afterSeq, oldest first; for retention.
+	EventsCreatedBefore(ctx context.Context, channelID int64, before time.Time, afterSeq int64, limit int) ([]Event, error)
+	// ExpireMessage replaces a message event's payload and removes what made it findable or
+	// downloadable (search entry, files, mention rows), in one transaction. ScrubEvent replaces
+	// only the payload, for an edit of an expired message.
+	ExpireMessage(ctx context.Context, channelID, seq int64, payload []byte) error
+	ScrubEvent(ctx context.Context, channelID, seq int64, payload []byte) error
 
 	AddPasskey(ctx context.Context, p Passkey) error
 	PasskeysForUser(ctx context.Context, userID int64) ([]Passkey, error)
