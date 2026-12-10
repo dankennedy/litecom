@@ -35,6 +35,19 @@ section with the date, and any resulting decision goes in `decisions/`.
 | Q-44 | Browser notifications (the Notification API) while the tab is open, following each channel's notify level? | phase 3 | Yes, after the user grants permission |
 | Q-24 | Guest (single-channel) accounts needed? | phase 4 | Not in v1 |
 
+## Calls (plan 006)
+
+| # | Question | Blocks | Recommended default |
+|---|---|---|---|
+| Q-70 | Route every call, one-to-one included, through an SFU inside `litecomd` (rather than peer to peer)? | 6a | Yes; it always connects with no internet or STUN, and one code path serves both call types |
+| Q-71 | Largest call? | 6b | 25 participants (`LITECOM_CALL_MAX_PARTICIPANTS`); receivers subscribe only to the video on screen |
+| Q-72 | Which calls ring? | 6a | One-to-one and group DMs ring for 30 seconds; channel calls do not ring, they show as in progress and notify by notify level |
+| Q-73 | Screen sharing in this plan? | 6e | Yes, one sharer at a time per call |
+| Q-74 | Media ports? | 6b | UDP on the HTTP port number (8080/udp), ICE over TCP on 8081 as a fallback |
+| Q-75 | Record calls in channel history (started, ended, missed) as events? | 6a | Yes; a missed call counts as a mention |
+| Q-76 | End-to-end encrypted calls? | 6b | No, consistent with decision 0009; media is encrypted in transit and the server forwards it |
+| Q-77 | Who may start a call in a channel? | 6a | Any member, as with posting |
+
 ## Clients
 
 | # | Question | Blocks | Recommended default |
