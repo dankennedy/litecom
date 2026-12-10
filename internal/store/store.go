@@ -198,6 +198,22 @@ type ChannelChange struct {
 	// Follow records thread interest for a reply: Users start following the thread unless they
 	// already chose, and Reader's read marker moves to this event's seq.
 	Follow *ThreadFollowChange
+	// StartCall records the channel's active call, started by this event (ErrExists if the
+	// channel already has one); its ChannelID and StartedSeq are taken from the event. EndCall
+	// removes the active call with this id (ErrNotFound if there is none).
+	StartCall *ActiveCall
+	EndCall   string
+}
+
+// ActiveCall is a call that has started and not yet ended. Only its existence is stored, so a
+// restart can end the calls it interrupted; who is in a call lives in memory.
+type ActiveCall struct {
+	ID         string
+	ChannelID  int64
+	StartedSeq int64
+	StartedBy  int64
+	Video      bool
+	StartedAt  time.Time
 }
 
 type ThreadFollowChange struct {
@@ -443,6 +459,8 @@ type Store interface {
 	UsePasskey(ctx context.Context, id, data []byte, at time.Time) error
 	DeletePasskey(ctx context.Context, userID int64, id []byte) error
 
+	// ActiveCalls lists calls that have started and not ended, oldest first.
+	ActiveCalls(ctx context.Context) ([]ActiveCall, error)
 	Ping(ctx context.Context) error
 	Close() error
 }

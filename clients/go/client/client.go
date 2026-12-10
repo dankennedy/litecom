@@ -46,6 +46,10 @@ type Config struct {
 	OnEvent func(*litecomv1.Event)
 	// OnSendFailed is called when the server rejects a send permanently (not for retryable errors).
 	OnSendFailed func(clientMsgID string, err error)
+	// OnCall is called for each call frame (CallState, CallRinging, CallRingStopped, CallLeft)
+	// after it is applied. It runs on the receive goroutine with the client locked and must not
+	// block or call back into the client.
+	OnCall func(*litecomv1.ServerFrame)
 	// DialOptions are passed to the WebSocket dialer, for example to set an HTTP client.
 	DialOptions *websocket.DialOptions
 }
@@ -89,6 +93,7 @@ type Client struct {
 	ready    chan struct{} // closed while a connection has finished its replay
 	changed  chan struct{} // closed and replaced whenever state changes, for WaitFor
 	helloID  uint64
+	calls    callState
 }
 
 func New(cfg Config) *Client {
@@ -100,6 +105,7 @@ func New(cfg Config) *Client {
 		acks:     map[string]*litecomv1.SendAck{},
 		ready:    make(chan struct{}),
 		changed:  make(chan struct{}),
+		calls:    callState{active: map[string]*litecomv1.CallState{}, ringing: map[string]*litecomv1.CallRinging{}},
 	}
 }
 
@@ -276,6 +282,8 @@ func (c *Client) receive(ctx context.Context, ws *websocket.Conn, f *litecomv1.S
 		c.ackLocked(k.SendAck)
 	case *litecomv1.ServerFrame_Error:
 		c.sendErrorLocked(id, k.Error)
+	default:
+		c.callFrameLocked(f)
 	}
 	if ch, ok := c.waiting[id]; ok && id != 0 {
 		delete(c.waiting, id)
@@ -286,6 +294,7 @@ func (c *Client) receive(ctx context.Context, ws *websocket.Conn, f *litecomv1.S
 // welcomeLocked applies the authoritative membership list (or resets after a truncated resume).
 func (c *Client) welcomeLocked(w *litecomv1.Welcome) {
 	c.user = w.GetUser()
+	c.callWelcomeLocked(w)
 	keep := map[int64]bool{}
 	for _, m := range w.GetMemberships() {
 		keep[m.GetChannel().GetId()] = true
@@ -320,6 +329,7 @@ func (c *Client) replayDoneLocked(ctx context.Context, ws *websocket.Conn) {
 			c.fillLocked(ctx, ws, id, st)
 		}
 	}
+	c.rejoinCallLocked(ctx, ws)
 	select {
 	case <-c.ready:
 	default:

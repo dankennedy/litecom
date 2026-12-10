@@ -56,6 +56,7 @@ func Run(t *testing.T, open Open) {
 		{"Search", testSearch},
 		{"PinsAndThreadFollows", testPinsAndThreads},
 		{"Retention", testRetention},
+		{"ActiveCalls", testActiveCalls},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1113,4 +1114,49 @@ func seqsOf(evs []store.Event) []int64 {
 		out[i] = ev.Seq
 	}
 	return out
+}
+
+func testActiveCalls(t *testing.T, s store.Store) {
+	a, b := mustUser(t, s, "alice"), mustUser(t, s, "bob")
+	c := mustChannel(t, s, "general", a.ID, b.ID)
+	d := mustChannel(t, s, "random", a.ID, b.ID)
+	change := func(channelID, author int64, ch *store.ChannelChange) (store.Event, error) {
+		ev, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: channelID, AuthorID: author, Kind: 1, Change: ch})
+		return ev, err
+	}
+	started, err := change(c.ID, a.ID, &store.ChannelChange{StartCall: &store.ActiveCall{ID: "call-1", Video: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One active call per channel, and the failed append leaves no event behind.
+	if _, err := change(c.ID, b.ID, &store.ChannelChange{StartCall: &store.ActiveCall{ID: "call-2"}}); !errors.Is(err, store.ErrExists) {
+		t.Fatalf("second call in a channel: got %v, want ErrExists", err)
+	}
+	if _, err := change(d.ID, b.ID, &store.ChannelChange{StartCall: &store.ActiveCall{ID: "call-3"}}); err != nil {
+		t.Fatal(err)
+	}
+	calls, err := s.ActiveCalls(ctx(t))
+	if err != nil || len(calls) != 2 {
+		t.Fatalf("ActiveCalls: %+v, %v", calls, err)
+	}
+	first := calls[0]
+	if first.ID != "call-1" || first.ChannelID != c.ID || first.StartedSeq != started.Seq || first.StartedBy != a.ID || !first.Video || first.StartedAt.IsZero() {
+		t.Fatalf("first active call: %+v (started seq %d)", first, started.Seq)
+	}
+	// Ending needs the right channel and an active call.
+	if _, err := change(d.ID, a.ID, &store.ChannelChange{EndCall: "call-1"}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("ending from another channel: got %v, want ErrNotFound", err)
+	}
+	if _, err := change(c.ID, a.ID, &store.ChannelChange{EndCall: "call-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := change(c.ID, a.ID, &store.ChannelChange{EndCall: "call-1"}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("ending twice: got %v, want ErrNotFound", err)
+	}
+	if calls, err := s.ActiveCalls(ctx(t)); err != nil || len(calls) != 1 || calls[0].ID != "call-3" {
+		t.Fatalf("ActiveCalls after end: %+v, %v", calls, err)
+	}
+	if ch, err := s.ChannelByID(ctx(t), c.ID); err != nil || ch.LastSeq != started.Seq+1 {
+		t.Fatalf("channel last seq %d, want %d (failed appends must not take a seq)", ch.LastSeq, started.Seq+1)
+	}
 }

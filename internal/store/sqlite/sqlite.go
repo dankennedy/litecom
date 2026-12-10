@@ -657,6 +657,19 @@ func applyChange(ctx context.Context, tx *sql.Tx, n store.NewEvent, seq int64) e
 			}
 		}
 	}
+	if a := c.StartCall; a != nil {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO active_calls (id, channel_id, started_seq, started_by, video, started_unix_ms) VALUES (?, ?, ?, ?, ?, ?)`,
+			a.ID, channelID, seq, n.AuthorID, a.Video, ms(time.Now())); err != nil {
+			return err
+		}
+	}
+	if c.EndCall != "" {
+		res, err := tx.ExecContext(ctx, `DELETE FROM active_calls WHERE id = ? AND channel_id = ?`, c.EndCall, channelID)
+		if err := affectedOne(res, err); err != nil {
+			return err
+		}
+	}
 	if c.DeleteFilesOf != 0 {
 		if _, err := tx.ExecContext(ctx, `UPDATE files SET deleted = 1 WHERE channel_id = ? AND seq = ?`, channelID, c.DeleteFilesOf); err != nil {
 			return err
@@ -1114,6 +1127,26 @@ func (s *Store) Pins(ctx context.Context, channelID int64) ([]store.Pin, error) 
 		}
 		p.PinnedAt = fromMS(at)
 		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) ActiveCalls(ctx context.Context) ([]store.ActiveCall, error) {
+	rows, err := s.read.QueryContext(ctx,
+		`SELECT id, channel_id, started_seq, started_by, video, started_unix_ms FROM active_calls ORDER BY started_unix_ms, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.ActiveCall
+	for rows.Next() {
+		var a store.ActiveCall
+		var at int64
+		if err := rows.Scan(&a.ID, &a.ChannelID, &a.StartedSeq, &a.StartedBy, &a.Video, &at); err != nil {
+			return nil, err
+		}
+		a.StartedAt = fromMS(at)
+		out = append(out, a)
 	}
 	return out, rows.Err()
 }

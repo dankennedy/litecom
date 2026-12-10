@@ -21,6 +21,9 @@
 //	                    largest file upload in megabytes (default 25)
 //	LITECOM_GIPHY_API_KEY
 //	                    enables /giphy (needs internet access)
+//	LITECOM_CALLS       "off" turns voice and video calls off (default on)
+//	LITECOM_CALL_MAX_PARTICIPANTS
+//	                    most people in one call (default 25)
 //
 // "litecomd healthcheck" probes a running server's /healthz and exits non-zero on failure; the
 // container image uses it because the image has no shell or curl.
@@ -37,6 +40,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -104,7 +108,8 @@ func run(log *slog.Logger, addr, dataDir string) error {
 		return err
 	}
 
-	chatService, err := chat.New(ctx, st, authService, chat.Config{Blobs: blobs, Version: server.Version, Log: log, PublicURL: publicURL, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY"), DefaultRetentionDays: atoiOr(os.Getenv("LITECOM_RETENTION_DAYS"), 0), DefaultChannel: envOr("LITECOM_DEFAULT_CHANNEL", "general")})
+	chatService, err := chat.New(ctx, st, authService, chat.Config{Blobs: blobs, Version: server.Version, Log: log, PublicURL: publicURL, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY"), DefaultRetentionDays: atoiOr(os.Getenv("LITECOM_RETENTION_DAYS"), 0), DefaultChannel: envOr("LITECOM_DEFAULT_CHANNEL", "general"),
+		CallsDisabled: strings.EqualFold(os.Getenv("LITECOM_CALLS"), "off"), MaxCallParticipants: atoiOr(os.Getenv("LITECOM_CALL_MAX_PARTICIPANTS"), 0)})
 	if err != nil {
 		return err
 	}

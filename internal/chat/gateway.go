@@ -61,6 +61,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.hub.unregister(c)
+	defer s.callConnClosed(c)
 
 	go s.writeLoop(ctx, ws, c)
 	go s.pingLoop(ctx, ws, c)
@@ -99,6 +100,7 @@ func (s *Service) handshake(ctx context.Context, ws *websocket.Conn, json bool) 
 	}
 	c := newConn(u.ID, auth.HashToken(hello.GetSessionToken()), json)
 	s.hub.register(c)
+	s.callSnapshot(c)
 	fail := func(err error) (*conn, store.User, error) {
 		s.hub.unregister(c)
 		return nil, store.User{}, err
@@ -112,7 +114,7 @@ func (s *Service) handshake(ctx context.Context, ws *websocket.Conn, json bool) 
 	if err != nil {
 		return fail(err)
 	}
-	welcome := &litecomv1.Welcome{User: UserProto(u), ServerVersion: s.cfg.Version, HeadPos: head, Presence: s.hub.presenceSnapshot()}
+	welcome := &litecomv1.Welcome{User: UserProto(u), ServerVersion: s.cfg.Version, HeadPos: head, Presence: s.hub.presenceSnapshot(), CallsEnabled: !s.cfg.CallsDisabled}
 	for i, ch := range chans {
 		welcome.Memberships = append(welcome.Memberships, s.membershipProto(ch, members[i]))
 	}
@@ -225,7 +227,7 @@ func (s *Service) readLoop(ctx context.Context, ws *websocket.Conn, c *conn, u s
 		// Sends over the rate are delayed, not rejected. Rejecting one while accepting the next
 		// would let a client's messages overtake each other when it retries; waiting keeps them
 		// in order and pushes back on a flooding client through TCP.
-		if f.GetSend() != nil || f.GetRunCommand() != nil {
+		if f.GetSend() != nil || f.GetRunCommand() != nil || f.GetStartCall() != nil || f.GetJoinCall() != nil || f.GetDeclineCall() != nil {
 			if err := limiter.Wait(ctx); err != nil {
 				return
 			}
@@ -290,6 +292,16 @@ func (s *Service) handle(ctx context.Context, c *conn, u store.User, f *litecomv
 		return s.replyWith(c, id)(s.search(ctx, u, k.Search))
 	case *litecomv1.ClientFrame_SetTyping:
 		return s.typing(c, u, k.SetTyping)
+	case *litecomv1.ClientFrame_StartCall:
+		return s.startCall(ctx, c, id, u, k.StartCall)
+	case *litecomv1.ClientFrame_JoinCall:
+		return s.joinCall(ctx, c, id, u, k.JoinCall)
+	case *litecomv1.ClientFrame_LeaveCall:
+		return s.leaveCall(ctx, c, id, u, k.LeaveCall)
+	case *litecomv1.ClientFrame_DeclineCall:
+		return s.declineCall(ctx, c, id, u, k.DeclineCall)
+	case *litecomv1.ClientFrame_SetCallMedia:
+		return s.setCallMedia(ctx, c, id, u, k.SetCallMedia)
 	case *litecomv1.ClientFrame_ListCommands:
 		c.reply(id, &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_CommandList{CommandList: &litecomv1.CommandList{Commands: s.commandList()}}})
 		return nil

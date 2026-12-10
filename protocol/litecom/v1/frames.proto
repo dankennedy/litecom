@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package litecom.v1;
 
+import "litecom/v1/calls.proto";
 import "litecom/v1/events.proto";
 import "litecom/v1/types.proto";
 
@@ -38,6 +39,11 @@ message ClientFrame {
     MarkThreadRead mark_thread_read = 33;
     SetThreadFollow set_thread_follow = 34;
     SetRetention set_retention = 35;
+    StartCall start_call = 36;
+    JoinCall join_call = 37;
+    LeaveCall leave_call = 38;
+    DeclineCall decline_call = 39;
+    SetCallMedia set_call_media = 40;
   }
 }
 
@@ -74,6 +80,10 @@ message ServerFrame {
     SearchResults search_results = 27;
     PinList pin_list = 28;
     ThreadList thread_list = 29;
+    CallState call_state = 30;
+    CallRinging call_ringing = 31;
+    CallRingStopped call_ring_stopped = 32;
+    CallLeft call_left = 33;
   }
 }
 
@@ -102,6 +112,9 @@ message Welcome {
   // True when the client was too far behind to replay: nothing is replayed, and the client should
   // discard its local history, fetch recent events per channel, and continue from head_pos.
   bool resume_truncated = 6;
+  // The server allows calls (an admin can turn them off). Active calls and ringing follow as
+  // CallState and CallRinging frames.
+  bool calls_enabled = 7;
 }
 
 // Post a message or change one. Retrying with the same client_msg_id never creates a second event.
