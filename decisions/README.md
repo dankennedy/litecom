@@ -18,3 +18,5 @@ Format: Status, Date, Context, Decision, Consequences. Keep each short.
 | 0009 | [TLS in transit only](./0009-tls-only.md) | Accepted |
 | 0010 | [Local accounts, setup URL, invites, passwords and passkeys](./0010-accounts-and-sign-in.md) | Accepted |
 | 0011 | [Slack-style threads](./0011-slack-style-threads.md) | Accepted |
+| 0012 | [Vue 3 for the web client](./0012-vue-web-client.md) | Accepted |
+| 0013 | [Clients grouped under clients/](./0013-client-layout.md) | Accepted |

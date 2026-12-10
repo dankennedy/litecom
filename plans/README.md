@@ -9,3 +9,4 @@ top (Proposed, Accepted, Superseded). When the owner accepts a choice in a plan,
 | 001 | [Architecture and roadmap](./001-architecture-and-roadmap.md) | Proposed |
 | 002 | [Phase 1, messaging core](./002-phase-1-messaging.md) | Implemented |
 | 003 | [Phase 2, conversation features and integrations](./003-phase-2-conversation-features.md) | Implemented |
+| 004 | [Phase 3, the web client](./004-phase-3-web-client.md) | Accepted |

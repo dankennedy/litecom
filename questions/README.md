@@ -25,15 +25,15 @@ section with the date, and any resulting decision goes in `decisions/`.
 | Q-30 | Who may create integrations (incoming and outgoing webhooks, extension slash commands)? | phase 2 | Admins only |
 | Q-31 | Avatars: served only to signed-in users? | phase 2 | Yes; the web client fetches them with its session |
 | Q-32 | Outgoing webhooks: how long to keep retrying an unreachable receiver? | phase 2 | 24 hours with backoff, then give up and log |
+| Q-42 | TUI language: Go, sharing the Go client library? | TUI | Go with Bubble Tea |
+| Q-43 | Web client language: English only for now, with strings kept in one place so translations can be added? | phase 3 | Yes |
+| Q-44 | Browser notifications (the Notification API) while the tab is open, following each channel's notify level? | phase 3 | Yes, after the user grants permission |
 | Q-24 | Guest (single-channel) accounts needed? | phase 4 | Not in v1 |
 
 ## Clients
 
 | # | Question | Blocks | Recommended default |
 |---|---|---|---|
-| Q-40 | Web client framework: Vue 3 or a smaller one (Svelte, Solid)? | phase 3 | Svelte, for bundle size |
-| Q-41 | Desktop: wrap the web client with Tauri, or no desktop app until asked? | later | Tauri, after the web client |
-| Q-42 | TUI language: Go (sharing the protocol package with the server) or another? | phase 4 | Go with Bubble Tea |
 
 ## Answered
 
@@ -54,3 +54,5 @@ section with the date, and any resulting decision goes in `decisions/`.
 | Q-26 | 30-day sliding sessions (2026-12-10) | decision 0010 |
 | Q-27 | 16 KiB message text limit (2026-12-10) | plan 002 §2 |
 | Q-20 | Slack-style single-level threads (2026-12-10) | decision 0011 |
+| Q-40 | Vue 3 (2026-12-10) | decision 0012 |
+| Q-41 | Desktop is a native Avalonia client, not a Tauri wrapper; clients grouped under clients/ (2026-12-10) | decision 0013 |

@@ -158,7 +158,7 @@ litecom/
 One Go module at the root rather than a `server/` module, so a Go TUI can share the generated
 protocol package (changed during phase 0, 2026-12-09).
 
-Desktop: wrap the web client (Tauri, small footprint) rather than writing a separate native client (Q-41).
+Clients live under `clients/` (decision 0013): web (Vue 3), a Capacitor mobile app wrapping the web build, a Go TUI, and a native Avalonia desktop client instead of a Tauri wrapper.
 
 ## Roadmap (proposed)
 
