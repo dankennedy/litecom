@@ -19,7 +19,12 @@ Distil the session; never paste raw transcripts, credentials or real data.
   checked in Chrome), #17 pins and thread follow/unread, #18 bot accounts and `response_url`,
   #19 retention (in-place expiry through the sequencer). v1 complete.
 - **Not checked by hand:** uploads, pins/threads panels, bots, retention in a real browser.
-- **Next:** owner's choice: browser checks of the above, or the parked clients.
+- **Browser check (same day, PR #20):** two users on separate origins (localhost and 127.0.0.1).
+  Found and fixed: new accounts showed as "Unknown" (now broadcast as `UserUpdated`); opening a
+  thread before replying stopped auto-follow (follow rows gained an "undecided" state). Owner
+  asked for a default `#general` everyone is in and cannot leave, and the channel controls moved
+  into a toolbar beside search with a labelled Pinned button. All shipped in #20.
+- **Next:** owner's choice; the parked clients (TUI, Avalonia, Capacitor) are the open track.
 
 ## 2026-12-10 (late night): Rich editor
 
