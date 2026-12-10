@@ -6,6 +6,20 @@ Distil the session; never paste raw transcripts, credentials or real data.
 
 > New machine: clone, then follow `memory/project-state.md` → "▶ Start here".
 
+## 2026-12-10 (night): Web client
+
+- **Owner:** Vue 3 (decision 0012); group clients for future TUI, Avalonia desktop and Capacitor
+  mobile apps (decision 0013, which replaces the Tauri idea). Q-42 (TUI language) stays open with a
+  Go default.
+- **PR #9 (3a):** `clients/` layout, the Go client moved to `clients/go/client`, Vite scaffold,
+  TypeScript protocol generation, embedded serving with CSP and caching, Docker Node stage, CI web
+  job with a bundle budget.
+- **PR #10 (3b):** the TypeScript core, and `Hello.skip_replay` for fresh page loads. Fixed: a sent
+  message vanished between its ack and its event; the test setup's timer held Vitest open for 10 s.
+- **PR #11 (3c):** the screens. A manual Chrome run found the composer unfocused on open and hover
+  actions clipped in the thread panel; both fixed.
+- **Next:** 3d, passkeys and admin integrations pages.
+
 ## 2026-12-10 (evening): Phase 2 built and merged
 
 - **Owner:** Slack-style threads (decision 0011), "continue": plan 003 written and phase 2 built

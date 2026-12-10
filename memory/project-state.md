@@ -15,32 +15,32 @@ dates.
 
 ## Where things are
 
-- **Phases 0 to 2 complete** (2026-12-10; PRs #1 to #8 merged). The MVP feature table of plan 001
-  is complete at the protocol level:
-  - accounts (setup URL, invites, passwords, sessions), channels and DMs, post/edit/delete,
-    resume and gap fill, read markers, presence (phases 0 and 1, plan 002);
-  - threads, reactions, mentions with unread counts, notification levels, profiles and avatars,
-    slash commands with `/giphy` and signed extension commands, incoming and outgoing webhooks with
-    a transactional outbox (phase 2, plan 003).
-- **Proof:** `internal/harness` runs 20 clients plus an outgoing webhook through hundreds of
-  connection cuts, lost acks and two restarts per run: exactly-once in-order delivery to clients,
-  at-least-once to webhooks. CI runs it under `-race`.
-- **Measured:** image 17.5 MB; idle memory 6.9 MiB; durable append about 5.5 ms on Linux; fan-out
-  to 100 members 15 µs.
-- **Decided:** 0001 to 0011; open questions with defaults in [questions/](../questions/README.md).
-- **Not yet:** any UI. The server is usable through the API, the Go client and webhooks only.
+- **Phases 0 to 2 complete**, and **phase 3 (web client) mostly done** (2026-12-10; PRs #1 to #11
+  merged):
+  - server: accounts, channels, DMs, threads, reactions, mentions, avatars, slash commands,
+    webhooks (plans 002, 003);
+  - clients grouped under `clients/` (decision 0013); Go client library at `clients/go/client`;
+  - `clients/web` (Vue 3, decision 0012), served by `litecomd`:
+    - a TypeScript core with outbox persistence, history paging and live threads;
+    - screens for sign-in, setup, invites, channels, DMs, messages, threads, reactions, profile
+      and notifications.
+- **Manually checked in Chrome** (2026-12-10) against a local server:
+  - setup, channel creation, Markdown, `/me`, a reaction and a thread reply;
+  - an outage while sending: the message was delivered once after the restart.
+- **Proof:** `internal/harness` (exactly-once to clients, at-least-once to webhooks, under faults);
+  the web core is tested against a real `litecomd` in CI.
+- **Measured:** image 17.6 MB; idle memory 6.9 MiB; web bundle 74 KiB gzipped (budget 150).
+- **Decided:** 0001 to 0013.
 
 ## Branches
 
-- `main` only. Phase PRs merge with merge commits once CI passes, as the owner asked for phases 1
-  and 2 (2026-12-10).
+- `main` only. PRs merge with merge commits once CI passes, as the owner asked (2026-12-10).
 
 ## Next
 
-1. Phase 3, the web client (plan 004 to write): Vue 3 or Svelte (Q-40), served by the server,
-   passkeys (decision 0010), markdown rendering, avatars via authenticated fetch.
-2. v1 items deferred in plan 003 §10: file uploads, search, pins, bots with API tokens, thread
-   follow and unread, delayed command responses.
+1. PR 3d (plan 004 §4): passkeys (WebAuthn) and admin pages for integrations.
+2. Then: the Capacitor mobile app (`clients/mobile`), the TUI (`clients/tui`, Q-42), the Avalonia
+   desktop client, and the v1 items in plan 003 §10.
 
 ## Environment notes
 
