@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	litecomv1 "github.com/dankennedy/litecom/gen/litecom/v1"
 	"github.com/dankennedy/litecom/client"
+	litecomv1 "github.com/dankennedy/litecom/gen/litecom/v1"
 	"github.com/dankennedy/litecom/internal/auth"
 	"github.com/dankennedy/litecom/internal/chat"
 	"github.com/dankennedy/litecom/internal/server"
