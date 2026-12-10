@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - name: Tests, including the storage conformance suite
+        run: go test -race -count=1 ./...
+
+  protocol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
+      - name: Lint and format
+        run: |
+          go tool -modfile=tools/go.mod buf lint
+          go tool -modfile=tools/go.mod buf format --diff --exit-code
+      - name: Generated code is up to date
+        run: |
+          go tool -modfile=tools/go.mod buf generate
+          git diff --exit-code -- gen
+      - name: No breaking changes against main
+        run: |
+          if git cat-file -e origin/main:buf.yaml 2>/dev/null; then
+            go tool -modfile=tools/go.mod buf breaking --against '.git#ref=refs/remotes/origin/main'
+          else
+            echo "main has no protocol yet; skipping"
+          fi
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false
+          build-args: VERSION=${{ github.sha }}

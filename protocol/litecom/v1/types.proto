@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package litecom.v1;
+
+enum UserRole {
+  USER_ROLE_UNSPECIFIED = 0;
+  USER_ROLE_MEMBER = 1;
+  USER_ROLE_ADMIN = 2;
+}
+
+message User {
+  int64 id = 1;
+  string username = 2;
+  string display_name = 3;
+  UserRole role = 4;
+  // Changes when the avatar changes, so clients can cache avatar images by (id, avatar_version).
+  int64 avatar_version = 5;
+}
+
+enum ChannelKind {
+  CHANNEL_KIND_UNSPECIFIED = 0;
+  CHANNEL_KIND_PUBLIC = 1;
+  CHANNEL_KIND_PRIVATE = 2;
+  // Direct message between two users, or a group DM of up to eight. No name.
+  CHANNEL_KIND_DIRECT = 3;
+}
+
+message Channel {
+  int64 id = 1;
+  ChannelKind kind = 2;
+  string name = 3;
+  string topic = 4;
+  // Highest seq in the channel when this was sent.
+  int64 last_seq = 5;
+}
+
+// The current user's view of a channel they belong to.
+message Membership {
+  Channel channel = 1;
+  // Highest seq the user has read, across all their clients.
+  int64 read_seq = 2;
+  repeated int64 member_ids = 3;
+}
+
+enum Presence {
+  PRESENCE_UNSPECIFIED = 0;
+  PRESENCE_ONLINE = 1;
+  PRESENCE_AWAY = 2;
+  PRESENCE_OFFLINE = 3;
+}

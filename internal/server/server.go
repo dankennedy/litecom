@@ -1,0 +1,51 @@
+// Package server wires litecom's HTTP and WebSocket endpoints.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/dankennedy/litecom/internal/store"
+)
+
+// Version is set at build time with -ldflags "-X github.com/dankennedy/litecom/internal/server.Version=...".
+var Version = "dev"
+
+type Server struct {
+	store store.Store
+}
+
+func New(s store.Store) *Server {
+	return &Server{store: s}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", s.healthz)
+	mux.HandleFunc("GET /readyz", s.readyz)
+	mux.HandleFunc("GET /version", s.version)
+	return mux
+}
+
+// healthz reports that the process is serving; it does not touch storage, so a slow disk does
+// not get the container restarted.
+func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusOK)
+}
+
+func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.store.Ping(ctx); err != nil {
+		http.Error(w, "storage unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+func (s *Server) version(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"version": Version})
+}

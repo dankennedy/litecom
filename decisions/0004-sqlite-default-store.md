@@ -18,6 +18,7 @@ must pass the same conformance suite.
 
 - WAL mode with a single writer goroutine; FTS5 for search when it arrives in v1.
 - Backups are SQLite online backups to the data volume.
-- Driver choice (pure-Go `modernc.org/sqlite`, keeping a static, cgo-free binary and easy arm64
-  builds, or cgo `mattn/go-sqlite3`) is settled by a phase 0 benchmark; the pure-Go driver is the
-  starting point.
+- Driver: pure-Go `modernc.org/sqlite`, which keeps the binary static and cgo-free for easy
+  arm64 builds. Benchmarked on 2026-12-09 against cgo `mattn/go-sqlite3` with the append
+  transaction shape (WAL, `synchronous=FULL`, Linux container): 5.8 ms against 5.5 ms per durable
+  append. The fsync dominates, so the 6% difference does not justify cgo.

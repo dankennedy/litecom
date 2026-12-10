@@ -145,13 +145,18 @@ A per-user global event cursor (one number for "everything I can see") is simple
 
 ```
 litecom/
-  server/        Go backend (decision 0001)
+  cmd/litecomd/  server entry point (decision 0001)
+  internal/      server packages: store, sqlite store, HTTP/WebSocket server
+  protocol/      .proto schema and delivery rules (decision 0005)
+  gen/           generated Go protocol code
   web/           browser client (served by the server)
   tui/           terminal client
-  protocol/      protocol spec, OpenAPI, JSON schemas, shared test vectors
   docs/          developer and operator documentation
   Dockerfile
 ```
+
+One Go module at the root rather than a `server/` module, so a Go TUI can share the generated
+protocol package (changed during phase 0, 2026-12-09).
 
 Desktop: wrap the web client (Tauri, small footprint) rather than writing a separate native client (Q-41).
 
@@ -165,5 +170,11 @@ Desktop: wrap the web client (Tauri, small footprint) rather than writing a sepa
 | 3 | Web client (MVP surface) | Team can use it day to day in a browser |
 | 4 | TUI client, PostgreSQL store, v1 features (files, search, bots, pins) | As listed |
 | Later | Desktop wrapper, voice (WebRTC), OIDC | Each gets its own plan |
+
+Measured at the end of phase 0 (2026-12-09): image 13.7 MB, idle memory 5.8 MiB. A durable
+append (idempotency check, sequence, insert, fsync) costs about 5.5 ms on Linux in Docker on WSL2,
+so one writer sustains roughly 180 messages a second, well above a small team's peak. If that ever
+binds, group commit (several appends per transaction and fsync) is the lever, without weakening the
+ack-after-durable rule.
 
 Reliability (phase 1) is proven with a fault-injection test harness before any client UI is built.
