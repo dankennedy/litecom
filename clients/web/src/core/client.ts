@@ -545,8 +545,8 @@ export class LitecomClient {
     return id
   }
 
-  post(channelId: bigint, text: string, threadRootSeq = 0n, alsoInChannel = false): string {
-    return this.send({ channelId, threadRootSeq, body: { case: 'messagePosted', value: { text, alsoInChannel } } })
+  post(channelId: bigint, text: string, threadRootSeq = 0n, alsoInChannel = false, fileIds: string[] = []): string {
+    return this.send({ channelId, threadRootSeq, body: { case: 'messagePosted', value: { text, alsoInChannel, files: fileIds.map((id) => ({ id })) } } })
   }
 
   edit(channelId: bigint, targetSeq: bigint, text: string): string {

@@ -5,6 +5,7 @@ import type { MessageView } from '../core/fold'
 import { UserRole } from '../gen/litecom/v1/types_pb'
 import { strings } from '../strings'
 import Avatar from './Avatar.vue'
+import FileView from './FileView.vue'
 import Markdown from './Markdown.vue'
 import RichEditor from './editor/RichEditor.vue'
 import { shortcode } from './markdown'
@@ -92,6 +93,9 @@ const reactions = computed(() =>
           <Markdown :text="msg.text" :me="me?.username" />
           <span v-if="msg.edited" class="muted small">{{ strings.edited }}</span>
           <span v-if="pending" class="muted small">{{ strings.sending }}</span>
+        </div>
+        <div v-if="msg.files.length" class="files">
+          <FileView v-for="f in msg.files" :key="f.id" :file="f" :token="token" />
         </div>
         <div v-for="(a, i) in msg.attachments" :key="i" class="attachment" :style="{ borderColor: a.color || undefined }">
           <a v-if="a.title && a.titleUrl" :href="a.titleUrl" target="_blank" rel="noopener noreferrer nofollow"><strong>{{ a.title }}</strong></a>

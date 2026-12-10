@@ -133,6 +133,50 @@ export const integrations = {
     fetch(`/v1/integrations/${kind}/${id}`, { method: 'DELETE', headers: authed(token) }),
 }
 
+export interface UploadedFile {
+  id: string
+  name: string
+  size: string
+  mimeType: string
+  width?: number
+  height?: number
+  hasPreview?: boolean
+}
+
+// uploadFile sends one file, reporting progress (0 to 1); XMLHttpRequest because fetch cannot
+// report upload progress.
+export function uploadFile(token: string, file: File, onProgress: (fraction: number) => void): Promise<UploadedFile> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `/v1/files?name=${encodeURIComponent(file.name)}`)
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    xhr.setRequestHeader('Accept', 'application/json')
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total)
+    xhr.onload = () => {
+      const body = JSON.parse(xhr.responseText || '{}') as { file?: UploadedFile; message?: string }
+      if (xhr.status === 201 && body.file) resolve(body.file)
+      else reject(new ApiError(body.message || `Upload failed (${xhr.status})`))
+    }
+    xhr.onerror = () => reject(new ApiError('Upload failed: the server could not be reached.'))
+    xhr.send(file)
+  })
+}
+
+// fileURL fetches a file (or its preview) with the session, cached as a blob URL.
+const fileCache = new Map<string, Promise<string>>()
+export function fileURL(token: string, id: string, preview: boolean): Promise<string> {
+  const key = `${id}/${preview}`
+  let p = fileCache.get(key)
+  if (!p) {
+    p = fetch(`/v1/files/${id}${preview ? '/preview' : ''}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('file'))))
+      .then((b) => URL.createObjectURL(b))
+    p.catch(() => fileCache.delete(key))
+    fileCache.set(key, p)
+  }
+  return p
+}
+
 // Avatars need the session, so they are fetched and shown as blob URLs (Q-31), cached by
 // user and version.
 const avatarCache = new Map<string, Promise<string>>()

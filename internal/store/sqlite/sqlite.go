@@ -591,6 +591,19 @@ func applyChange(ctx context.Context, tx *sql.Tx, n store.NewEvent, seq int64) e
 			return err
 		}
 	}
+	for _, id := range c.AttachFiles {
+		res, err := tx.ExecContext(ctx,
+			`UPDATE files SET channel_id = ?, seq = ? WHERE id = ? AND uploader_id = ? AND channel_id = 0 AND deleted = 0`,
+			channelID, seq, id, n.AuthorID)
+		if err := affectedOne(res, err); err != nil {
+			return err
+		}
+	}
+	if c.DeleteFilesOf != 0 {
+		if _, err := tx.ExecContext(ctx, `UPDATE files SET deleted = 1 WHERE channel_id = ? AND seq = ?`, channelID, c.DeleteFilesOf); err != nil {
+			return err
+		}
+	}
 	for _, uid := range c.Mentions {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO mentions (user_id, channel_id, seq, author_id) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
 			uid, channelID, seq, n.AuthorID); err != nil {
@@ -877,4 +890,58 @@ func (s *Store) UsePasskey(ctx context.Context, id, data []byte, at time.Time) e
 func (s *Store) DeletePasskey(ctx context.Context, userID int64, id []byte) error {
 	res, err := s.write.ExecContext(ctx, `DELETE FROM passkeys WHERE id = ? AND user_id = ?`, id, userID)
 	return affectedOne(res, err)
+}
+
+// Files
+
+const fileCols = `id, uploader_id, name, mime_type, size, width, height, has_preview, channel_id, seq, deleted, created_unix_ms`
+
+func scanFile(row interface{ Scan(...any) error }) (store.File, error) {
+	var f store.File
+	var preview, deleted, created int64
+	err := row.Scan(&f.ID, &f.UploaderID, &f.Name, &f.MimeType, &f.Size, &f.Width, &f.Height, &preview, &f.ChannelID, &f.Seq, &deleted, &created)
+	f.HasPreview, f.Deleted, f.CreatedAt = preview != 0, deleted != 0, fromMS(created)
+	return f, err
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func (s *Store) CreateFile(ctx context.Context, f store.File) error {
+	_, err := s.write.ExecContext(ctx,
+		`INSERT INTO files (id, uploader_id, name, mime_type, size, width, height, has_preview, created_unix_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		f.ID, f.UploaderID, f.Name, f.MimeType, f.Size, f.Width, f.Height, boolInt(f.HasPreview), ms(f.CreatedAt))
+	return mapErr(err)
+}
+
+func (s *Store) FileByID(ctx context.Context, id string) (store.File, error) {
+	f, err := scanFile(s.read.QueryRowContext(ctx, `SELECT `+fileCols+` FROM files WHERE id = ?`, id))
+	return f, mapErr(err)
+}
+
+func (s *Store) FilesToSweep(ctx context.Context, staleBefore time.Time, limit int) ([]store.File, error) {
+	rows, err := s.read.QueryContext(ctx,
+		`SELECT `+fileCols+` FROM files WHERE deleted = 1 OR (channel_id = 0 AND created_unix_ms < ?) LIMIT ?`, ms(staleBefore), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.File
+	for rows.Next() {
+		f, err := scanFile(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) DeleteFileRecord(ctx context.Context, id string) error {
+	_, err := s.write.ExecContext(ctx, `DELETE FROM files WHERE id = ?`, id)
+	return err
 }

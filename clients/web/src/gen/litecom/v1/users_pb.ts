@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { FileRef } from "./events_pb";
+import { file_litecom_v1_events } from "./events_pb";
 import type { User } from "./types_pb";
 import { file_litecom_v1_types } from "./types_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file litecom/v1/users.proto.
  */
 export const file_litecom_v1_users: GenFile = /*@__PURE__*/
-  fileDesc("ChZsaXRlY29tL3YxL3VzZXJzLnByb3RvEgpsaXRlY29tLnYxIjAKDkF2YXRhclJlc3BvbnNlEh4KBHVzZXIYASABKAsyEC5saXRlY29tLnYxLlVzZXJCnQEKDmNvbS5saXRlY29tLnYxQgpVc2Vyc1Byb3RvUAFaNmdpdGh1Yi5jb20vZGFua2VubmVkeS9saXRlY29tL2dlbi9saXRlY29tL3YxO2xpdGVjb212MaICA0xYWKoCCkxpdGVjb20uVjHKAgpMaXRlY29tXFYx4gIWTGl0ZWNvbVxWMVxHUEJNZXRhZGF0YeoCC0xpdGVjb206OlYxYgZwcm90bzM", [file_litecom_v1_types]);
+  fileDesc("ChZsaXRlY29tL3YxL3VzZXJzLnByb3RvEgpsaXRlY29tLnYxIjAKDkF2YXRhclJlc3BvbnNlEh4KBHVzZXIYASABKAsyEC5saXRlY29tLnYxLlVzZXIiNwoSVXBsb2FkRmlsZVJlc3BvbnNlEiEKBGZpbGUYASABKAsyEy5saXRlY29tLnYxLkZpbGVSZWZCnQEKDmNvbS5saXRlY29tLnYxQgpVc2Vyc1Byb3RvUAFaNmdpdGh1Yi5jb20vZGFua2VubmVkeS9saXRlY29tL2dlbi9saXRlY29tL3YxO2xpdGVjb212MaICA0xYWKoCCkxpdGVjb20uVjHKAgpMaXRlY29tXFYx4gIWTGl0ZWNvbVxWMVxHUEJNZXRhZGF0YeoCC0xpdGVjb206OlYxYgZwcm90bzM", [file_litecom_v1_events, file_litecom_v1_types]);
 
 /**
  * REST bodies for profile images. Signed-in users only.
@@ -39,4 +41,28 @@ export type AvatarResponse = Message<"litecom.v1.AvatarResponse"> & {
  */
 export const AvatarResponseSchema: GenMessage<AvatarResponse> = /*@__PURE__*/
   messageDesc(file_litecom_v1_users, 0);
+
+/**
+ * POST /v1/files?name={file name}: the raw file as the body, up to the server's limit
+ * (LITECOM_MAX_UPLOAD_MB, 25 MB by default). Attach it by sending its id in MessagePosted.files
+ * within 24 hours; unattached uploads are then deleted.
+ *
+ * GET /v1/files/{id} and GET /v1/files/{id}/preview serve it to members of the channel it was
+ * posted in (and to its uploader before that). Only images are served inline.
+ *
+ * @generated from message litecom.v1.UploadFileResponse
+ */
+export type UploadFileResponse = Message<"litecom.v1.UploadFileResponse"> & {
+  /**
+   * @generated from field: litecom.v1.FileRef file = 1;
+   */
+  file?: FileRef | undefined;
+};
+
+/**
+ * Describes the message litecom.v1.UploadFileResponse.
+ * Use `create(UploadFileResponseSchema)` to create a new message.
+ */
+export const UploadFileResponseSchema: GenMessage<UploadFileResponse> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_users, 1);
 

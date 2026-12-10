@@ -181,6 +181,27 @@ type ChannelChange struct {
 	// Mentions records who the event mentions (user id 0 for the whole channel), for unread
 	// mention counts.
 	Mentions []int64
+	// AttachFiles attaches uploads to the event's message. Each must be the author's own and
+	// not yet attached, or the whole append fails with ErrNotFound.
+	AttachFiles []string
+	// DeleteFilesOf marks the files of the message with this seq deleted, for a delete event.
+	DeleteFilesOf int64
+}
+
+// File is an upload. ChannelID and Seq are zero until it is attached to a message.
+type File struct {
+	ID         string
+	UploaderID int64
+	Name       string
+	MimeType   string
+	Size       int64
+	Width      int
+	Height     int
+	HasPreview bool
+	ChannelID  int64
+	Seq        int64
+	Deleted    bool
+	CreatedAt  time.Time
 }
 
 // Command is an extension slash command registered by an admin.
@@ -328,6 +349,13 @@ type Store interface {
 	AbandonOutbox(ctx context.Context, id int64, lastErr string) error
 	// PendingOutbox counts deliveries not yet completed or abandoned.
 	PendingOutbox(ctx context.Context) (int, error)
+
+	CreateFile(ctx context.Context, f File) error
+	FileByID(ctx context.Context, id string) (File, error)
+	// FilesToSweep returns files to remove: deleted ones, and unattached ones created before
+	// staleBefore.
+	FilesToSweep(ctx context.Context, staleBefore time.Time, limit int) ([]File, error)
+	DeleteFileRecord(ctx context.Context, id string) error
 
 	AddPasskey(ctx context.Context, p Passkey) error
 	PasskeysForUser(ctx context.Context, userID int64) ([]Passkey, error)

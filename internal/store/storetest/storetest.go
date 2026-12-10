@@ -51,6 +51,7 @@ func Run(t *testing.T, open Open) {
 		{"Commands", testCommands},
 		{"WebhooksAndOutbox", testWebhooksAndOutbox},
 		{"Passkeys", testPasskeys},
+		{"Files", testFiles},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -851,6 +852,65 @@ func testPasskeys(t *testing.T, s store.Store) {
 	}
 	if err := s.DeletePasskey(ctx(t), a.ID, []byte("cred-1")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func testFiles(t *testing.T, s store.Store) {
+	a, b := mustUser(t, s, "alice"), mustUser(t, s, "bob")
+	c := mustChannel(t, s, "general", a.ID, b.ID)
+	now := time.Now().Truncate(time.Millisecond)
+	for _, id := range []string{"f1", "f2", "old"} {
+		created := now
+		if id == "old" {
+			created = now.Add(-48 * time.Hour)
+		}
+		if err := s.CreateFile(ctx(t), store.File{ID: id, UploaderID: a.ID, Name: id + ".png", MimeType: "image/png", Size: 10, Width: 4, Height: 3, HasPreview: true, CreatedAt: created}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Someone else cannot attach alice's upload; the failed append stores nothing.
+	if _, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: b.ID, Kind: 10, Change: &store.ChannelChange{AttachFiles: []string{"f1"}}}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("attaching another user's file: got %v, want ErrNotFound", err)
+	}
+	ev, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: a.ID, Kind: 10, Change: &store.ChannelChange{AttachFiles: []string{"f1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := s.FileByID(ctx(t), "f1")
+	if err != nil || f.ChannelID != c.ID || f.Seq != ev.Seq || !f.HasPreview || f.Width != 4 {
+		t.Fatalf("attached file: %+v, %v", f, err)
+	}
+	// A file attaches once.
+	if _, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: a.ID, Kind: 10, Change: &store.ChannelChange{AttachFiles: []string{"f1"}}}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("attaching twice: got %v, want ErrNotFound", err)
+	}
+	// Sweeping finds the stale unattached upload, then the files of a deleted message.
+	sweep := func() []string {
+		files, err := s.FilesToSweep(ctx(t), now.Add(-24*time.Hour), 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, f := range files {
+			ids = append(ids, f.ID)
+		}
+		slices.Sort(ids)
+		return ids
+	}
+	if got := sweep(); !slices.Equal(got, []string{"old"}) {
+		t.Fatalf("sweep before delete: %v", got)
+	}
+	if _, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: a.ID, Kind: 12, TargetSeq: ev.Seq, Change: &store.ChannelChange{DeleteFilesOf: ev.Seq}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := sweep(); !slices.Equal(got, []string{"f1", "old"}) {
+		t.Fatalf("sweep after delete: %v", got)
+	}
+	if err := s.DeleteFileRecord(ctx(t), "old"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.FileByID(ctx(t), "old"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("deleted record: %v", err)
 	}
 }
 

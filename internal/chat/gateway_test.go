@@ -60,11 +60,14 @@ func newEnv(t *testing.T, cfg chat.Config, names ...string) *env {
 	if cfg.PresenceGrace == 0 {
 		cfg.PresenceGrace = 20 * time.Millisecond
 	}
-	e.chat, err = chat.New(t.Context(), st, a, cfg)
+	blobs, err := blob.NewDir(filepath.Join(t.TempDir(), "blobs"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	blobs, err := blob.NewDir(filepath.Join(t.TempDir(), "blobs"))
+	if cfg.Blobs == nil {
+		cfg.Blobs = blobs
+	}
+	e.chat, err = chat.New(t.Context(), st, a, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

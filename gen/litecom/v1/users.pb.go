@@ -73,14 +73,66 @@ func (x *AvatarResponse) GetUser() *User {
 	return nil
 }
 
+// POST /v1/files?name={file name}: the raw file as the body, up to the server's limit
+// (LITECOM_MAX_UPLOAD_MB, 25 MB by default). Attach it by sending its id in MessagePosted.files
+// within 24 hours; unattached uploads are then deleted.
+//
+// GET /v1/files/{id} and GET /v1/files/{id}/preview serve it to members of the channel it was
+// posted in (and to its uploader before that). Only images are served inline.
+type UploadFileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	File          *FileRef               `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UploadFileResponse) Reset() {
+	*x = UploadFileResponse{}
+	mi := &file_litecom_v1_users_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UploadFileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadFileResponse) ProtoMessage() {}
+
+func (x *UploadFileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_users_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadFileResponse.ProtoReflect.Descriptor instead.
+func (*UploadFileResponse) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_users_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *UploadFileResponse) GetFile() *FileRef {
+	if x != nil {
+		return x.File
+	}
+	return nil
+}
+
 var File_litecom_v1_users_proto protoreflect.FileDescriptor
 
 const file_litecom_v1_users_proto_rawDesc = "" +
 	"\n" +
 	"\x16litecom/v1/users.proto\x12\n" +
-	"litecom.v1\x1a\x16litecom/v1/types.proto\"6\n" +
+	"litecom.v1\x1a\x17litecom/v1/events.proto\x1a\x16litecom/v1/types.proto\"6\n" +
 	"\x0eAvatarResponse\x12$\n" +
-	"\x04user\x18\x01 \x01(\v2\x10.litecom.v1.UserR\x04userB\x9d\x01\n" +
+	"\x04user\x18\x01 \x01(\v2\x10.litecom.v1.UserR\x04user\"=\n" +
+	"\x12UploadFileResponse\x12'\n" +
+	"\x04file\x18\x01 \x01(\v2\x13.litecom.v1.FileRefR\x04fileB\x9d\x01\n" +
 	"\x0ecom.litecom.v1B\n" +
 	"UsersProtoP\x01Z6github.com/dankennedy/litecom/gen/litecom/v1;litecomv1\xa2\x02\x03LXX\xaa\x02\n" +
 	"Litecom.V1\xca\x02\n" +
@@ -98,18 +150,21 @@ func file_litecom_v1_users_proto_rawDescGZIP() []byte {
 	return file_litecom_v1_users_proto_rawDescData
 }
 
-var file_litecom_v1_users_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_litecom_v1_users_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_litecom_v1_users_proto_goTypes = []any{
-	(*AvatarResponse)(nil), // 0: litecom.v1.AvatarResponse
-	(*User)(nil),           // 1: litecom.v1.User
+	(*AvatarResponse)(nil),     // 0: litecom.v1.AvatarResponse
+	(*UploadFileResponse)(nil), // 1: litecom.v1.UploadFileResponse
+	(*User)(nil),               // 2: litecom.v1.User
+	(*FileRef)(nil),            // 3: litecom.v1.FileRef
 }
 var file_litecom_v1_users_proto_depIdxs = []int32{
-	1, // 0: litecom.v1.AvatarResponse.user:type_name -> litecom.v1.User
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	2, // 0: litecom.v1.AvatarResponse.user:type_name -> litecom.v1.User
+	3, // 1: litecom.v1.UploadFileResponse.file:type_name -> litecom.v1.FileRef
+	2, // [2:2] is the sub-list for method output_type
+	2, // [2:2] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_litecom_v1_users_proto_init() }
@@ -117,6 +172,7 @@ func file_litecom_v1_users_proto_init() {
 	if File_litecom_v1_users_proto != nil {
 		return
 	}
+	file_litecom_v1_events_proto_init()
 	file_litecom_v1_types_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -124,7 +180,7 @@ func file_litecom_v1_users_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_litecom_v1_users_proto_rawDesc), len(file_litecom_v1_users_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   1,
+			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -1,4 +1,4 @@
-import type { Attachment, Event, Mentions } from '../gen/litecom/v1/events_pb'
+import type { Attachment, Event, FileRef, Mentions } from '../gen/litecom/v1/events_pb'
 
 export type MessageKind = 'message' | 'joined' | 'left' | 'channel'
 
@@ -14,6 +14,7 @@ export interface MessageView {
   action: boolean
   senderName: string
   attachments: Attachment[]
+  files: FileRef[]
   mentions?: Mentions
   threadRootSeq: bigint
   // A thread reply also shown in the channel.
@@ -46,6 +47,7 @@ export function fold(events: readonly Event[]): MessageView[] {
       action: false,
       senderName: '',
       attachments: [] as Attachment[],
+      files: [] as FileRef[],
       threadRootSeq: ev.threadRootSeq,
       alsoInChannel: false,
       edited: false,
@@ -64,6 +66,7 @@ export function fold(events: readonly Event[]): MessageView[] {
           action: body.value.action,
           senderName: body.value.senderName,
           attachments: body.value.attachments,
+          files: body.value.files,
           mentions: body.value.mentions,
           alsoInChannel: body.value.alsoInChannel,
         }
@@ -93,6 +96,7 @@ export function fold(events: readonly Event[]): MessageView[] {
           target.deleted = true
           target.text = ''
           target.attachments = []
+          target.files = []
           target.reactions.clear()
           if (target.threadRootSeq !== 0n) {
             const root = bySeq.get(target.threadRootSeq)

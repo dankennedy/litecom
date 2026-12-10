@@ -58,6 +58,6 @@ const pending = computed(() => {
       @edit="editing = $event"
     />
     <p class="typing muted small-print" aria-live="polite">{{ typing.length ? strings.typing(typing) : '' }}</p>
-    <Composer :client="client" :channel-id="channelId" :thread-root-seq="rootSeq" :channel-name="channelName" :placeholder="strings.replyPlaceholder" />
+    <Composer :client="client" :channel-id="channelId" :token="token" :thread-root-seq="rootSeq" :channel-name="channelName" :placeholder="strings.replyPlaceholder" />
   </aside>
 </template>

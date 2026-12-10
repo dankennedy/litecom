@@ -31,7 +31,7 @@ function fakeClient(extra: Partial<LitecomClient> = {}) {
 function message(over: Partial<MessageView> = {}): MessageView {
   return {
     kind: 'message', seq: 5n, authorId: 2n, createdAt: Date.now(), clientMsgId: 'x', text: 'hello', action: false, senderName: '',
-    attachments: [], threadRootSeq: 0n, alsoInChannel: false, edited: false, deleted: false, reactions: new Map(), replyCount: 0, lastReplyAt: 0, ...over,
+    attachments: [], files: [], threadRootSeq: 0n, alsoInChannel: false, edited: false, deleted: false, reactions: new Map(), replyCount: 0, lastReplyAt: 0, ...over,
   }
 }
 
@@ -49,7 +49,7 @@ describe('Composer', () => {
   type EditorHandle = { editor: import('@tiptap/core').Editor }
   const setup = (threadRootSeq?: bigint) => {
     const client = fakeClient()
-    const w = mount(Composer, { props: { client, channelId: 7n, threadRootSeq, placeholder: 'msg' }, attachTo: document.body })
+    const w = mount(Composer, { props: { client, channelId: 7n, threadRootSeq, placeholder: 'msg', token: 't' }, attachTo: document.body })
     const editor = (w.findComponent({ name: 'RichEditor' }).vm as unknown as EditorHandle).editor
     const press = (key: string, init: KeyboardEventInit = {}) => editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }))
     return { client, w, editor, press }
@@ -59,7 +59,7 @@ describe('Composer', () => {
     const { client, w, editor, press } = setup()
     editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ship ' }, { type: 'text', text: 'it', marks: [{ type: 'bold' }] }, { type: 'text', text: ' 2*3' }] }] })
     press('Enter')
-    expect(client.post).toHaveBeenCalledWith(7n, 'ship **it** 2\\*3', 0n, false)
+    expect(client.post).toHaveBeenCalledWith(7n, 'ship **it** 2\\*3', 0n, false, [])
     expect(editor.isEmpty).toBe(true)
     w.unmount()
   })
@@ -72,7 +72,7 @@ describe('Composer', () => {
     expect(client.post).not.toHaveBeenCalled()
     expect(editor.getJSON().content?.[0].content).toHaveLength(2) // a new, empty item
     press('Enter', { ctrlKey: true })
-    expect(client.post).toHaveBeenCalledWith(7n, '- one', 4n, false) // the new, empty item is not sent
+    expect(client.post).toHaveBeenCalledWith(7n, '- one', 4n, false, []) // the new, empty item is not sent
     w.unmount()
   })
 
@@ -92,7 +92,7 @@ describe('Composer', () => {
     editor.commands.selectAll()
     await w.find('button.bold').trigger('click')
     await w.find('button.send').trigger('click')
-    expect(client.post).toHaveBeenCalledWith(7n, '**loud**', 0n, false)
+    expect(client.post).toHaveBeenCalledWith(7n, '**loud**', 0n, false, [])
     w.unmount()
   })
 })
