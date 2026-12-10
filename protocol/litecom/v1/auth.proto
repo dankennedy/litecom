@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package litecom.v1;
+
+import "litecom/v1/types.proto";
+
+// REST bodies for /v1/auth/* and /v1/invites. Authenticated endpoints take the session token as
+// "Authorization: Bearer <token>".
+
+// POST /v1/auth/setup: creates the first admin. Only works while the server has no users, with
+// the setup token the server logged at start.
+message SetupRequest {
+  string setup_token = 1;
+  string username = 2;
+  string display_name = 3;
+  string password = 4;
+  string email = 5;
+}
+
+// POST /v1/auth/login
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+}
+
+// POST /v1/auth/register: creates an account from an invite and signs it in.
+message RegisterRequest {
+  string invite_token = 1;
+  string username = 2;
+  string display_name = 3;
+  string password = 4;
+}
+
+// Returned by setup, login and register.
+message AuthResponse {
+  // Shown once; the server keeps only a hash.
+  string session_token = 1;
+  User user = 2;
+  int64 expires_unix_ms = 3;
+}
+
+// POST /v1/auth/logout (authenticated): ends the session.
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+// POST /v1/invites (authenticated, admin only)
+message CreateInviteRequest {
+  string email = 1;
+}
+
+message CreateInviteResponse {
+  // Link for the recipient. Always returned, so an admin can share it another way when email is
+  // not configured or not working.
+  string invite_url = 1;
+  string invite_token = 2;
+  bool emailed = 3;
+  int64 expires_unix_ms = 4;
+}
+
+// POST /v1/invites/lookup: what a registration page shows before the recipient signs up. The token
+// is in the body, not the URL, to keep it out of logs.
+message LookupInviteRequest {
+  string invite_token = 1;
+}
+
+message LookupInviteResponse {
+  string email = 1;
+  int64 expires_unix_ms = 2;
+}

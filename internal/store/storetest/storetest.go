@@ -34,6 +34,12 @@ func Run(t *testing.T, open Open) {
 		{"EventsPaging", testEventsPaging},
 		{"EventsSinceFollowsMembership", testEventsSince},
 		{"ReadMarkersOnlyMoveForward", testReadMarkers},
+		{"FirstUserIsCreatedOnce", testFirstUser},
+		{"SessionTouch", testSessionTouch},
+		{"Invites", testInvites},
+		{"DirectChannels", testDirectChannels},
+		{"PublicChannelDirectory", testPublicChannels},
+		{"EventBySeq", testEventBySeq},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -77,7 +83,7 @@ func mustAppend(t *testing.T, s store.Store, channelID, authorID int64, clientMs
 }
 
 func testUsers(t *testing.T, s store.Store) {
-	u, err := s.CreateUser(ctx(t), store.NewUser{Username: "alice", DisplayName: "Alice", PasswordHash: []byte{1, 2}, Role: store.RoleAdmin})
+	u, err := s.CreateUser(ctx(t), store.NewUser{Username: "alice", DisplayName: "Alice", Email: "alice@example.com", PasswordHash: []byte{1, 2}, Role: store.RoleAdmin})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +97,7 @@ func testUsers(t *testing.T, s store.Store) {
 	if err != nil || got.ID != u.ID || got.Role != store.RoleAdmin || string(got.PasswordHash) != "\x01\x02" {
 		t.Fatalf("UserByUsername: %+v, %v", got, err)
 	}
-	if got, err := s.UserByID(ctx(t), u.ID); err != nil || got.Username != "alice" {
+	if got, err := s.UserByID(ctx(t), u.ID); err != nil || got.Username != "alice" || got.Email != "alice@example.com" {
 		t.Fatalf("UserByID: %+v, %v", got, err)
 	}
 	if _, err := s.UserByID(ctx(t), u.ID+100); !errors.Is(err, store.ErrNotFound) {
@@ -101,6 +107,9 @@ func testUsers(t *testing.T, s store.Store) {
 	all, err := s.ListUsers(ctx(t))
 	if err != nil || len(all) != 2 {
 		t.Fatalf("ListUsers: %d users, %v", len(all), err)
+	}
+	if n, err := s.CountUsers(ctx(t)); err != nil || n != 2 {
+		t.Fatalf("CountUsers = %d, %v", n, err)
 	}
 }
 
@@ -373,6 +382,140 @@ func testReadMarkers(t *testing.T, s store.Store) {
 	}
 	if _, err := s.SetReadMarker(ctx(t), c.ID+100, a.ID, 1); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("non-member read marker: got %v, want ErrNotFound", err)
+	}
+}
+
+func testFirstUser(t *testing.T, s store.Store) {
+	const attempts = 8
+	var wg sync.WaitGroup
+	results := make(chan error, attempts)
+	for i := range attempts {
+		wg.Go(func() {
+			_, err := s.CreateFirstUser(context.Background(), store.NewUser{Username: fmt.Sprintf("admin%d", i), DisplayName: "Admin", Role: store.RoleAdmin})
+			results <- err
+		})
+	}
+	wg.Wait()
+	close(results)
+	created := 0
+	for err := range results {
+		switch {
+		case err == nil:
+			created++
+		case !errors.Is(err, store.ErrExists):
+			t.Fatalf("CreateFirstUser: %v", err)
+		}
+	}
+	if n, _ := s.CountUsers(ctx(t)); created != 1 || n != 1 {
+		t.Fatalf("%d calls succeeded and %d users exist; want exactly one", created, n)
+	}
+}
+
+func testSessionTouch(t *testing.T, s store.Store) {
+	u := mustUser(t, s, "alice")
+	now := time.Now().Truncate(time.Millisecond)
+	if err := s.CreateSession(ctx(t), store.Session{TokenHash: []byte("h"), UserID: u.ID, CreatedAt: now, LastUsedAt: now, ExpiresAt: now.Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	later := now.Add(time.Minute)
+	if err := s.TouchSession(ctx(t), []byte("h"), later, later.Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.SessionByTokenHash(ctx(t), []byte("h"))
+	if err != nil || !got.LastUsedAt.Equal(later) || !got.ExpiresAt.Equal(later.Add(2*time.Hour)) {
+		t.Fatalf("after touch: %+v, %v", got, err)
+	}
+	if err := s.TouchSession(ctx(t), []byte("missing"), later, later); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("touching a missing session: got %v, want ErrNotFound", err)
+	}
+}
+
+func testInvites(t *testing.T, s store.Store) {
+	admin := mustUser(t, s, "admin")
+	mustUser(t, s, "taken")
+	now := time.Now().Truncate(time.Millisecond)
+	inv := store.Invite{TokenHash: []byte("inv-1"), Email: "new@example.com", CreatedBy: admin.ID, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
+	if err := s.CreateInvite(ctx(t), inv); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.InviteByTokenHash(ctx(t), []byte("inv-1"))
+	if err != nil || got.Email != inv.Email || !got.UsedAt.IsZero() || !got.ExpiresAt.Equal(inv.ExpiresAt) {
+		t.Fatalf("InviteByTokenHash: %+v, %v", got, err)
+	}
+
+	// A taken username fails without using up the invite.
+	if _, err := s.RegisterWithInvite(ctx(t), []byte("inv-1"), store.NewUser{Username: "taken", DisplayName: "x", Role: store.RoleMember}, now); !errors.Is(err, store.ErrExists) {
+		t.Fatalf("taken username: got %v, want ErrExists", err)
+	}
+	u, err := s.RegisterWithInvite(ctx(t), []byte("inv-1"), store.NewUser{Username: "newbie", DisplayName: "New", Email: inv.Email, Role: store.RoleMember}, now)
+	if err != nil || u.Username != "newbie" {
+		t.Fatalf("RegisterWithInvite: %+v, %v", u, err)
+	}
+	if got, _ := s.InviteByTokenHash(ctx(t), []byte("inv-1")); got.UsedBy != u.ID || got.UsedAt.IsZero() {
+		t.Fatalf("invite not marked used: %+v", got)
+	}
+	if _, err := s.RegisterWithInvite(ctx(t), []byte("inv-1"), store.NewUser{Username: "second", DisplayName: "x", Role: store.RoleMember}, now); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("reused invite: got %v, want ErrNotFound", err)
+	}
+
+	expired := store.Invite{TokenHash: []byte("inv-2"), Email: "late@example.com", CreatedBy: admin.ID, CreatedAt: now, ExpiresAt: now.Add(time.Minute)}
+	if err := s.CreateInvite(ctx(t), expired); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RegisterWithInvite(ctx(t), []byte("inv-2"), store.NewUser{Username: "late", DisplayName: "x", Role: store.RoleMember}, now.Add(time.Minute)); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("expired invite: got %v, want ErrNotFound", err)
+	}
+	if _, err := s.RegisterWithInvite(ctx(t), []byte("nope"), store.NewUser{Username: "x", DisplayName: "x", Role: store.RoleMember}, now); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("unknown invite: got %v, want ErrNotFound", err)
+	}
+}
+
+func testDirectChannels(t *testing.T, s store.Store) {
+	a, b := mustUser(t, s, "alice"), mustUser(t, s, "bob")
+	key := store.DirectKey([]int64{b.ID, a.ID, b.ID})
+	if key != store.DirectKey([]int64{a.ID, b.ID}) {
+		t.Fatalf("DirectKey is not canonical: %q", key)
+	}
+	c, err := s.CreateChannel(ctx(t), store.NewChannel{Kind: store.ChannelDirect, DirectKey: key, CreatedBy: a.ID, MemberIDs: []int64{a.ID, b.ID}})
+	if err != nil || c.DirectKey != key {
+		t.Fatalf("create direct: %+v, %v", c, err)
+	}
+	if _, err := s.CreateChannel(ctx(t), store.NewChannel{Kind: store.ChannelDirect, DirectKey: key, CreatedBy: b.ID, MemberIDs: []int64{a.ID, b.ID}}); !errors.Is(err, store.ErrExists) {
+		t.Fatalf("second direct channel for the same pair: got %v, want ErrExists", err)
+	}
+	got, err := s.ChannelByDirectKey(ctx(t), key)
+	if err != nil || got.ID != c.ID {
+		t.Fatalf("ChannelByDirectKey: %+v, %v", got, err)
+	}
+	if _, err := s.ChannelByDirectKey(ctx(t), "0,1"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("missing direct key: got %v, want ErrNotFound", err)
+	}
+}
+
+func testPublicChannels(t *testing.T, s store.Store) {
+	a := mustUser(t, s, "alice")
+	mustChannel(t, s, "zeta", a.ID)
+	mustChannel(t, s, "alpha", a.ID)
+	if _, err := s.CreateChannel(ctx(t), store.NewChannel{Kind: store.ChannelPrivate, Name: "secret", CreatedBy: a.ID}); err != nil {
+		t.Fatal(err)
+	}
+	chans, err := s.PublicChannels(ctx(t))
+	if err != nil || len(chans) != 2 || chans[0].Name != "alpha" || chans[1].Name != "zeta" {
+		t.Fatalf("PublicChannels: %+v, %v", chans, err)
+	}
+}
+
+func testEventBySeq(t *testing.T, s store.Store) {
+	a := mustUser(t, s, "alice")
+	c := mustChannel(t, s, "general", a.ID)
+	mustAppend(t, s, c.ID, a.ID, "m1")
+	want := mustAppend(t, s, c.ID, a.ID, "m2")
+	got, err := s.EventBySeq(ctx(t), c.ID, 2)
+	if err != nil || got.Pos != want.Pos || got.ClientMsgID != "m2" {
+		t.Fatalf("EventBySeq: %+v, %v", got, err)
+	}
+	if _, err := s.EventBySeq(ctx(t), c.ID, 3); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("missing seq: got %v, want ErrNotFound", err)
 	}
 }
 

@@ -156,22 +156,52 @@ func (s *Store) Close() error {
 
 // Users
 
-const userCols = `id, username, display_name, password_hash, role, avatar_version, created_unix_ms`
+const userCols = `id, username, display_name, email, password_hash, role, avatar_version, created_unix_ms`
 
 func scanUser(row interface{ Scan(...any) error }) (store.User, error) {
 	var u store.User
 	var created int64
-	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &u.Role, &u.AvatarVersion, &created)
+	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.PasswordHash, &u.Role, &u.AvatarVersion, &created)
 	u.CreatedAt = fromMS(created)
 	return u, err
 }
 
+type queryRower interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+func insertUser(ctx context.Context, q queryRower, n store.NewUser) (store.User, error) {
+	return scanUser(q.QueryRowContext(ctx,
+		`INSERT INTO users (username, display_name, email, password_hash, role, created_unix_ms) VALUES (?, ?, ?, ?, ?, ?) RETURNING `+userCols,
+		n.Username, n.DisplayName, n.Email, n.PasswordHash, n.Role, ms(time.Now())))
+}
+
 func (s *Store) CreateUser(ctx context.Context, n store.NewUser) (store.User, error) {
-	row := s.write.QueryRowContext(ctx,
-		`INSERT INTO users (username, display_name, password_hash, role, created_unix_ms) VALUES (?, ?, ?, ?, ?) RETURNING `+userCols,
-		n.Username, n.DisplayName, n.PasswordHash, n.Role, ms(time.Now()))
-	u, err := scanUser(row)
+	u, err := insertUser(ctx, s.write, n)
 	return u, mapErr(err)
+}
+
+func (s *Store) CreateFirstUser(ctx context.Context, n store.NewUser) (store.User, error) {
+	var u store.User
+	err := inTx(ctx, s.write, func(tx *sql.Tx) error {
+		var count int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM users`).Scan(&count); err != nil {
+			return err
+		}
+		if count > 0 {
+			return store.ErrExists
+		}
+		var err error
+		u, err = insertUser(ctx, tx, n)
+		return err
+	})
+	return u, mapErr(err)
+}
+
+func (s *Store) CountUsers(ctx context.Context) (int, error) {
+	var n int
+	err := s.read.QueryRowContext(ctx, `SELECT count(*) FROM users`).Scan(&n)
+	return n, err
 }
 
 func (s *Store) UserByID(ctx context.Context, id int64) (store.User, error) {
@@ -205,19 +235,85 @@ func (s *Store) ListUsers(ctx context.Context) ([]store.User, error) {
 
 func (s *Store) CreateSession(ctx context.Context, sess store.Session) error {
 	_, err := s.write.ExecContext(ctx,
-		`INSERT INTO sessions (token_hash, user_id, created_unix_ms, expires_unix_ms) VALUES (?, ?, ?, ?)`,
-		sess.TokenHash, sess.UserID, ms(sess.CreatedAt), ms(sess.ExpiresAt))
+		`INSERT INTO sessions (token_hash, user_id, created_unix_ms, last_used_unix_ms, expires_unix_ms) VALUES (?, ?, ?, ?, ?)`,
+		sess.TokenHash, sess.UserID, ms(sess.CreatedAt), ms(sess.LastUsedAt), ms(sess.ExpiresAt))
 	return mapErr(err)
 }
 
 func (s *Store) SessionByTokenHash(ctx context.Context, tokenHash []byte) (store.Session, error) {
 	sess := store.Session{TokenHash: tokenHash}
-	var created, expires int64
+	var created, lastUsed, expires int64
 	err := s.read.QueryRowContext(ctx,
-		`SELECT user_id, created_unix_ms, expires_unix_ms FROM sessions WHERE token_hash = ?`, tokenHash).
-		Scan(&sess.UserID, &created, &expires)
-	sess.CreatedAt, sess.ExpiresAt = fromMS(created), fromMS(expires)
+		`SELECT user_id, created_unix_ms, last_used_unix_ms, expires_unix_ms FROM sessions WHERE token_hash = ?`, tokenHash).
+		Scan(&sess.UserID, &created, &lastUsed, &expires)
+	sess.CreatedAt, sess.LastUsedAt, sess.ExpiresAt = fromMS(created), fromMS(lastUsed), fromMS(expires)
 	return sess, mapErr(err)
+}
+
+func (s *Store) TouchSession(ctx context.Context, tokenHash []byte, lastUsed, expires time.Time) error {
+	res, err := s.write.ExecContext(ctx,
+		`UPDATE sessions SET last_used_unix_ms = ?, expires_unix_ms = ? WHERE token_hash = ?`,
+		ms(lastUsed), ms(expires), tokenHash)
+	return affectedOne(res, err)
+}
+
+func affectedOne(res sql.Result, err error) error {
+	if err != nil {
+		return mapErr(err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return store.ErrNotFound
+	}
+	return nil
+}
+
+// Invites
+
+func (s *Store) CreateInvite(ctx context.Context, inv store.Invite) error {
+	_, err := s.write.ExecContext(ctx,
+		`INSERT INTO invites (token_hash, email, created_by, created_unix_ms, expires_unix_ms) VALUES (?, ?, ?, ?, ?)`,
+		inv.TokenHash, inv.Email, inv.CreatedBy, ms(inv.CreatedAt), ms(inv.ExpiresAt))
+	return mapErr(err)
+}
+
+func scanInvite(row interface{ Scan(...any) error }, tokenHash []byte) (store.Invite, error) {
+	inv := store.Invite{TokenHash: tokenHash}
+	var created, expires, used int64
+	var usedBy sql.NullInt64
+	err := row.Scan(&inv.Email, &inv.CreatedBy, &created, &expires, &used, &usedBy)
+	inv.CreatedAt, inv.ExpiresAt, inv.UsedBy = fromMS(created), fromMS(expires), usedBy.Int64
+	if used != 0 {
+		inv.UsedAt = fromMS(used)
+	}
+	return inv, err
+}
+
+const inviteCols = `email, created_by, created_unix_ms, expires_unix_ms, used_unix_ms, used_by`
+
+func (s *Store) InviteByTokenHash(ctx context.Context, tokenHash []byte) (store.Invite, error) {
+	inv, err := scanInvite(s.read.QueryRowContext(ctx, `SELECT `+inviteCols+` FROM invites WHERE token_hash = ?`, tokenHash), tokenHash)
+	return inv, mapErr(err)
+}
+
+func (s *Store) RegisterWithInvite(ctx context.Context, tokenHash []byte, n store.NewUser, now time.Time) (store.User, error) {
+	var u store.User
+	err := inTx(ctx, s.write, func(tx *sql.Tx) error {
+		inv, err := scanInvite(tx.QueryRowContext(ctx, `SELECT `+inviteCols+` FROM invites WHERE token_hash = ?`, tokenHash), tokenHash)
+		if err != nil {
+			return err
+		}
+		if !inv.UsedAt.IsZero() || !now.Before(inv.ExpiresAt) {
+			return store.ErrNotFound
+		}
+		if u, err = insertUser(ctx, tx, n); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE invites SET used_unix_ms = ?, used_by = ? WHERE token_hash = ?`, ms(now), u.ID, tokenHash)
+		return err
+	})
+	return u, mapErr(err)
 }
 
 func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) error {
@@ -227,12 +323,12 @@ func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) error {
 
 // Channels and membership
 
-const channelCols = `id, kind, coalesce(name, ''), topic, created_by, created_unix_ms, last_seq`
+const channelCols = `id, kind, coalesce(name, ''), topic, coalesce(direct_key, ''), created_by, created_unix_ms, last_seq`
 
 func scanChannel(row interface{ Scan(...any) error }, extra ...any) (store.Channel, error) {
 	var c store.Channel
 	var created int64
-	err := row.Scan(append([]any{&c.ID, &c.Kind, &c.Name, &c.Topic, &c.CreatedBy, &created, &c.LastSeq}, extra...)...)
+	err := row.Scan(append([]any{&c.ID, &c.Kind, &c.Name, &c.Topic, &c.DirectKey, &c.CreatedBy, &created, &c.LastSeq}, extra...)...)
 	c.CreatedAt = fromMS(created)
 	return c, err
 }
@@ -243,8 +339,8 @@ func (s *Store) CreateChannel(ctx context.Context, n store.NewChannel) (store.Ch
 		now := ms(time.Now())
 		var err error
 		c, err = scanChannel(tx.QueryRowContext(ctx,
-			`INSERT INTO channels (kind, name, topic, created_by, created_unix_ms) VALUES (?, ?, ?, ?, ?) RETURNING `+channelCols,
-			n.Kind, nullIfEmpty(n.Name), n.Topic, n.CreatedBy, now))
+			`INSERT INTO channels (kind, name, topic, direct_key, created_by, created_unix_ms) VALUES (?, ?, ?, ?, ?, ?) RETURNING `+channelCols,
+			n.Kind, nullIfEmpty(n.Name), n.Topic, nullIfEmpty(n.DirectKey), n.CreatedBy, now))
 		if err != nil {
 			return err
 		}
@@ -263,6 +359,28 @@ func (s *Store) CreateChannel(ctx context.Context, n store.NewChannel) (store.Ch
 func (s *Store) ChannelByID(ctx context.Context, id int64) (store.Channel, error) {
 	c, err := scanChannel(s.read.QueryRowContext(ctx, `SELECT `+channelCols+` FROM channels WHERE id = ?`, id))
 	return c, mapErr(err)
+}
+
+func (s *Store) ChannelByDirectKey(ctx context.Context, key string) (store.Channel, error) {
+	c, err := scanChannel(s.read.QueryRowContext(ctx, `SELECT `+channelCols+` FROM channels WHERE direct_key = ?`, key))
+	return c, mapErr(err)
+}
+
+func (s *Store) PublicChannels(ctx context.Context) ([]store.Channel, error) {
+	rows, err := s.read.QueryContext(ctx, `SELECT `+channelCols+` FROM channels WHERE kind = ? ORDER BY name`, store.ChannelPublic)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Channel
+	for rows.Next() {
+		c, err := scanChannel(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) ChannelsForUser(ctx context.Context, userID int64) ([]store.Channel, []store.Member, error) {
@@ -392,6 +510,11 @@ func (s *Store) queryEvents(ctx context.Context, query string, args ...any) ([]s
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) EventBySeq(ctx context.Context, channelID, seq int64) (store.Event, error) {
+	ev, err := scanEvent(s.read.QueryRowContext(ctx, `SELECT `+eventCols+` FROM events WHERE channel_id = ? AND seq = ?`, channelID, seq))
+	return ev, mapErr(err)
 }
 
 func (s *Store) Events(ctx context.Context, channelID, afterSeq int64, limit int) ([]store.Event, error) {
