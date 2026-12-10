@@ -58,6 +58,8 @@ message MessagePosted {
   // Uploaded files. A client sends only each file's id (from POST /v1/files); the server fills in
   // the rest from what was uploaded.
   repeated FileRef files = 7;
+  // The message was removed by the channel's retention period; text and files are gone.
+  bool expired = 8;
 }
 
 message FileRef {

@@ -284,6 +284,8 @@ func (s *Service) handle(ctx context.Context, c *conn, u store.User, f *litecomv
 		return s.markThreadRead(ctx, c, id, u, k.MarkThreadRead)
 	case *litecomv1.ClientFrame_SetThreadFollow:
 		return s.setThreadFollow(ctx, c, id, u, k.SetThreadFollow)
+	case *litecomv1.ClientFrame_SetRetention:
+		return s.setRetention(ctx, c, id, u, k.SetRetention)
 	case *litecomv1.ClientFrame_Search:
 		return s.replyWith(c, id)(s.search(ctx, u, k.Search))
 	case *litecomv1.ClientFrame_SetTyping:

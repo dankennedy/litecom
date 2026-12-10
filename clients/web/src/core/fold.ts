@@ -21,6 +21,8 @@ export interface MessageView {
   alsoInChannel: boolean
   edited: boolean
   deleted: boolean
+  // Removed by the channel's retention period.
+  expired: boolean
   pinned: boolean
   // emoji -> user ids, in first-reacted order
   reactions: Map<string, bigint[]>
@@ -53,6 +55,7 @@ export function fold(events: readonly Event[]): MessageView[] {
       alsoInChannel: false,
       edited: false,
       deleted: false,
+      expired: false,
       pinned: false,
       reactions: new Map<string, bigint[]>(),
       replyCount: 0,
@@ -71,6 +74,7 @@ export function fold(events: readonly Event[]): MessageView[] {
           files: body.value.files,
           mentions: body.value.mentions,
           alsoInChannel: body.value.alsoInChannel,
+          expired: body.value.expired,
         }
         bySeq.set(ev.seq, m)
         out.push(m)
@@ -85,7 +89,7 @@ export function fold(events: readonly Event[]): MessageView[] {
       }
       case 'messageEdited': {
         const target = bySeq.get(body.value.targetSeq)
-        if (target && !target.deleted) {
+        if (target && !target.deleted && !target.expired) {
           target.text = body.value.text
           target.mentions = body.value.mentions
           target.edited = true

@@ -55,6 +55,7 @@ func Run(t *testing.T, open Open) {
 		{"Files", testFiles},
 		{"Search", testSearch},
 		{"PinsAndThreadFollows", testPinsAndThreads},
+		{"Retention", testRetention},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1053,6 +1054,42 @@ func testPinsAndThreads(t *testing.T, s store.Store) {
 	s.MarkThreadRead(ctx(t), a.ID, c.ID, root.Seq, 1)
 	if f := state(a.ID); f.ReadSeq != reply.Seq {
 		t.Fatalf("thread read marker moved backwards: %+v", f)
+	}
+}
+
+func testRetention(t *testing.T, s store.Store) {
+	a := mustUser(t, s, "alice")
+	c := mustChannel(t, s, "general", a.ID)
+	if err := s.SetChannelRetention(ctx(t), c.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.ChannelByID(ctx(t), c.ID); got.RetentionDays != 30 {
+		t.Fatalf("retention %d", got.RetentionDays)
+	}
+	s.CreateFile(ctx(t), store.File{ID: "f", UploaderID: a.ID, Name: "f", MimeType: "x", Size: 1, CreatedAt: time.Now()})
+	old, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: a.ID, Kind: 10, Payload: []byte("secret"),
+		Change: &store.ChannelChange{Index: &store.SearchEntry{Text: "secret plans"}, AttachFiles: []string{"f"}, Pin: 0}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	evs, err := s.EventsCreatedBefore(ctx(t), c.ID, time.Now().Add(time.Minute), 0, 10)
+	if err != nil || len(evs) != 1 || evs[0].Seq != old.Seq {
+		t.Fatalf("EventsCreatedBefore: %v, %v", seqsOf(evs), err)
+	}
+	if evs, _ := s.EventsCreatedBefore(ctx(t), c.ID, time.Now().Add(-time.Hour), 0, 10); len(evs) != 0 {
+		t.Fatalf("nothing is older than an hour: %v", seqsOf(evs))
+	}
+	if err := s.ExpireMessage(ctx(t), c.ID, old.Seq, []byte("gone")); err != nil {
+		t.Fatal(err)
+	}
+	if ev, _ := s.EventBySeq(ctx(t), c.ID, old.Seq); string(ev.Payload) != "gone" {
+		t.Fatalf("payload %q", ev.Payload)
+	}
+	if hits, _ := s.Search(ctx(t), a.ID, store.SearchQuery{Terms: `"secret"`}, 10); len(hits) != 0 {
+		t.Fatal("expired message still searchable")
+	}
+	if f, _ := s.FileByID(ctx(t), "f"); !f.Deleted {
+		t.Fatal("expired message's file not marked deleted")
 	}
 }
 

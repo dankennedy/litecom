@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { LitecomClient } from '../core/client'
-import { ChannelKind, NotifyLevel } from '../gen/litecom/v1/types_pb'
+import { ChannelKind, NotifyLevel, UserRole } from '../gen/litecom/v1/types_pb'
 import { strings } from '../strings'
 import Composer from './Composer.vue'
 import Markdown from './Markdown.vue'
@@ -111,6 +111,15 @@ function editLast() {
   if (last) editing.value = last.seq
 }
 
+const isAdmin = computed(() => {
+  void state.tick
+  return props.client.user?.role === UserRole.ADMIN
+})
+function setRetention(e: globalThis.Event) {
+  const days = Number((e.target as HTMLSelectElement).value)
+  void props.client.request({ case: 'setRetention', value: { channelId: props.channelId, days } }).catch(() => {})
+}
+
 function setLevel(e: globalThis.Event) {
   const level = Number((e.target as HTMLSelectElement).value) as NotifyLevel
   void props.client.request({ case: 'setNotifyLevel', value: { channelId: props.channelId, level } }).catch(() => {})
@@ -123,7 +132,12 @@ function setLevel(e: globalThis.Event) {
       <div>
         <h1>{{ title }}</h1>
         <Markdown v-if="ch.membership.channel?.topic" class="topic" :text="ch.membership.channel.topic" />
+        <p v-if="ch.membership.channel?.retentionDays" class="topic">{{ strings.keptFor(ch.membership.channel.retentionDays) }}</p>
       </div>
+      <select v-if="isAdmin && ch.membership.channel?.kind !== ChannelKind.DIRECT" :value="ch.membership.channel?.retentionDays ?? 0" :title="strings.keepFor" :aria-label="strings.keepFor" @change="setRetention">
+        <option :value="0">{{ strings.keepFor }}: {{ strings.keepDefault }}</option>
+        <option v-for="d in [30, 90, 365]" :key="d" :value="d">{{ strings.keepFor }}: {{ strings.keepDays(d) }}</option>
+      </select>
       <button class="icon" :title="strings.pinnedMessages" :aria-label="strings.pinnedMessages" @click="emit('pins')">📌</button>
       <label class="notify">
         <span class="sr-only">{{ strings.notifyLevel }}</span>

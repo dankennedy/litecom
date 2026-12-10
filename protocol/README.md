@@ -155,6 +155,14 @@ it posts in.
   (as the user who ran the command) or shows it to them alone, up to five times within 30 minutes.
   The URLs live in server memory, so a restart ends them.
 
+## Retention
+
+Admins set `SetRetention` per channel; channels without one use `LITECOM_RETENTION_DAYS` (0, the
+default, keeps everything). An hourly job expires older messages **in place**: each keeps its seq,
+its text, files, search entry, mentions and pin are removed, and its stored `MessagePosted` has
+`expired = true` (edits of it lose their text). Clients that already hold the text keep showing it
+until they reload; expired messages cannot be edited, replied to or reacted to.
+
 ## Signed requests to integrations
 
 Every request litecom sends to an integration carries `X-Litecom-Request-Timestamp` (Unix

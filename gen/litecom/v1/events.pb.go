@@ -400,7 +400,9 @@ type MessagePosted struct {
 	AlsoInChannel bool `protobuf:"varint,6,opt,name=also_in_channel,json=alsoInChannel,proto3" json:"also_in_channel,omitempty"`
 	// Uploaded files. A client sends only each file's id (from POST /v1/files); the server fills in
 	// the rest from what was uploaded.
-	Files         []*FileRef `protobuf:"bytes,7,rep,name=files,proto3" json:"files,omitempty"`
+	Files []*FileRef `protobuf:"bytes,7,rep,name=files,proto3" json:"files,omitempty"`
+	// The message was removed by the channel's retention period; text and files are gone.
+	Expired       bool `protobuf:"varint,8,opt,name=expired,proto3" json:"expired,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -482,6 +484,13 @@ func (x *MessagePosted) GetFiles() []*FileRef {
 		return x.Files
 	}
 	return nil
+}
+
+func (x *MessagePosted) GetExpired() bool {
+	if x != nil {
+		return x.Expired
+	}
+	return false
 }
 
 type FileRef struct {
@@ -1102,7 +1111,7 @@ const file_litecom_v1_events_proto_rawDesc = "" +
 	"target_seq\x18\x01 \x01(\x03R\ttargetSeq\"0\n" +
 	"\x0fMessageUnpinned\x12\x1d\n" +
 	"\n" +
-	"target_seq\x18\x01 \x01(\x03R\ttargetSeq\"\x9b\x02\n" +
+	"target_seq\x18\x01 \x01(\x03R\ttargetSeq\"\xb5\x02\n" +
 	"\rMessagePosted\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\bR\x06action\x128\n" +
@@ -1111,7 +1120,8 @@ const file_litecom_v1_events_proto_rawDesc = "" +
 	"\vsender_name\x18\x05 \x01(\tR\n" +
 	"senderName\x12&\n" +
 	"\x0falso_in_channel\x18\x06 \x01(\bR\ralsoInChannel\x12)\n" +
-	"\x05files\x18\a \x03(\v2\x13.litecom.v1.FileRefR\x05files\"\xad\x01\n" +
+	"\x05files\x18\a \x03(\v2\x13.litecom.v1.FileRefR\x05files\x12\x18\n" +
+	"\aexpired\x18\b \x01(\bR\aexpired\"\xad\x01\n" +
 	"\aFileRef\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +

@@ -10,4 +10,4 @@ top (Proposed, Accepted, Superseded). When the owner accepts a choice in a plan,
 | 002 | [Phase 1, messaging core](./002-phase-1-messaging.md) | Implemented |
 | 003 | [Phase 2, conversation features and integrations](./003-phase-2-conversation-features.md) | Implemented |
 | 004 | [Phase 3, the web client](./004-phase-3-web-client.md) | Implemented |
-| 005 | [v1 features](./005-v1-features.md) | Accepted |
+| 005 | [v1 features](./005-v1-features.md) | Implemented |

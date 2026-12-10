@@ -39,6 +39,9 @@ message Channel {
   string topic = 4;
   // Highest seq in the channel when this was sent.
   int64 last_seq = 5;
+  // Messages older than this many days are removed; 0 means the server default (which may be to
+  // keep everything).
+  int32 retention_days = 6;
 }
 
 // The current user's view of a channel they belong to.

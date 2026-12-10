@@ -372,12 +372,12 @@ func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) error {
 
 // Channels and membership
 
-const channelCols = `id, kind, coalesce(name, ''), topic, coalesce(direct_key, ''), created_by, created_unix_ms, last_seq`
+const channelCols = `id, kind, coalesce(name, ''), topic, coalesce(direct_key, ''), created_by, created_unix_ms, last_seq, retention_days`
 
 func scanChannel(row interface{ Scan(...any) error }, extra ...any) (store.Channel, error) {
 	var c store.Channel
 	var created int64
-	err := row.Scan(append([]any{&c.ID, &c.Kind, &c.Name, &c.Topic, &c.DirectKey, &c.CreatedBy, &created, &c.LastSeq}, extra...)...)
+	err := row.Scan(append([]any{&c.ID, &c.Kind, &c.Name, &c.Topic, &c.DirectKey, &c.CreatedBy, &created, &c.LastSeq, &c.RetentionDays}, extra...)...)
 	c.CreatedAt = fromMS(created)
 	return c, err
 }
@@ -1156,5 +1156,40 @@ func (s *Store) SetThreadFollow(ctx context.Context, userID, channelID, rootSeq 
 		`INSERT INTO thread_follows (user_id, channel_id, root_seq, following) VALUES (?, ?, ?, ?)
 		 ON CONFLICT (user_id, channel_id, root_seq) DO UPDATE SET following = excluded.following`,
 		userID, channelID, rootSeq, boolInt(follow))
+	return err
+}
+
+// Retention
+
+func (s *Store) SetChannelRetention(ctx context.Context, channelID int64, days int) error {
+	res, err := s.write.ExecContext(ctx, `UPDATE channels SET retention_days = ? WHERE id = ?`, days, channelID)
+	return affectedOne(res, err)
+}
+
+func (s *Store) EventsCreatedBefore(ctx context.Context, channelID int64, before time.Time, afterSeq int64, limit int) ([]store.Event, error) {
+	return s.queryEvents(ctx,
+		`SELECT `+eventCols+` FROM events WHERE channel_id = ? AND seq > ? AND created_unix_ms < ? ORDER BY seq LIMIT ?`,
+		channelID, afterSeq, ms(before), limit)
+}
+
+func (s *Store) ExpireMessage(ctx context.Context, channelID, seq int64, payload []byte) error {
+	return inTx(ctx, s.write, func(tx *sql.Tx) error {
+		for _, q := range []string{
+			`UPDATE events SET payload = ? WHERE channel_id = ? AND seq = ?`,
+			`DELETE FROM message_search WHERE ? IS NOT NULL AND channel_id = ? AND seq = ?`,
+			`UPDATE files SET deleted = 1 WHERE ? IS NOT NULL AND channel_id = ? AND seq = ?`,
+			`DELETE FROM mentions WHERE ? IS NOT NULL AND channel_id = ? AND seq = ?`,
+			`DELETE FROM pins WHERE ? IS NOT NULL AND channel_id = ? AND seq = ?`,
+		} {
+			if _, err := tx.ExecContext(ctx, q, payload, channelID, seq); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Store) ScrubEvent(ctx context.Context, channelID, seq int64, payload []byte) error {
+	_, err := s.write.ExecContext(ctx, `UPDATE events SET payload = ? WHERE channel_id = ? AND seq = ?`, payload, channelID, seq)
 	return err
 }

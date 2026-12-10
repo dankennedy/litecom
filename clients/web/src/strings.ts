@@ -102,6 +102,13 @@ export const strings = {
   unfollow: 'Unfollow thread',
   newReplies: (n: number) => `${n} new repl${n === 1 ? 'y' : 'ies'}`,
 
+  // Retention
+  expired: 'This message has expired.',
+  keepFor: 'Keep messages',
+  keepDefault: 'Server default',
+  keepDays: (d: number) => (d % 365 === 0 ? `${d / 365} year${d === 365 ? '' : 's'}` : `${d} days`),
+  keptFor: (d: number) => `Messages are kept for ${d % 365 === 0 ? `${d / 365} year${d === 365 ? '' : 's'}` : `${d} days`}.`,
+
   // Editor
   formatting: 'Formatting',
   emoji: 'Emoji',
