@@ -16,8 +16,13 @@ Distil the session; never paste raw transcripts, credentials or real data.
   resume); one sequencer so publish order equals `pos` order; register-then-replay resume with no
   race; `Welcome.memberships` authoritative; a Go client package and a fault-injection harness as
   the exit test.
-- **New questions:** Q-25 to Q-27.
-- **Next:** owner answers Q-12, Q-21, Q-22 (or accepts defaults); then PR 1a.
+- **Owner answers:** Q-12 seq plus pos (0008); Q-21 TLS only (0009); accounts (0010): admin
+  seeded via the logs, invite links emailed to recipients who set a password or passkey, SSO
+  later because central accounts are a risk in an outage; defaults for Q-25 to Q-27.
+- **Interpretation recorded in 0010:** email is optional because it may be down in an outage
+  (admins can copy the link); passkeys need HTTPS with a trusted certificate and a domain, so
+  passwords stay available, and passkeys land with the web client in phase 3. New Q-28.
+- **Next:** PR 1a (auth and store additions).
 
 ## 2026-12-09 (evening): Phase 0 skeleton
 

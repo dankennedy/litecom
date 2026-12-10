@@ -24,7 +24,8 @@ dates.
 - **Measured:** image 13.7 MB; idle memory 5.8 MiB; durable append about 5.5 ms on Linux in
   Docker on WSL2 (2.8 ms on Windows), fsync-bound.
 - **Decided:** 0001 Go, 0002 MVP scope, 0003 public repo and MIT, 0004 SQLite default (pure-Go
-  driver, benchmarked), 0005 protobuf, 0006 CI, 0007 footprint and hardware.
+  driver, benchmarked), 0005 protobuf, 0006 CI, 0007 footprint and hardware, 0008 resume model, 0009 TLS only,
+  0010 local accounts with setup URL, invites, passwords and passkeys.
 - **Not yet:** any messaging over the wire; there is no WebSocket endpoint or authentication.
 
 ## Branches
@@ -33,10 +34,9 @@ dates.
 
 ## Next
 
-1. Owner: review [plan 002](../plans/002-phase-1-messaging.md) and answer Q-12, Q-21 and Q-22
-   (blocking phase 1; defaults given), or accept the defaults.
-2. Phase 1 in three PRs (plan 002 §10): 1a auth and store additions, 1b gateway and sequencer,
-   1c Go client and fault-injection harness.
+1. Phase 1 per [plan 002](../plans/002-phase-1-messaging.md) (accepted 2026-12-10), in three PRs:
+   1a auth and store additions, 1b gateway and sequencer, 1c Go client and fault-injection
+   harness.
 
 ## Environment notes
 

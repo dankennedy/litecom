@@ -15,19 +15,14 @@ section with the date, and any resulting decision goes in `decisions/`.
 
 | # | Question | Blocks | Recommended default |
 |---|---|---|---|
-| Q-12 | Resume model: per-channel sequence for ordering plus a per-user change cursor for resume? | phase 1 | Yes |
 
 ## Features
 
 | # | Question | Blocks | Recommended default |
 |---|---|---|---|
 | Q-20 | Threads: Slack-style single-level threads, or Zulip-style topics? | phase 2 | Slack-style |
-| Q-21 | Encryption: TLS only, encrypted data volume, or end-to-end (breaks server-side search and webhooks)? | phase 1 | TLS only; at-rest left to the host |
-| Q-22 | Accounts: admin-issued invite links only, or open sign-up with a domain or code? | phase 1 | Invite links only |
 | Q-23 | Message history retention: keep forever by default, with optional per-channel limits? | phase 4 | Keep forever |
-| Q-25 | First admin: a one-time setup URL logged on first start, rather than an admin password in environment variables? | phase 1 | Setup URL |
-| Q-26 | Session lifetime: 30 days, extended on each use? | phase 1 | 30 days sliding |
-| Q-27 | Maximum message text size? (Slack allows about 40,000 characters.) | phase 1 | 16 KiB |
+| Q-28 | Passkeys: also allow them as the only credential (no password) for an account? | phase 3 | No; every account keeps a password, since passkeys fail without a trusted certificate and domain |
 | Q-24 | Guest (single-channel) accounts needed? | phase 4 | Not in v1 |
 
 ## Clients
@@ -50,3 +45,9 @@ section with the date, and any resulting decision goes in `decisions/`.
 | Q-01 | CI on GitHub Actions for each PR, Linux only (default) | decision 0006 |
 | Q-13 | Footprint targets as written in plan 001 (default) | decision 0007 |
 | Q-14 | 1 vCPU, 512 MB RAM, amd64 and arm64 (default) | decision 0007 |
+| Q-12 | Per-channel seq for ordering plus a server-wide pos cursor for resume (2026-12-10) | decision 0008 |
+| Q-21 | TLS only; at-rest encryption left to the host (2026-12-10) | decision 0009 |
+| Q-22 | Seed an admin readable from the server's logs; invite links sent to email addresses; recipients set a password or passkey; SSO later; no central accounts (2026-12-10) | decision 0010 |
+| Q-25 | One-time setup URL in the logs (2026-12-10) | decision 0010 |
+| Q-26 | 30-day sliding sessions (2026-12-10) | decision 0010 |
+| Q-27 | 16 KiB message text limit (2026-12-10) | plan 002 §2 |

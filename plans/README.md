@@ -7,4 +7,4 @@ top (Proposed, Accepted, Superseded). When the owner accepts a choice in a plan,
 | # | Plan | Status |
 |---|---|---|
 | 001 | [Architecture and roadmap](./001-architecture-and-roadmap.md) | Proposed |
-| 002 | [Phase 1, messaging core](./002-phase-1-messaging.md) | Proposed |
+| 002 | [Phase 1, messaging core](./002-phase-1-messaging.md) | Accepted |

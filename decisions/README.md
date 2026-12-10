@@ -14,3 +14,6 @@ Format: Status, Date, Context, Decision, Consequences. Keep each short.
 | 0005 | [Protocol Buffers on the wire](./0005-protobuf-wire-format.md) | Accepted |
 | 0006 | [Continuous integration](./0006-continuous-integration.md) | Accepted |
 | 0007 | [Footprint targets and minimum hardware](./0007-footprint-and-hardware.md) | Accepted |
+| 0008 | [Resume by position, order by sequence](./0008-resume-model.md) | Accepted |
+| 0009 | [TLS in transit only](./0009-tls-only.md) | Accepted |
+| 0010 | [Local accounts, setup URL, invites, passwords and passkeys](./0010-accounts-and-sign-in.md) | Accepted |

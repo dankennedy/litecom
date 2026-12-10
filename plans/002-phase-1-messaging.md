@@ -1,6 +1,6 @@
 # 002: Phase 1, messaging core
 
-- **Status:** Proposed (2026-12-10).
+- **Status:** Accepted (2026-12-10): decisions 0008, 0009, 0010; Q-27 answered.
 - **Scope:** phase 1 of plan 001: accounts and sessions, the WebSocket gateway, channels and
   direct messages, sending with acks, fan-out, resume and gap fill, read markers, presence, and
   the fault-injection harness that proves the delivery guarantees. Threads, reactions, mentions,
@@ -10,16 +10,21 @@
 
 ## 1. Accounts and sessions
 
-- **First admin:** on first start with no users, the server logs a one-time setup URL with a
-  random token (valid 24 hours). Opening it creates the admin account. Nothing is configured
-  through environment passwords, which would linger in container definitions (Q-25).
-- **Joining:** admins create invite links (random token, expiry, optional single use). There is no
-  open sign-up (Q-22).
+- **First admin** (decision 0010): on first start with no users, the server logs a one-time setup
+  URL with a random token (valid 24 hours). Opening it creates the admin account. Nothing is
+  configured through environment passwords, which would linger in container definitions.
+- **Joining** (decision 0010): admins create an invite for an email address (random token, 7-day
+  expiry, single use). If SMTP is configured (`LITECOM_SMTP_*`) the server emails the link;
+  the admin can always copy it instead, because email may be down in an outage. The recipient
+  opens the link, chooses a username and password, and is signed in. There is no open sign-up.
+- **Passkeys** (decision 0010) arrive with the web client in phase 3; phase 1 is password only.
 - **Passwords:** Argon2id (`golang.org/x/crypto/argon2`), 19 MiB memory, 2 iterations,
   parallelism 1 (the OWASP baseline), so concurrent logins stay inside the 512 MB minimum
   (decision 0007). Logins are rate limited per username and per address.
+- **TLS** (decision 0009): optional `LITECOM_TLS_CERT` and `LITECOM_TLS_KEY`; without them the
+  server speaks plain HTTP and logs a warning that it expects a TLS-terminating proxy.
 - **Sessions:** a 32-byte random token returned once; the store keeps only its SHA-256. Tokens
-  expire after 30 days without use (Q-26). Logout deletes the session and closes its connections.
+  expire after 30 days without use (decision 0010). Logout deletes the session and closes its connections.
 - **Transport:** REST under `/v1/auth/` (setup, login, register with invite, logout), using
   protobuf or JSON per plan 001. The WebSocket carries the token in `Hello`, not the URL, so it
   never appears in access logs, and browsers need no custom headers.
@@ -34,7 +39,7 @@
   slow client from stalling everyone, and it is safe because the client resumes from its last
   `pos` and loses nothing.
 - WebSocket pings every 30 seconds; two missed pongs close the connection.
-- Limits: 64 KiB per frame, message text up to 16 KiB (Q-27), sends rate limited per connection
+- Limits: 64 KiB per frame, message text up to 16 KiB (Q-27, 2026-12-10), sends rate limited per connection
   (token bucket, 10 per second, burst 20) with `ERROR_CODE_RATE_LIMITED`.
 
 ## 3. The sequencer: append, ack and fan-out in one order
@@ -127,7 +132,8 @@ with messages.
 
 ## 9. Store additions
 
-All with conformance tests: invites (create, consume once, expiry), setup token state,
+All with conformance tests: users gain an optional email address; invites (email, create,
+consume once, expiry), setup token state,
 session last-used time and expiry, direct channel lookup by member set, public channel directory,
 and an event lookup by `(channel, seq)` for edit and delete validation.
 
@@ -139,10 +145,7 @@ and an event lookup by `(channel, seq)` for edit and delete validation.
 | 1b | Gateway, sequencer, hub, send and ack, fetch, resume, channels and DMs, read markers, presence |
 | 1c | Go client package, fault-injection harness, fan-out benchmark; phase 1 exit check |
 
-## 11. Questions
+## 11. Decisions
 
-Blocking phase 1, with defaults: Q-12 (resume model: per-channel seq plus a `pos` cursor, as
-above), Q-21 (TLS only; at-rest encryption left to the host), Q-22 (invite links only).
-
-New, not blocking the start: Q-25 (first admin by setup URL), Q-26 (30-day sliding sessions),
-Q-27 (16 KiB message limit).
+Q-12 (decision 0008), Q-21 (0009), Q-22, Q-25 and Q-26 (0010) and Q-27 were answered on
+2026-12-10. The only phase 1 outbound dependency is optional SMTP for invite emails.
