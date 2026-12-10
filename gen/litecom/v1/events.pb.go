@@ -277,6 +277,9 @@ type MessagePosted struct {
 	SenderName string `protobuf:"bytes,5,opt,name=sender_name,json=senderName,proto3" json:"sender_name,omitempty"`
 	// For a thread reply: also show it in the channel, as Slack's "Also send to channel".
 	AlsoInChannel bool `protobuf:"varint,6,opt,name=also_in_channel,json=alsoInChannel,proto3" json:"also_in_channel,omitempty"`
+	// Uploaded files. A client sends only each file's id (from POST /v1/files); the server fills in
+	// the rest from what was uploaded.
+	Files         []*FileRef `protobuf:"bytes,7,rep,name=files,proto3" json:"files,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -353,6 +356,107 @@ func (x *MessagePosted) GetAlsoInChannel() bool {
 	return false
 }
 
+func (x *MessagePosted) GetFiles() []*FileRef {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+type FileRef struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Size  int64                  `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	// Detected from the content, not taken from the uploader.
+	MimeType string `protobuf:"bytes,4,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	// For images: the original's size, and whether a preview (up to 360 px) exists.
+	Width         int32 `protobuf:"varint,5,opt,name=width,proto3" json:"width,omitempty"`
+	Height        int32 `protobuf:"varint,6,opt,name=height,proto3" json:"height,omitempty"`
+	HasPreview    bool  `protobuf:"varint,7,opt,name=has_preview,json=hasPreview,proto3" json:"has_preview,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FileRef) Reset() {
+	*x = FileRef{}
+	mi := &file_litecom_v1_events_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FileRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FileRef) ProtoMessage() {}
+
+func (x *FileRef) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_events_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FileRef.ProtoReflect.Descriptor instead.
+func (*FileRef) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_events_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *FileRef) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *FileRef) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *FileRef) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *FileRef) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+func (x *FileRef) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *FileRef) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *FileRef) GetHasPreview() bool {
+	if x != nil {
+		return x.HasPreview
+	}
+	return false
+}
+
 type MessageEdited struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	TargetSeq int64                  `protobuf:"varint,1,opt,name=target_seq,json=targetSeq,proto3" json:"target_seq,omitempty"`
@@ -365,7 +469,7 @@ type MessageEdited struct {
 
 func (x *MessageEdited) Reset() {
 	*x = MessageEdited{}
-	mi := &file_litecom_v1_events_proto_msgTypes[2]
+	mi := &file_litecom_v1_events_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -377,7 +481,7 @@ func (x *MessageEdited) String() string {
 func (*MessageEdited) ProtoMessage() {}
 
 func (x *MessageEdited) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_events_proto_msgTypes[2]
+	mi := &file_litecom_v1_events_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -390,7 +494,7 @@ func (x *MessageEdited) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageEdited.ProtoReflect.Descriptor instead.
 func (*MessageEdited) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_events_proto_rawDescGZIP(), []int{2}
+	return file_litecom_v1_events_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *MessageEdited) GetTargetSeq() int64 {
@@ -427,7 +531,7 @@ type Mentions struct {
 
 func (x *Mentions) Reset() {
 	*x = Mentions{}
-	mi := &file_litecom_v1_events_proto_msgTypes[3]
+	mi := &file_litecom_v1_events_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -439,7 +543,7 @@ func (x *Mentions) String() string {
 func (*Mentions) ProtoMessage() {}
 
 func (x *Mentions) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_events_proto_msgTypes[3]
+	mi := &file_litecom_v1_events_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -452,7 +556,7 @@ func (x *Mentions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Mentions.ProtoReflect.Descriptor instead.
 func (*Mentions) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_events_proto_rawDescGZIP(), []int{3}
+	return file_litecom_v1_events_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Mentions) GetUserIds() []int64 {
@@ -491,7 +595,7 @@ type Attachment struct {
 
 func (x *Attachment) Reset() {
 	*x = Attachment{}
-	mi := &file_litecom_v1_events_proto_msgTypes[4]
+	mi := &file_litecom_v1_events_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -503,7 +607,7 @@ func (x *Attachment) String() string {
 func (*Attachment) ProtoMessage() {}
 
 func (x *Attachment) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_events_proto_msgTypes[4]
+	mi := &file_litecom_v1_events_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -516,7 +620,7 @@ func (x *Attachment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Attachment.ProtoReflect.Descriptor instead.
 func (*Attachment) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_events_proto_rawDescGZIP(), []int{4}
+	return file_litecom_v1_events_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Attachment) GetTitle() string {
@@ -564,7 +668,7 @@ type MessageDeleted struct {
 
 func (x *MessageDeleted) Reset() {
 	*x = MessageDeleted{}
-	mi := &file_litecom_v1_events_proto_msgTypes[5]
+	mi := &file_litecom_v1_events_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -576,7 +680,7 @@ func (x *MessageDeleted) String() string {
 func (*MessageDeleted) ProtoMessage() {}
 
 func (x *MessageDeleted) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_events_proto_msgTypes[5]
+	mi := &file_litecom_v1_events_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -589,7 +693,7 @@ func (x *MessageDeleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageDeleted.ProtoReflect.Descriptor instead.
 func (*MessageDeleted) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_events_proto_rawDescGZIP(), []int{5}
+	return file_litecom_v1_events_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *MessageDeleted) GetTargetSeq() int64 {
@@ -610,7 +714,7 @@ type ReactionAdded struct {
 
 func (x *ReactionAdded) Reset() {
 	*x = ReactionAdded{}
-	mi := &file_litecom_v1_events_proto_msgTypes[6]
+	mi := &file_litecom_v1_events_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -622,7 +726,7 @@ func (x *ReactionAdded) String() string {
 func (*ReactionAdded) ProtoMessage() {}
 
 func (x *ReactionAdded) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_events_proto_msgTypes[6]
+	mi := &file_litecom_v1_events_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -635,7 +739,7 @@ func (x *ReactionAdded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactionAdded.ProtoReflect.Descriptor instead.
 func (*ReactionAdded) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_events_proto_rawDescGZIP(), []int{6}
+	return file_litecom_v1_events_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ReactionAdded) GetTargetSeq() int64 {
@@ -662,7 +766,7 @@ type ReactionRemoved struct {
 
 func (x *ReactionRemoved) Reset() {
 	*x = ReactionRemoved{}
-	mi := &file_litecom_v1_events_proto_msgTypes[7]
+	mi := &file_litecom_v1_events_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -674,7 +778,7 @@ func (x *ReactionRemoved) String() string {
 func (*ReactionRemoved) ProtoMessage() {}
 
 func (x *ReactionRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_events_proto_msgTypes[7]
+	mi := &file_litecom_v1_events_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -687,7 +791,7 @@ func (x *ReactionRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactionRemoved.ProtoReflect.Descriptor instead.
 func (*ReactionRemoved) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_events_proto_rawDescGZIP(), []int{7}
+	return file_litecom_v1_events_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReactionRemoved) GetTargetSeq() int64 {
@@ -713,7 +817,7 @@ type MemberJoined struct {
 
 func (x *MemberJoined) Reset() {
 	*x = MemberJoined{}
-	mi := &file_litecom_v1_events_proto_msgTypes[8]
+	mi := &file_litecom_v1_events_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -725,7 +829,7 @@ func (x *MemberJoined) String() string {
 func (*MemberJoined) ProtoMessage() {}
 
 func (x *MemberJoined) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_events_proto_msgTypes[8]
+	mi := &file_litecom_v1_events_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -738,7 +842,7 @@ func (x *MemberJoined) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberJoined.ProtoReflect.Descriptor instead.
 func (*MemberJoined) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_events_proto_rawDescGZIP(), []int{8}
+	return file_litecom_v1_events_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *MemberJoined) GetUserId() int64 {
@@ -757,7 +861,7 @@ type MemberLeft struct {
 
 func (x *MemberLeft) Reset() {
 	*x = MemberLeft{}
-	mi := &file_litecom_v1_events_proto_msgTypes[9]
+	mi := &file_litecom_v1_events_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +873,7 @@ func (x *MemberLeft) String() string {
 func (*MemberLeft) ProtoMessage() {}
 
 func (x *MemberLeft) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_events_proto_msgTypes[9]
+	mi := &file_litecom_v1_events_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +886,7 @@ func (x *MemberLeft) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberLeft.ProtoReflect.Descriptor instead.
 func (*MemberLeft) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_events_proto_rawDescGZIP(), []int{9}
+	return file_litecom_v1_events_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *MemberLeft) GetUserId() int64 {
@@ -802,7 +906,7 @@ type ChannelUpdated struct {
 
 func (x *ChannelUpdated) Reset() {
 	*x = ChannelUpdated{}
-	mi := &file_litecom_v1_events_proto_msgTypes[10]
+	mi := &file_litecom_v1_events_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -814,7 +918,7 @@ func (x *ChannelUpdated) String() string {
 func (*ChannelUpdated) ProtoMessage() {}
 
 func (x *ChannelUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_litecom_v1_events_proto_msgTypes[10]
+	mi := &file_litecom_v1_events_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -827,7 +931,7 @@ func (x *ChannelUpdated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChannelUpdated.ProtoReflect.Descriptor instead.
 func (*ChannelUpdated) Descriptor() ([]byte, []int) {
-	return file_litecom_v1_events_proto_rawDescGZIP(), []int{10}
+	return file_litecom_v1_events_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ChannelUpdated) GetName() string {
@@ -869,7 +973,7 @@ const file_litecom_v1_events_proto_rawDesc = "" +
 	"\vmember_left\x18\x10 \x01(\v2\x16.litecom.v1.MemberLeftH\x00R\n" +
 	"memberLeft\x12E\n" +
 	"\x0fchannel_updated\x18\x11 \x01(\v2\x1a.litecom.v1.ChannelUpdatedH\x00R\x0echannelUpdatedB\x06\n" +
-	"\x04body\"\xf0\x01\n" +
+	"\x04body\"\x9b\x02\n" +
 	"\rMessagePosted\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\bR\x06action\x128\n" +
@@ -877,7 +981,17 @@ const file_litecom_v1_events_proto_rawDesc = "" +
 	"\bmentions\x18\x04 \x01(\v2\x14.litecom.v1.MentionsR\bmentions\x12\x1f\n" +
 	"\vsender_name\x18\x05 \x01(\tR\n" +
 	"senderName\x12&\n" +
-	"\x0falso_in_channel\x18\x06 \x01(\bR\ralsoInChannel\"t\n" +
+	"\x0falso_in_channel\x18\x06 \x01(\bR\ralsoInChannel\x12)\n" +
+	"\x05files\x18\a \x03(\v2\x13.litecom.v1.FileRefR\x05files\"\xad\x01\n" +
+	"\aFileRef\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04size\x18\x03 \x01(\x03R\x04size\x12\x1b\n" +
+	"\tmime_type\x18\x04 \x01(\tR\bmimeType\x12\x14\n" +
+	"\x05width\x18\x05 \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\x06 \x01(\x05R\x06height\x12\x1f\n" +
+	"\vhas_preview\x18\a \x01(\bR\n" +
+	"hasPreview\"t\n" +
 	"\rMessageEdited\x12\x1d\n" +
 	"\n" +
 	"target_seq\x18\x01 \x01(\x03R\ttargetSeq\x12\x12\n" +
@@ -929,37 +1043,39 @@ func file_litecom_v1_events_proto_rawDescGZIP() []byte {
 	return file_litecom_v1_events_proto_rawDescData
 }
 
-var file_litecom_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_litecom_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_litecom_v1_events_proto_goTypes = []any{
 	(*Event)(nil),           // 0: litecom.v1.Event
 	(*MessagePosted)(nil),   // 1: litecom.v1.MessagePosted
-	(*MessageEdited)(nil),   // 2: litecom.v1.MessageEdited
-	(*Mentions)(nil),        // 3: litecom.v1.Mentions
-	(*Attachment)(nil),      // 4: litecom.v1.Attachment
-	(*MessageDeleted)(nil),  // 5: litecom.v1.MessageDeleted
-	(*ReactionAdded)(nil),   // 6: litecom.v1.ReactionAdded
-	(*ReactionRemoved)(nil), // 7: litecom.v1.ReactionRemoved
-	(*MemberJoined)(nil),    // 8: litecom.v1.MemberJoined
-	(*MemberLeft)(nil),      // 9: litecom.v1.MemberLeft
-	(*ChannelUpdated)(nil),  // 10: litecom.v1.ChannelUpdated
+	(*FileRef)(nil),         // 2: litecom.v1.FileRef
+	(*MessageEdited)(nil),   // 3: litecom.v1.MessageEdited
+	(*Mentions)(nil),        // 4: litecom.v1.Mentions
+	(*Attachment)(nil),      // 5: litecom.v1.Attachment
+	(*MessageDeleted)(nil),  // 6: litecom.v1.MessageDeleted
+	(*ReactionAdded)(nil),   // 7: litecom.v1.ReactionAdded
+	(*ReactionRemoved)(nil), // 8: litecom.v1.ReactionRemoved
+	(*MemberJoined)(nil),    // 9: litecom.v1.MemberJoined
+	(*MemberLeft)(nil),      // 10: litecom.v1.MemberLeft
+	(*ChannelUpdated)(nil),  // 11: litecom.v1.ChannelUpdated
 }
 var file_litecom_v1_events_proto_depIdxs = []int32{
 	1,  // 0: litecom.v1.Event.message_posted:type_name -> litecom.v1.MessagePosted
-	2,  // 1: litecom.v1.Event.message_edited:type_name -> litecom.v1.MessageEdited
-	5,  // 2: litecom.v1.Event.message_deleted:type_name -> litecom.v1.MessageDeleted
-	6,  // 3: litecom.v1.Event.reaction_added:type_name -> litecom.v1.ReactionAdded
-	7,  // 4: litecom.v1.Event.reaction_removed:type_name -> litecom.v1.ReactionRemoved
-	8,  // 5: litecom.v1.Event.member_joined:type_name -> litecom.v1.MemberJoined
-	9,  // 6: litecom.v1.Event.member_left:type_name -> litecom.v1.MemberLeft
-	10, // 7: litecom.v1.Event.channel_updated:type_name -> litecom.v1.ChannelUpdated
-	4,  // 8: litecom.v1.MessagePosted.attachments:type_name -> litecom.v1.Attachment
-	3,  // 9: litecom.v1.MessagePosted.mentions:type_name -> litecom.v1.Mentions
-	3,  // 10: litecom.v1.MessageEdited.mentions:type_name -> litecom.v1.Mentions
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	3,  // 1: litecom.v1.Event.message_edited:type_name -> litecom.v1.MessageEdited
+	6,  // 2: litecom.v1.Event.message_deleted:type_name -> litecom.v1.MessageDeleted
+	7,  // 3: litecom.v1.Event.reaction_added:type_name -> litecom.v1.ReactionAdded
+	8,  // 4: litecom.v1.Event.reaction_removed:type_name -> litecom.v1.ReactionRemoved
+	9,  // 5: litecom.v1.Event.member_joined:type_name -> litecom.v1.MemberJoined
+	10, // 6: litecom.v1.Event.member_left:type_name -> litecom.v1.MemberLeft
+	11, // 7: litecom.v1.Event.channel_updated:type_name -> litecom.v1.ChannelUpdated
+	5,  // 8: litecom.v1.MessagePosted.attachments:type_name -> litecom.v1.Attachment
+	4,  // 9: litecom.v1.MessagePosted.mentions:type_name -> litecom.v1.Mentions
+	2,  // 10: litecom.v1.MessagePosted.files:type_name -> litecom.v1.FileRef
+	4,  // 11: litecom.v1.MessageEdited.mentions:type_name -> litecom.v1.Mentions
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_litecom_v1_events_proto_init() }
@@ -983,7 +1099,7 @@ func file_litecom_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_litecom_v1_events_proto_rawDesc), len(file_litecom_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

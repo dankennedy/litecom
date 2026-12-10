@@ -15,6 +15,7 @@ export function pendingViews(sends: Send[], authorId: bigint, threadRootSeq: big
       action: false,
       senderName: '',
       attachments: [],
+      files: s.body.case === 'messagePosted' ? s.body.value.files : [],
       threadRootSeq,
       alsoInChannel: s.body.case === 'messagePosted' && s.body.value.alsoInChannel,
       edited: false,

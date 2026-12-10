@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package litecom.v1;
 
+import "litecom/v1/events.proto";
 import "litecom/v1/types.proto";
 
 // REST bodies for profile images. Signed-in users only.
@@ -14,4 +15,14 @@ import "litecom/v1/types.proto";
 // current version is cacheable forever.
 message AvatarResponse {
   User user = 1;
+}
+
+// POST /v1/files?name={file name}: the raw file as the body, up to the server's limit
+// (LITECOM_MAX_UPLOAD_MB, 25 MB by default). Attach it by sending its id in MessagePosted.files
+// within 24 hours; unattached uploads are then deleted.
+//
+// GET /v1/files/{id} and GET /v1/files/{id}/preview serve it to members of the channel it was
+// posted in (and to its uploader before that). Only images are served inline.
+message UploadFileResponse {
+  FileRef file = 1;
 }

@@ -20,12 +20,13 @@ import (
 var Version = "dev"
 
 type Server struct {
-	store    store.Store
-	auth     *auth.Service
-	chat     *chat.Service
-	blobs    blob.Store
-	passkeys *passkey.Service
-	log      *slog.Logger
+	store     store.Store
+	auth      *auth.Service
+	chat      *chat.Service
+	blobs     blob.Store
+	passkeys  *passkey.Service
+	maxUpload int64
+	log       *slog.Logger
 }
 
 // Deps are the server's collaborators. Chat and Blobs may be nil, which disables the WebSocket
@@ -37,14 +38,19 @@ type Deps struct {
 	Blobs blob.Store
 	// Passkeys is nil when the public URL cannot carry passkeys; the endpoints are then absent.
 	Passkeys *passkey.Service
-	Log      *slog.Logger
+	// MaxUploadBytes limits file uploads (default 25 MB).
+	MaxUploadBytes int64
+	Log            *slog.Logger
 }
 
 func New(d Deps) *Server {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
-	return &Server{store: d.Store, auth: d.Auth, chat: d.Chat, blobs: d.Blobs, passkeys: d.Passkeys, log: d.Log}
+	if d.MaxUploadBytes <= 0 {
+		d.MaxUploadBytes = 25 << 20
+	}
+	return &Server{store: d.Store, auth: d.Auth, chat: d.Chat, blobs: d.Blobs, passkeys: d.Passkeys, maxUpload: d.MaxUploadBytes, log: d.Log}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -84,6 +90,11 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST /v1/users/me/avatar", s.uploadAvatar)
 		mux.HandleFunc("DELETE /v1/users/me/avatar", s.deleteAvatar)
 		mux.HandleFunc("GET /v1/avatars/{user_id}/{size}", s.getAvatar)
+		if s.chat != nil {
+			mux.HandleFunc("POST /v1/files", s.uploadFile)
+			mux.HandleFunc("GET /v1/files/{id}", s.getFile)
+			mux.HandleFunc("GET /v1/files/{id}/preview", s.getFile)
+		}
 	}
 	return mux
 }

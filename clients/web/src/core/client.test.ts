@@ -131,6 +131,23 @@ describe('LitecomClient against litecomd', () => {
     await until(bob, () => texts(bob, ch).includes('done typing') && bob.typingUsers(ch).length === 0, 'indicator cleared by the message')
   })
 
+  it('attaches uploaded files to a message', async () => {
+    const root = connect('root')
+    const bob = connect('bob')
+    const ch = await sharedChannel(root, bob)
+    const res = await fetch(`${inject('httpURL')}/v1/files?name=notes.txt`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${inject('tokens').root}`, Accept: 'application/json' },
+      body: 'meeting notes',
+    })
+    const { file } = (await res.json()) as { file: { id: string } }
+    root.post(ch, '', 0n, false, [file.id])
+    await until(bob, () => bob.messages(ch).some((m) => m.files[0]?.name === 'notes.txt'), 'the file message')
+    const m = bob.messages(ch).find((x) => x.files.length)!
+    expect(m.files[0].mimeType).toBe('text/plain; charset=utf-8')
+    expect(m.files[0].size).toBe(13n)
+  })
+
   it('signs out on an invalid session', async () => {
     const c = connect('root', undefined, 'not-a-token')
     await until(c, () => c.status === 'signedOut', 'signed out')

@@ -140,7 +140,7 @@ function setLevel(e: globalThis.Event) {
       <p v-for="f in failed" :key="f.id" class="error">{{ strings.failed(f.error.message) }}</p>
     </MessageList>
     <p class="typing muted small-print" aria-live="polite">{{ typing.length ? strings.typing(typing) : '' }}</p>
-    <Composer ref="composer" :client="client" :channel-id="channelId" :placeholder="strings.messagePlaceholder(title)" @edit-last="editLast" />
+    <Composer ref="composer" :client="client" :channel-id="channelId" :token="token" :placeholder="strings.messagePlaceholder(title)" @edit-last="editLast" />
   </section>
   <section v-else class="pane empty">
     <p class="muted">{{ strings.noChannel }}</p>

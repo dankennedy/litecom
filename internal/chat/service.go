@@ -21,6 +21,7 @@ import (
 	litecomv1 "github.com/dankennedy/litecom/gen/litecom/v1"
 	"github.com/dankennedy/litecom/internal/apierr"
 	"github.com/dankennedy/litecom/internal/auth"
+	"github.com/dankennedy/litecom/internal/blob"
 	"github.com/dankennedy/litecom/internal/store"
 )
 
@@ -68,6 +69,10 @@ type Config struct {
 	OutboxPoll, OutboxBaseDelay, OutboxMaxDelay, OutboxGiveUp time.Duration
 	// StatusSweep is how often expired custom statuses are cleared (default 1 minute).
 	StatusSweep time.Duration
+	// Blobs holds uploaded files; with FileSweep (default 1 hour) it lets the service remove
+	// deleted and abandoned uploads. Nil disables the sweep.
+	Blobs     blob.Store
+	FileSweep time.Duration
 	// GiphyAPIKey enables /giphy; GiphyBaseURL defaults to https://api.giphy.com.
 	GiphyAPIKey  string
 	GiphyBaseURL string
@@ -124,6 +129,7 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	cfg.OutboxMaxDelay = cmp.Or(cfg.OutboxMaxDelay, time.Hour)
 	cfg.OutboxGiveUp = cmp.Or(cfg.OutboxGiveUp, 24*time.Hour)
 	cfg.StatusSweep = cmp.Or(cfg.StatusSweep, time.Minute)
+	cfg.FileSweep = cmp.Or(cfg.FileSweep, time.Hour)
 	svc := &Service{
 		store: s, auth: a, hub: newHub(cfg.PresenceGrace), log: cfg.Log, cfg: cfg,
 		work: make(chan func()), stop: make(chan struct{}), stopped: make(chan struct{}),
@@ -142,6 +148,7 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	go svc.sequence()
 	go svc.dispatch()
 	go svc.expireStatuses()
+	go svc.sweepFiles()
 	return svc, nil
 }
 
@@ -336,7 +343,12 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 		if err := checkAttachments(mp.GetAttachments()); err != nil {
 			return err
 		}
-		if len(mp.GetAttachments()) == 0 || mp.GetText() != "" {
+		files, err := s.uploadsFor(ctx, u, mp.GetFiles())
+		if err != nil {
+			return err
+		}
+		mp.Files = files
+		if (len(mp.GetAttachments()) == 0 && len(files) == 0) || mp.GetText() != "" {
 			if err := checkText(mp.GetText()); err != nil {
 				return err
 			}
@@ -360,6 +372,9 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 		}
 		mp.Mentions = mentions
 		n.Kind, n.Change = kindPosted, &store.ChannelChange{Mentions: rows}
+		for _, f := range files {
+			n.Change.AttachFiles = append(n.Change.AttachFiles, f.GetId())
+		}
 		if n.Outbox, err = s.outgoingFor(ctx, n.ChannelID, u, mp.GetText()); err != nil {
 			return err
 		}
@@ -385,6 +400,7 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 			return err
 		}
 		n.Kind, n.TargetSeq, n.ThreadRootSeq = kindDeleted, target.Seq, target.ThreadRootSeq
+		n.Change = &store.ChannelChange{DeleteFilesOf: target.Seq}
 		body.Body = &litecomv1.Event_MessageDeleted{MessageDeleted: b.MessageDeleted}
 	case *litecomv1.Send_ReactionAdded:
 		r := b.ReactionAdded
@@ -422,6 +438,69 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 		return apierr.Invalid("send has no body")
 	}
 	return nil
+}
+
+const maxFilesPerMessage = 10
+
+// uploadsFor checks the files a message wants to attach and returns their details from the
+// store, ignoring anything else the client sent about them. The store re-checks ownership and
+// that each is unattached when the message is appended.
+func (s *Service) uploadsFor(ctx context.Context, u store.User, refs []*litecomv1.FileRef) ([]*litecomv1.FileRef, error) {
+	if len(refs) > maxFilesPerMessage {
+		return nil, apierr.Invalid("at most %d files per message", maxFilesPerMessage)
+	}
+	var out []*litecomv1.FileRef
+	seen := map[string]bool{}
+	for _, r := range refs {
+		if seen[r.GetId()] {
+			continue
+		}
+		seen[r.GetId()] = true
+		f, err := s.store.FileByID(ctx, r.GetId())
+		if err != nil || f.UploaderID != u.ID || f.ChannelID != 0 || f.Deleted {
+			return nil, apierr.New(litecomv1.ErrorCode_ERROR_CODE_NOT_FOUND, "no such upload, or it is already attached")
+		}
+		out = append(out, FileProto(f))
+	}
+	return out, nil
+}
+
+// FileProto is a file's public description.
+func FileProto(f store.File) *litecomv1.FileRef {
+	return &litecomv1.FileRef{Id: f.ID, Name: f.Name, Size: f.Size, MimeType: f.MimeType, Width: int32(f.Width), Height: int32(f.Height), HasPreview: f.HasPreview}
+}
+
+// IsMember reports whether the user belongs to the channel, for access to its files.
+func (s *Service) IsMember(channelID, userID int64) bool { return s.hub.isMember(channelID, userID) }
+
+// sweepFiles removes the blobs and records of deleted files and of uploads never attached within
+// a day.
+func (s *Service) sweepFiles() {
+	if s.cfg.Blobs == nil {
+		return
+	}
+	t := time.NewTicker(s.cfg.FileSweep)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.stop:
+			return
+		case <-t.C:
+			ctx := context.Background()
+			files, err := s.store.FilesToSweep(ctx, time.Now().Add(-24*time.Hour), 100)
+			if err != nil {
+				s.log.Debug("file sweep failed", "error", err)
+				continue
+			}
+			for _, f := range files {
+				if err := s.cfg.Blobs.DeletePrefix(ctx, "files/"+f.ID); err != nil {
+					s.log.Warn("could not delete file", "file", f.ID, "error", err)
+					continue
+				}
+				_ = s.store.DeleteFileRecord(ctx, f.ID)
+			}
+		}
+	}
 }
 
 // liveTarget returns a message that exists and is not deleted.

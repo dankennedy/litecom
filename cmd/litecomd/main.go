@@ -11,6 +11,8 @@
 //	                    expects a TLS-terminating proxy in front (decision 0009)
 //	LITECOM_SMTP_ADDR, LITECOM_SMTP_USERNAME, LITECOM_SMTP_PASSWORD, LITECOM_SMTP_FROM
 //	                    optional relay for invite emails (decision 0010)
+//	LITECOM_MAX_UPLOAD_MB
+//	                    largest file upload in megabytes (default 25)
 //	LITECOM_GIPHY_API_KEY
 //	                    enables /giphy (needs internet access)
 //
@@ -28,6 +30,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -90,12 +93,12 @@ func run(log *slog.Logger, addr, dataDir string) error {
 		return err
 	}
 
-	chatService, err := chat.New(ctx, st, authService, chat.Config{Version: server.Version, Log: log, PublicURL: publicURL, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY")})
+	blobs, err := blob.NewDir(filepath.Join(dataDir, "blobs"))
 	if err != nil {
 		return err
 	}
 
-	blobs, err := blob.NewDir(filepath.Join(dataDir, "blobs"))
+	chatService, err := chat.New(ctx, st, authService, chat.Config{Blobs: blobs, Version: server.Version, Log: log, PublicURL: publicURL, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY")})
 	if err != nil {
 		return err
 	}
@@ -107,7 +110,7 @@ func run(log *slog.Logger, addr, dataDir string) error {
 
 	httpServer := &http.Server{
 		Addr:              addr,
-		Handler:           server.New(server.Deps{Store: st, Auth: authService, Chat: chatService, Blobs: blobs, Passkeys: passkeys, Log: log}).Handler(),
+		Handler:           server.New(server.Deps{Store: st, Auth: authService, Chat: chatService, Blobs: blobs, Passkeys: passkeys, Log: log, MaxUploadBytes: maxUploadBytes()}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	certFile, keyFile := os.Getenv("LITECOM_TLS_CERT"), os.Getenv("LITECOM_TLS_KEY")
@@ -154,6 +157,14 @@ func healthcheck(addr string) error {
 		return fmt.Errorf("healthz returned %d", res.StatusCode)
 	}
 	return nil
+}
+
+func maxUploadBytes() int64 {
+	mb, err := strconv.Atoi(os.Getenv("LITECOM_MAX_UPLOAD_MB"))
+	if err != nil || mb <= 0 {
+		mb = 25
+	}
+	return int64(mb) << 20
 }
 
 func env(key, fallback string) string {

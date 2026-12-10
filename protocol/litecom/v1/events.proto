@@ -44,6 +44,21 @@ message MessagePosted {
   string sender_name = 5;
   // For a thread reply: also show it in the channel, as Slack's "Also send to channel".
   bool also_in_channel = 6;
+  // Uploaded files. A client sends only each file's id (from POST /v1/files); the server fills in
+  // the rest from what was uploaded.
+  repeated FileRef files = 7;
+}
+
+message FileRef {
+  string id = 1;
+  string name = 2;
+  int64 size = 3;
+  // Detected from the content, not taken from the uploader.
+  string mime_type = 4;
+  // For images: the original's size, and whether a preview (up to 360 px) exists.
+  int32 width = 5;
+  int32 height = 6;
+  bool has_preview = 7;
 }
 
 message MessageEdited {

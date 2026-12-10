@@ -13,8 +13,11 @@ import { fromMarkdown, toMarkdown } from './convert'
 
 // A format-as-you-type message editor. It reads and writes the protocol's Markdown subset
 // (convert.ts), so messages stay plain Markdown on the wire.
-const props = withDefaults(defineProps<{ client: LitecomClient; placeholder: string; initial?: string; mode?: 'compose' | 'edit' }>(), { initial: '', mode: 'compose' })
-const emit = defineEmits<{ submit: [markdown: string, plain: string]; cancel: []; editLast: []; typing: [] }>()
+const props = withDefaults(
+  defineProps<{ client: LitecomClient; placeholder: string; initial?: string; mode?: 'compose' | 'edit'; allowEmpty?: boolean }>(),
+  { initial: '', mode: 'compose', allowEmpty: false },
+)
+const emit = defineEmits<{ submit: [markdown: string, plain: string]; cancel: []; editLast: []; typing: []; files: [files: File[]] }>()
 
 interface Item {
   id: string
@@ -88,12 +91,25 @@ const SlashCommands = Extension.create({
   },
 })
 
+function takeFiles(list?: FileList | null): boolean {
+  if (!list?.length || props.mode !== 'compose') return false
+  emit('files', [...list])
+  return true
+}
+
+const picker = ref<HTMLInputElement>()
+function picked(e: globalThis.Event) {
+  const input = e.target as HTMLInputElement
+  takeFiles(input.files)
+  input.value = ''
+}
+
 function submit(): boolean {
   const e = editor.value
   if (!e) return false
   const markdown = toMarkdown(e.getJSON())
   const plain = e.getText({ blockSeparator: '\n' }).trim()
-  if (!markdown && !plain) return true
+  if (!markdown && !plain && !props.allowEmpty) return true
   emit('submit', markdown, plain)
   if (props.mode === 'compose') e.commands.clearContent(true)
   return true
@@ -147,7 +163,12 @@ const editor = useEditor({
     SlashCommands,
     Keys,
   ],
-  editorProps: { attributes: { 'aria-label': props.placeholder, role: 'textbox', 'aria-multiline': 'true' } },
+  editorProps: {
+    attributes: { 'aria-label': props.placeholder, role: 'textbox', 'aria-multiline': 'true' },
+    // Pasted or dropped files become attachments rather than editor content.
+    handlePaste: (_view, event) => takeFiles(event.clipboardData?.files),
+    handleDrop: (_view, event) => takeFiles((event as DragEvent).dataTransfer?.files),
+  },
 })
 onBeforeUnmount(() => editor.value?.destroy())
 
@@ -220,6 +241,10 @@ defineExpose({ focus: () => editor.value?.commands.focus('end'), editor })
         {{ b.label }}
       </button>
       <button type="button" class="icon" :title="strings.emoji" :aria-label="strings.emoji" @mousedown.prevent @click="emojiOpen = !emojiOpen">☺</button>
+      <template v-if="mode === 'compose'">
+        <button type="button" class="icon attach" :title="strings.attachFile" :aria-label="strings.attachFile" @mousedown.prevent @click="picker?.click()">📎</button>
+        <input ref="picker" type="file" multiple hidden @change="picked" />
+      </template>
       <span class="spacer"></span>
       <template v-if="mode === 'edit'">
         <span class="muted small">{{ strings.editHint }}</span>

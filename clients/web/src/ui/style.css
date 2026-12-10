@@ -194,3 +194,16 @@ label.button { display: inline-block; border: 1px solid var(--border); backgroun
 .message .status { font-size: 0.9em; }
 .status-form .row { display: flex; gap: 0.5rem; }
 .status-form .emoji-input { width: 5rem; flex: none; }
+
+/* Files */
+.files { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.3rem; }
+.file.image img { max-width: 360px; max-height: 300px; border-radius: 6px; display: block; height: auto; }
+.file.image .placeholder { display: block; width: 240px; background: var(--bg-alt); border-radius: 6px; }
+.file.card { display: flex; align-items: center; gap: 0.6rem; border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.6rem; }
+.file.card .meta { display: grid; }
+.modal img.full { max-width: 100%; max-height: 70vh; display: block; margin: 0.6rem 0; }
+.uploads { list-style: none; margin: 0 0 0.3rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.uploads li { display: flex; align-items: center; gap: 0.4rem; border: 1px solid var(--border); border-radius: 6px; padding: 0.15rem 0.4rem; font-size: 0.85rem; }
+.uploads li.failed { border-color: var(--danger); color: var(--danger); }
+.composer.dragging .rich-editor { border-color: var(--accent); border-style: dashed; }
+.drop-hint { margin: 0 0 0.3rem; color: var(--accent); font-size: 0.85rem; }

@@ -75,6 +75,14 @@ export const strings = {
   alsoSendTo: (where: string) => `Also send to ${where}`,
   repliedInThread: 'replied in a thread',
 
+  // Files
+  attachFile: 'Attach files',
+  uploading: (pct: number) => `Uploading… ${pct}%`,
+  waitForUploads: 'Wait for the uploads to finish.',
+  download: 'Download',
+  fileSize: (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1 << 20 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / (1 << 20)).toFixed(1)} MB`),
+  dropFiles: 'Drop files to attach',
+
   // Editor
   formatting: 'Formatting',
   emoji: 'Emoji',
