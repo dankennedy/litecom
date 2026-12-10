@@ -17,6 +17,15 @@ message ClientFrame {
     FetchEvents fetch_events = 12;
     MarkRead mark_read = 13;
     Ping ping = 14;
+    CreateChannel create_channel = 15;
+    JoinChannel join_channel = 16;
+    LeaveChannel leave_channel = 17;
+    AddMembers add_members = 18;
+    OpenDirect open_direct = 19;
+    UpdateChannel update_channel = 20;
+    ListChannels list_channels = 21;
+    ListUsers list_users = 22;
+    SetPresence set_presence = 23;
   }
 }
 
@@ -34,6 +43,15 @@ message ServerFrame {
     PresenceChanged presence_changed = 15;
     Error error = 16;
     Pong pong = 17;
+    // Reply to a request that has no other result.
+    Ok ok = 18;
+    // The user gained a channel: a reply to CreateChannel, JoinChannel or OpenDirect, or pushed
+    // when someone else adds the user. Sent before the channel's first event reaches the client.
+    Membership membership = 19;
+    // The user left or was removed from a channel; no more of its events will arrive.
+    MembershipRemoved membership_removed = 20;
+    ChannelList channel_list = 21;
+    UserList user_list = 22;
   }
 }
 
@@ -53,6 +71,11 @@ message Welcome {
   string server_version = 3;
   // Highest pos at the moment of Welcome; replayed events run up to here, pushed events follow.
   int64 head_pos = 4;
+  // Current presence of every user who is not offline.
+  repeated PresenceChanged presence = 5;
+  // True when the client was too far behind to replay: nothing is replayed, and the client should
+  // discard its local history, fetch recent events per channel, and continue from head_pos.
+  bool resume_truncated = 6;
 }
 
 // Post a message or change one. Retrying with the same client_msg_id never creates a second event.
@@ -117,6 +140,67 @@ message PresenceChanged {
   int64 user_id = 1;
   Presence presence = 2;
 }
+
+message CreateChannel {
+  // CHANNEL_KIND_PUBLIC or CHANNEL_KIND_PRIVATE.
+  ChannelKind kind = 1;
+  // Lower case letters, digits, '-' and '_', up to 40 characters.
+  string name = 2;
+  string topic = 3;
+}
+
+// Join a public channel.
+message JoinChannel {
+  int64 channel_id = 1;
+}
+
+// Leave a public or private channel. Direct channels cannot be left.
+message LeaveChannel {
+  int64 channel_id = 1;
+}
+
+// Add users to a public or private channel the sender belongs to.
+message AddMembers {
+  int64 channel_id = 1;
+  repeated int64 user_ids = 2;
+}
+
+// Find or create the direct channel for exactly the sender plus these users (up to 8 in total).
+message OpenDirect {
+  repeated int64 user_ids = 1;
+}
+
+// Change a channel's topic, and for public or private channels its name. Empty fields are unchanged.
+message UpdateChannel {
+  int64 channel_id = 1;
+  string name = 2;
+  string topic = 3;
+}
+
+// The public channel directory.
+message ListChannels {}
+
+message ChannelList {
+  repeated Channel channels = 1;
+}
+
+message ListUsers {}
+
+message UserList {
+  repeated User users = 1;
+  repeated PresenceChanged presence = 2;
+}
+
+// Mark the user away (for example when the client is idle) or back online.
+message SetPresence {
+  Presence presence = 1;
+}
+
+message MembershipRemoved {
+  int64 channel_id = 1;
+}
+
+message Ok {}
 
 message Ping {}
 

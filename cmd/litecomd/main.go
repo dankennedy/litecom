@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/dankennedy/litecom/internal/auth"
+	"github.com/dankennedy/litecom/internal/chat"
 	"github.com/dankennedy/litecom/internal/mail"
 	"github.com/dankennedy/litecom/internal/server"
 	"github.com/dankennedy/litecom/internal/store/sqlite"
@@ -85,9 +86,14 @@ func run(log *slog.Logger, addr, dataDir string) error {
 		return err
 	}
 
+	chatService, err := chat.New(ctx, st, authService, chat.Config{Version: server.Version, Log: log})
+	if err != nil {
+		return err
+	}
+
 	httpServer := &http.Server{
 		Addr:              addr,
-		Handler:           server.New(st, authService, log).Handler(),
+		Handler:           server.New(st, authService, chatService, log).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	certFile, keyFile := os.Getenv("LITECOM_TLS_CERT"), os.Getenv("LITECOM_TLS_KEY")
@@ -106,6 +112,8 @@ func run(log *slog.Logger, addr, dataDir string) error {
 	case <-ctx.Done():
 	}
 	log.Info("shutting down")
+	// WebSocket connections are hijacked, so http.Server.Shutdown does not wait for or close them.
+	chatService.Close()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {

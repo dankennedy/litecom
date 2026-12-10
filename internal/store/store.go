@@ -130,6 +130,17 @@ type NewEvent struct {
 	ThreadRootSeq int64
 	TargetSeq     int64
 	Payload       []byte
+	// Change, when set, is applied in the same transaction as the event, so a membership or
+	// channel change can never be stored without the event that announces it.
+	Change *ChannelChange
+}
+
+// ChannelChange alters a channel alongside an event. Zero fields are left alone.
+type ChannelChange struct {
+	AddMember    int64
+	RemoveMember int64
+	Name         string
+	Topic        *string // nil leaves the topic unchanged; "" clears it
 }
 
 // Store is the persistence contract. All methods are safe for concurrent use.
@@ -169,9 +180,12 @@ type Store interface {
 
 	// AppendEvent durably stores an event with the channel's next seq and a new pos. When the
 	// author already stored an event with the same ClientMsgID in the same channel, it returns
-	// that event and duplicate=true without writing anything.
+	// that event and duplicate=true without writing anything. A Change that fails (for example a
+	// taken name) fails the whole append.
 	AppendEvent(ctx context.Context, e NewEvent) (ev Event, duplicate bool, err error)
 	EventBySeq(ctx context.Context, channelID, seq int64) (Event, error)
+	// EventsTargeting returns the events whose TargetSeq is seq (edits, deletes), oldest first.
+	EventsTargeting(ctx context.Context, channelID, seq int64) ([]Event, error)
 	// Events returns up to limit events of a channel with seq > afterSeq, oldest first.
 	Events(ctx context.Context, channelID, afterSeq int64, limit int) ([]Event, error)
 	// EventsBefore returns up to limit events of a channel with seq < beforeSeq, newest first.

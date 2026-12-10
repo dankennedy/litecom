@@ -16,7 +16,7 @@ func TestHealthAndReadiness(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(server.New(st, auth.New(st, auth.Config{}), nil).Handler())
+	srv := httptest.NewServer(server.New(st, auth.New(st, auth.Config{}), nil, nil).Handler())
 	defer srv.Close()
 
 	for _, path := range []string{"/healthz", "/readyz", "/version"} {

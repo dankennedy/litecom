@@ -9,6 +9,7 @@ changes with `go version -m <binary>`.
 | [modernc.org/sqlite](https://gitlab.com/cznic/sqlite) | BSD-3-Clause | Pure-Go translation of SQLite, which is public domain. |
 | modernc.org/libc, modernc.org/mathutil, modernc.org/memory | BSD-3-Clause | Runtime support for modernc.org/sqlite. |
 | [google.golang.org/protobuf](https://github.com/protocolbuffers/protobuf-go) | BSD-3-Clause | Protocol Buffers runtime for the generated code in `gen/`. |
+| [github.com/coder/websocket](https://github.com/coder/websocket) | ISC | WebSocket server and test client. |
 | [golang.org/x/crypto](https://cs.opensource.google/go/x/crypto) | BSD-3-Clause | Argon2id password hashing. |
 | [golang.org/x/time](https://cs.opensource.google/go/x/time) | BSD-3-Clause | Rate limiting. |
 | [golang.org/x/sys](https://cs.opensource.google/go/x/sys) | BSD-3-Clause | |
