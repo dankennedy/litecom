@@ -49,6 +49,7 @@ func Run(t *testing.T, open Open) {
 		{"EventsInThread", testEventsInThread},
 		{"Profiles", testProfiles},
 		{"Commands", testCommands},
+		{"WebhooksAndOutbox", testWebhooksAndOutbox},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -740,6 +741,75 @@ func testCommands(t *testing.T, s store.Store) {
 	}
 	if err := s.DeleteCommand(ctx(t), c.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("second delete: got %v, want ErrNotFound", err)
+	}
+}
+
+func testWebhooksAndOutbox(t *testing.T, s store.Store) {
+	a := mustUser(t, s, "alice")
+	bot, err := s.CreateUser(ctx(t), store.NewUser{Username: "hook-bot", DisplayName: "Hook", Role: store.RoleBot})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := mustChannel(t, s, "general", a.ID)
+	in, err := s.CreateWebhook(ctx(t), store.Webhook{Kind: store.WebhookIncoming, Name: "CI", ChannelID: c.ID, TokenHash: []byte("tok"), BotUserID: bot.ID, CreatedBy: a.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := s.CreateWebhook(ctx(t), store.Webhook{Kind: store.WebhookOutgoing, Name: "Bridge", URL: "https://x", Secret: "s", TriggerWords: []string{"!deploy", "!status"}, BotUserID: bot.ID, CreatedBy: a.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.WebhookByTokenHash(ctx(t), []byte("tok")); err != nil || got.ID != in.ID || got.ChannelID != c.ID {
+		t.Fatalf("WebhookByTokenHash: %+v, %v", got, err)
+	}
+	if hooks, err := s.ListWebhooks(ctx(t), store.WebhookOutgoing); err != nil || len(hooks) != 1 || !slices.Equal(hooks[0].TriggerWords, []string{"!deploy", "!status"}) {
+		t.Fatalf("ListWebhooks: %+v, %v", hooks, err)
+	}
+
+	// Deliveries are written with the event and become due at once.
+	ev, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: a.ID, ClientMsgID: "m1", Kind: 10, Outbox: []int64{out.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	due, err := s.DueOutbox(ctx(t), time.Now().Add(time.Second), 10)
+	if err != nil || len(due) != 1 || due[0].WebhookID != out.ID || due[0].Seq != ev.Seq {
+		t.Fatalf("DueOutbox: %+v, %v", due, err)
+	}
+	// A failed append writes no delivery.
+	if _, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID + 100, AuthorID: a.ID, Kind: 10, Outbox: []int64{out.ID}}); err == nil {
+		t.Fatal("append to a missing channel succeeded")
+	}
+	if n, _ := s.PendingOutbox(ctx(t)); n != 1 {
+		t.Fatalf("pending %d, want 1", n)
+	}
+
+	later := time.Now().Add(time.Hour)
+	if err := s.RetryOutbox(ctx(t), due[0].ID, later, "HTTP 500"); err != nil {
+		t.Fatal(err)
+	}
+	if due, _ := s.DueOutbox(ctx(t), time.Now().Add(time.Second), 10); len(due) != 0 {
+		t.Fatalf("rescheduled delivery is still due: %+v", due)
+	}
+	due, _ = s.DueOutbox(ctx(t), later, 10)
+	if len(due) != 1 || due[0].Attempts != 1 {
+		t.Fatalf("after retry: %+v", due)
+	}
+	if err := s.CompleteOutbox(ctx(t), due[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CompleteOutbox(ctx(t), due[0].ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("completing twice: got %v, want ErrNotFound", err)
+	}
+	if n, _ := s.PendingOutbox(ctx(t)); n != 0 {
+		t.Fatalf("pending %d after completion", n)
+	}
+
+	s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: a.ID, Kind: 10, Outbox: []int64{out.ID}})
+	if err := s.DeleteWebhook(ctx(t), out.ID); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := s.PendingOutbox(ctx(t)); n != 0 {
+		t.Fatalf("deleting a webhook left %d pending deliveries", n)
 	}
 }
 

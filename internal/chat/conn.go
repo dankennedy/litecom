@@ -49,7 +49,12 @@ func (c *conn) enqueue(o outbound) {
 	}
 }
 
+// reply answers a request. c is nil for actions that do not come from a connection (incoming
+// webhooks, webhook replies), which have nobody to answer.
 func (c *conn) reply(requestID uint64, msg *litecomv1.ServerFrame) {
+	if c == nil {
+		return
+	}
 	msg.RequestId = requestID
 	c.enqueue(outbound{frame: newFrame(msg)})
 }

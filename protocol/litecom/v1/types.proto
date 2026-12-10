@@ -6,6 +6,8 @@ enum UserRole {
   USER_ROLE_UNSPECIFIED = 0;
   USER_ROLE_MEMBER = 1;
   USER_ROLE_ADMIN = 2;
+  // An integration's identity: posts for a webhook, cannot sign in.
+  USER_ROLE_BOT = 3;
 }
 
 message User {

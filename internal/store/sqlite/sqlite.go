@@ -524,7 +524,18 @@ func (s *Store) AppendEvent(ctx context.Context, n store.NewEvent) (store.Event,
 			`INSERT INTO events (channel_id, seq, author_id, client_msg_id, kind, thread_root_seq, target_seq, payload, created_unix_ms)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING `+eventCols,
 			n.ChannelID, seq, n.AuthorID, nullIfEmpty(n.ClientMsgID), n.Kind, n.ThreadRootSeq, n.TargetSeq, payload, ms(time.Now())))
-		return err
+		if err != nil {
+			return err
+		}
+		for _, hook := range n.Outbox {
+			now := ms(time.Now())
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO outbox (webhook_id, channel_id, seq, next_attempt_unix_ms, created_unix_ms) VALUES (?, ?, ?, ?, ?)`,
+				hook, n.ChannelID, seq, now, now); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return ev, duplicate, mapErr(err)
 }
@@ -697,4 +708,98 @@ func (s *Store) ListCommands(ctx context.Context) ([]store.Command, error) {
 func (s *Store) DeleteCommand(ctx context.Context, id int64) error {
 	res, err := s.write.ExecContext(ctx, `DELETE FROM commands WHERE id = ?`, id)
 	return affectedOne(res, err)
+}
+
+// Webhooks and the outbox
+
+const webhookCols = `id, kind, name, channel_id, token_hash, url, secret, trigger_words, bot_user_id, created_by, created_unix_ms`
+
+func scanWebhook(row interface{ Scan(...any) error }) (store.Webhook, error) {
+	var w store.Webhook
+	var triggers string
+	var created int64
+	err := row.Scan(&w.ID, &w.Kind, &w.Name, &w.ChannelID, &w.TokenHash, &w.URL, &w.Secret, &triggers, &w.BotUserID, &w.CreatedBy, &created)
+	if triggers != "" {
+		w.TriggerWords = strings.Split(triggers, "\n")
+	}
+	w.CreatedAt = fromMS(created)
+	return w, err
+}
+
+func (s *Store) CreateWebhook(ctx context.Context, w store.Webhook) (store.Webhook, error) {
+	out, err := scanWebhook(s.write.QueryRowContext(ctx,
+		`INSERT INTO webhooks (kind, name, channel_id, token_hash, url, secret, trigger_words, bot_user_id, created_by, created_unix_ms)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING `+webhookCols,
+		w.Kind, w.Name, w.ChannelID, w.TokenHash, w.URL, w.Secret, strings.Join(w.TriggerWords, "\n"), w.BotUserID, w.CreatedBy, ms(time.Now())))
+	return out, mapErr(err)
+}
+
+func (s *Store) ListWebhooks(ctx context.Context, kind store.WebhookKind) ([]store.Webhook, error) {
+	rows, err := s.read.QueryContext(ctx, `SELECT `+webhookCols+` FROM webhooks WHERE kind = ? ORDER BY id`, kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Webhook
+	for rows.Next() {
+		w, err := scanWebhook(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) WebhookByTokenHash(ctx context.Context, tokenHash []byte) (store.Webhook, error) {
+	w, err := scanWebhook(s.read.QueryRowContext(ctx, `SELECT `+webhookCols+` FROM webhooks WHERE token_hash = ?`, tokenHash))
+	return w, mapErr(err)
+}
+
+func (s *Store) DeleteWebhook(ctx context.Context, id int64) error {
+	res, err := s.write.ExecContext(ctx, `DELETE FROM webhooks WHERE id = ?`, id)
+	return affectedOne(res, err)
+}
+
+func (s *Store) DueOutbox(ctx context.Context, now time.Time, limit int) ([]store.OutboxItem, error) {
+	rows, err := s.read.QueryContext(ctx,
+		`SELECT id, webhook_id, channel_id, seq, attempts, created_unix_ms FROM outbox
+		  WHERE status = 0 AND next_attempt_unix_ms <= ? ORDER BY next_attempt_unix_ms, id LIMIT ?`, ms(now), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.OutboxItem
+	for rows.Next() {
+		var it store.OutboxItem
+		var created int64
+		if err := rows.Scan(&it.ID, &it.WebhookID, &it.ChannelID, &it.Seq, &it.Attempts, &created); err != nil {
+			return nil, err
+		}
+		it.CreatedAt = fromMS(created)
+		out = append(out, it)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) CompleteOutbox(ctx context.Context, id int64) error {
+	res, err := s.write.ExecContext(ctx, `UPDATE outbox SET status = 1, attempts = attempts + 1, last_error = '' WHERE id = ? AND status = 0`, id)
+	return affectedOne(res, err)
+}
+
+func (s *Store) RetryOutbox(ctx context.Context, id int64, next time.Time, lastErr string) error {
+	res, err := s.write.ExecContext(ctx,
+		`UPDATE outbox SET attempts = attempts + 1, next_attempt_unix_ms = ?, last_error = ? WHERE id = ? AND status = 0`, ms(next), lastErr, id)
+	return affectedOne(res, err)
+}
+
+func (s *Store) AbandonOutbox(ctx context.Context, id int64, lastErr string) error {
+	res, err := s.write.ExecContext(ctx, `UPDATE outbox SET status = 2, attempts = attempts + 1, last_error = ? WHERE id = ? AND status = 0`, lastErr, id)
+	return affectedOne(res, err)
+}
+
+func (s *Store) PendingOutbox(ctx context.Context) (int, error) {
+	var n int
+	err := s.read.QueryRowContext(ctx, `SELECT count(*) FROM outbox WHERE status = 0`).Scan(&n)
+	return n, err
 }

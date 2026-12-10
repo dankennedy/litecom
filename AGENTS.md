@@ -39,6 +39,7 @@ Run `/catch-up` (Claude Code; defined in `.claude/commands/catch-up.md`), or rea
 | `internal/chat` | Realtime core: sequencer, hub, WebSocket gateway, channel and message rules. |
 | `internal/blob` | Blob storage (avatars, later files): a directory on the data volume by default. |
 | `internal/avatar` | Avatar processing (crop, resize, PNG) and identicons. |
+| `internal/signing` | HMAC signing of requests to integrations (extension commands, outgoing webhooks). |
 | `internal/harness` | Fault-injection exit test: real clients, a connection-cutting proxy, lost acks, server restarts. |
 | `client/` | Importable Go client implementing the delivery rules (outbox, gap fill, resume); the base for the TUI and bots. |
 | `internal/store` | The `Store` interface; `storetest` is the conformance suite every implementation passes. |

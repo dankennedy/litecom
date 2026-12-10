@@ -34,3 +34,60 @@ message ListCommandsResponse {
 }
 
 // DELETE /v1/integrations/commands/{id} returns an empty body.
+
+// Posts messages sent to its URL into one channel, as its bot user.
+message IncomingWebhook {
+  int64 id = 1;
+  string name = 2;
+  int64 channel_id = 3;
+  int64 bot_user_id = 4;
+}
+
+// POST /v1/integrations/incoming
+message CreateIncomingWebhookRequest {
+  string name = 1;
+  int64 channel_id = 2;
+}
+
+message CreateIncomingWebhookResponse {
+  IncomingWebhook webhook = 1;
+  // Shown once: POST Slack-compatible JSON here. The URL itself is the credential.
+  string url = 2;
+}
+
+// GET /v1/integrations/incoming
+message ListIncomingWebhooksResponse {
+  repeated IncomingWebhook webhooks = 1;
+}
+
+// Delivers matching messages to url, at least once, signed with its secret.
+message OutgoingWebhook {
+  int64 id = 1;
+  string name = 2;
+  // 0 watches every public channel.
+  int64 channel_id = 3;
+  // When set, only messages starting with one of these words (case-insensitive) are delivered.
+  repeated string trigger_words = 4;
+  string url = 5;
+  int64 bot_user_id = 6;
+}
+
+// POST /v1/integrations/outgoing
+message CreateOutgoingWebhookRequest {
+  string name = 1;
+  int64 channel_id = 2;
+  repeated string trigger_words = 3;
+  string url = 4;
+}
+
+message CreateOutgoingWebhookResponse {
+  OutgoingWebhook webhook = 1;
+  string signing_secret = 2;
+}
+
+// GET /v1/integrations/outgoing
+message ListOutgoingWebhooksResponse {
+  repeated OutgoingWebhook webhooks = 1;
+}
+
+// DELETE /v1/integrations/incoming/{id} and /v1/integrations/outgoing/{id} return an empty body.

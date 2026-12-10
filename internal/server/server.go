@@ -58,6 +58,13 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST /v1/integrations/commands", s.createCommand)
 		mux.HandleFunc("GET /v1/integrations/commands", s.listCommands)
 		mux.HandleFunc("DELETE /v1/integrations/commands/{id}", s.deleteCommand)
+		mux.HandleFunc("POST /v1/integrations/incoming", s.createIncoming)
+		mux.HandleFunc("GET /v1/integrations/incoming", s.listWebhooks(store.WebhookIncoming))
+		mux.HandleFunc("DELETE /v1/integrations/incoming/{id}", s.deleteWebhook(store.WebhookIncoming))
+		mux.HandleFunc("POST /v1/integrations/outgoing", s.createOutgoing)
+		mux.HandleFunc("GET /v1/integrations/outgoing", s.listWebhooks(store.WebhookOutgoing))
+		mux.HandleFunc("DELETE /v1/integrations/outgoing/{id}", s.deleteWebhook(store.WebhookOutgoing))
+		mux.HandleFunc("POST /hooks/{token}", s.postHook)
 	}
 	if s.blobs != nil {
 		mux.HandleFunc("POST /v1/users/me/avatar", s.uploadAvatar)

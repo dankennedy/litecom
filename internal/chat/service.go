@@ -3,6 +3,7 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -14,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"golang.org/x/time/rate"
 	"google.golang.org/protobuf/proto"
 
 	litecomv1 "github.com/dankennedy/litecom/gen/litecom/v1"
@@ -57,6 +59,13 @@ type Config struct {
 	// beyond the rate wait.
 	SendRate  float64
 	SendBurst int
+	// PublicURL is the base URL people and integrations use to reach the server (incoming webhook
+	// URLs are built from it).
+	PublicURL string
+	// OutboxPoll, OutboxBaseDelay, OutboxMaxDelay and OutboxGiveUp control outgoing webhook
+	// delivery: how often to look for due deliveries, the first retry delay (doubling each
+	// attempt up to the maximum), and when to give up (default 1 s, 5 s, 1 h, 24 h; Q-32).
+	OutboxPoll, OutboxBaseDelay, OutboxMaxDelay, OutboxGiveUp time.Duration
 	// GiphyAPIKey enables /giphy; GiphyBaseURL defaults to https://api.giphy.com.
 	GiphyAPIKey  string
 	GiphyBaseURL string
@@ -77,6 +86,12 @@ type Service struct {
 
 	cmdMu      sync.RWMutex
 	extensions map[string]store.Command
+
+	hookMu         sync.RWMutex
+	outgoing       []store.Webhook
+	incomingLimits map[int64]*rate.Limiter
+	outboxWake     chan struct{}
+	dispatcherDone chan struct{}
 
 	work    chan func()
 	stop    chan struct{}
@@ -102,10 +117,15 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	if cfg.HTTPClient == nil {
 		cfg.HTTPClient = http.DefaultClient
 	}
+	cfg.OutboxPoll = cmp.Or(cfg.OutboxPoll, time.Second)
+	cfg.OutboxBaseDelay = cmp.Or(cfg.OutboxBaseDelay, 5*time.Second)
+	cfg.OutboxMaxDelay = cmp.Or(cfg.OutboxMaxDelay, time.Hour)
+	cfg.OutboxGiveUp = cmp.Or(cfg.OutboxGiveUp, 24*time.Hour)
 	svc := &Service{
 		store: s, auth: a, hub: newHub(cfg.PresenceGrace), log: cfg.Log, cfg: cfg,
 		work: make(chan func()), stop: make(chan struct{}), stopped: make(chan struct{}),
-		httpClient: cfg.HTTPClient,
+		httpClient:     cfg.HTTPClient,
+		incomingLimits: map[int64]*rate.Limiter{}, outboxWake: make(chan struct{}, 1), dispatcherDone: make(chan struct{}),
 	}
 	if err := svc.hub.load(ctx, s); err != nil {
 		return nil, err
@@ -113,7 +133,11 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	if err := svc.loadCommands(ctx); err != nil {
 		return nil, err
 	}
+	if err := svc.loadWebhooks(ctx); err != nil {
+		return nil, err
+	}
 	go svc.sequence()
+	go svc.dispatch()
 	return svc, nil
 }
 
@@ -149,6 +173,7 @@ func (s *Service) Close() {
 	s.hub.closeAll("server shutting down")
 	close(s.stop)
 	<-s.stopped
+	<-s.dispatcherDone
 }
 
 // CloseSession disconnects the connections of a session that has signed out.
@@ -288,6 +313,9 @@ func (s *Service) sendAs(ctx context.Context, c *conn, requestID uint64, u store
 		}}})
 		if !dup {
 			s.hub.publish(ev)
+			if len(n.Outbox) > 0 {
+				s.wakeDispatcher()
+			}
 		}
 		return nil
 	})
@@ -325,6 +353,9 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 		}
 		mp.Mentions = mentions
 		n.Kind, n.Change = kindPosted, &store.ChannelChange{Mentions: rows}
+		if n.Outbox, err = s.outgoingFor(ctx, n.ChannelID, u, mp.GetText()); err != nil {
+			return err
+		}
 		body.Body = &litecomv1.Event_MessagePosted{MessagePosted: mp}
 	case *litecomv1.Send_MessageEdited:
 		me := proto.CloneOf(b.MessageEdited)

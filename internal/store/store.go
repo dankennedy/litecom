@@ -26,6 +26,8 @@ type Role int
 const (
 	RoleMember Role = 1
 	RoleAdmin  Role = 2
+	// RoleBot is an integration's identity; it has no password and cannot sign in.
+	RoleBot Role = 3
 )
 
 type User struct {
@@ -153,6 +155,9 @@ type NewEvent struct {
 	// Change, when set, is applied in the same transaction as the event, so a membership or
 	// channel change can never be stored without the event that announces it.
 	Change *ChannelChange
+	// Outbox lists outgoing webhooks to deliver the event to. Their outbox rows are written in
+	// the same transaction, so a stored event can never miss its deliveries.
+	Outbox []int64
 }
 
 // ChannelChange alters a channel alongside an event. Zero fields are left alone.
@@ -180,6 +185,37 @@ type Command struct {
 	Usage       string
 	CreatedBy   int64
 	CreatedAt   time.Time
+}
+
+type WebhookKind int
+
+const (
+	WebhookIncoming WebhookKind = 1
+	WebhookOutgoing WebhookKind = 2
+)
+
+type Webhook struct {
+	ID           int64
+	Kind         WebhookKind
+	Name         string
+	ChannelID    int64
+	TokenHash    []byte
+	URL          string
+	Secret       string
+	TriggerWords []string
+	BotUserID    int64
+	CreatedBy    int64
+	CreatedAt    time.Time
+}
+
+// OutboxItem is one pending delivery of an event to an outgoing webhook.
+type OutboxItem struct {
+	ID        int64
+	WebhookID int64
+	ChannelID int64
+	Seq       int64
+	Attempts  int
+	CreatedAt time.Time
 }
 
 // Store is the persistence contract. All methods are safe for concurrent use.
@@ -255,6 +291,22 @@ type Store interface {
 	CreateCommand(ctx context.Context, c Command) (Command, error)
 	ListCommands(ctx context.Context) ([]Command, error)
 	DeleteCommand(ctx context.Context, id int64) error
+
+	CreateWebhook(ctx context.Context, w Webhook) (Webhook, error)
+	ListWebhooks(ctx context.Context, kind WebhookKind) ([]Webhook, error)
+	WebhookByTokenHash(ctx context.Context, tokenHash []byte) (Webhook, error)
+	// DeleteWebhook removes a webhook and its pending deliveries.
+	DeleteWebhook(ctx context.Context, id int64) error
+
+	// DueOutbox returns up to limit pending deliveries due at or before now, oldest first.
+	DueOutbox(ctx context.Context, now time.Time, limit int) ([]OutboxItem, error)
+	CompleteOutbox(ctx context.Context, id int64) error
+	// RetryOutbox records a failed attempt and when to try again.
+	RetryOutbox(ctx context.Context, id int64, next time.Time, lastErr string) error
+	// AbandonOutbox gives up on a delivery.
+	AbandonOutbox(ctx context.Context, id int64, lastErr string) error
+	// PendingOutbox counts deliveries not yet completed or abandoned.
+	PendingOutbox(ctx context.Context) (int, error)
 
 	Ping(ctx context.Context) error
 	Close() error
