@@ -269,12 +269,17 @@ func TestNoLossDuplicationOrReordering(t *testing.T) {
 		}
 	}()
 	work.Wait()
-	// Keep the faults going until every planned restart has happened and outboxes have had time
-	// to drain under them, then stop them and wait for convergence.
-	for cl.restarted.Load() < int64(*restarts) && ctx.Err() == nil {
+	// Keep the faults going until every planned restart has happened and every send has been
+	// acked under them. Stopping on a timer let slow machines deliver most sends after the faults
+	// ended, so the run proved less than it claimed.
+	faultCtx, faultCancel := context.WithTimeout(ctx, *converged)
+	for cl.restarted.Load() < int64(*restarts) && faultCtx.Err() == nil {
 		time.Sleep(10 * time.Millisecond)
 	}
-	time.Sleep(500 * time.Millisecond)
+	for _, pt := range parts {
+		pt.client.WaitFor(faultCtx, func(v client.View) bool { return v.Pending() == 0 })
+	}
+	faultCancel()
 	cl.faults.Store(false)
 	<-faultsDone
 	t.Logf("faults: %d connections cut, all connections cut at %d lost-ack points, %d server restarts", p.cutCount(), cl.ackCuts.Load(), cl.restarted.Load())
