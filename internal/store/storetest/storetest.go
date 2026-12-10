@@ -519,6 +519,12 @@ func testEventBySeq(t *testing.T, s store.Store) {
 	if _, err := s.EventBySeq(ctx(t), c.ID, 3); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("missing seq: got %v, want ErrNotFound", err)
 	}
+	if got, err := s.EventByClientMsgID(ctx(t), a.ID, "m2"); err != nil || got.Pos != want.Pos {
+		t.Fatalf("EventByClientMsgID: %+v, %v", got, err)
+	}
+	if _, err := s.EventByClientMsgID(ctx(t), a.ID+1, "m2"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("another author's id: got %v, want ErrNotFound", err)
+	}
 }
 
 func testChannelChanges(t *testing.T, s store.Store) {

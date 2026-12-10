@@ -184,6 +184,8 @@ type Store interface {
 	// taken name) fails the whole append.
 	AppendEvent(ctx context.Context, e NewEvent) (ev Event, duplicate bool, err error)
 	EventBySeq(ctx context.Context, channelID, seq int64) (Event, error)
+	// EventByClientMsgID finds an author's event by its idempotency key.
+	EventByClientMsgID(ctx context.Context, authorID int64, clientMsgID string) (Event, error)
 	// EventsTargeting returns the events whose TargetSeq is seq (edits, deletes), oldest first.
 	EventsTargeting(ctx context.Context, channelID, seq int64) ([]Event, error)
 	// Events returns up to limit events of a channel with seq > afterSeq, oldest first.

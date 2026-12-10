@@ -1,6 +1,7 @@
 # 002: Phase 1, messaging core
 
-- **Status:** Accepted (2026-12-10): decisions 0008, 0009, 0010; Q-27 answered.
+- **Status:** Accepted (2026-12-10): decisions 0008, 0009, 0010; Q-27 answered. **Implemented**
+  2026-12-10 in PRs #2 (1a), #3 (1b) and #4 (1c); exit criterion met (§12).
 - **Scope:** phase 1 of plan 001: accounts and sessions, the WebSocket gateway, channels and
   direct messages, sending with acks, fan-out, resume and gap fill, read markers, presence, and
   the fault-injection harness that proves the delivery guarantees. Threads, reactions, mentions,

@@ -59,7 +59,8 @@ message ServerFrame {
 message Hello {
   string session_token = 1;
   // Highest Event.pos the client has stored; 0 for a client with no local history. The server
-  // replies with Welcome and then replays every visible event after it.
+  // replies with Welcome and then replays every visible event after it in EventBatch frames with
+  // this frame's request_id, the last with more = false.
   int64 resume_after_pos = 2;
   string client_name = 3;
   string client_version = 4;
