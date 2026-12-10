@@ -27,6 +27,9 @@ COPY --from=build --chown=nonroot:nonroot /out/data /data
 ENV LITECOM_ADDR=:8080 \
     LITECOM_DATA_DIR=/data
 VOLUME /data
-EXPOSE 8080
+# 8080/udp carries call media and 8081/tcp is its fallback for networks that block UDP. Publish
+# both and set LITECOM_RTC_PUBLIC_IPS to the address clients reach the host on, because the
+# container's own address is not reachable from outside.
+EXPOSE 8080 8080/udp 8081
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s CMD ["/litecomd", "healthcheck"]
 ENTRYPOINT ["/litecomd"]

@@ -302,6 +302,8 @@ func (s *Service) handle(ctx context.Context, c *conn, u store.User, f *litecomv
 		return s.declineCall(ctx, c, id, u, k.DeclineCall)
 	case *litecomv1.ClientFrame_SetCallMedia:
 		return s.setCallMedia(ctx, c, id, u, k.SetCallMedia)
+	case *litecomv1.ClientFrame_RtcSignal:
+		return s.rtcSignal(ctx, c, id, u, k.RtcSignal)
 	case *litecomv1.ClientFrame_ListCommands:
 		c.reply(id, &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_CommandList{CommandList: &litecomv1.CommandList{Commands: s.commandList()}}})
 		return nil

@@ -94,6 +94,8 @@ type Config struct {
 	CallRingTimeout     time.Duration
 	CallGrace           time.Duration
 	MaxCallParticipants int
+	// Media relays calls' audio and video; nil leaves calls without media.
+	Media MediaServer
 	// AfterAppend, when set, runs in the sequencer after an event is committed and before it is
 	// acked or published. Tests use it to inject failures at that point.
 	AfterAppend func(store.Event)

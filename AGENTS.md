@@ -39,6 +39,7 @@ Run `/catch-up` (Claude Code; defined in `.claude/commands/catch-up.md`), or rea
 | `internal/chat` | Realtime core: sequencer, hub, WebSocket gateway, channel and message rules. |
 | `internal/blob` | Blob storage (avatars, later files): a directory on the data volume by default. |
 | `internal/avatar` | Avatar processing (crop, resize, PNG) and identicons. |
+| `internal/rtc` | Media relay for calls: a Pion SFU forwarding each participant's tracks to the others (decision 0015); `rtctest` is a WebRTC test client. |
 | `internal/signing` | HMAC signing of requests to integrations (extension commands, outgoing webhooks). |
 | `internal/harness` | Fault-injection exit test: real clients, a connection-cutting proxy, lost acks, server restarts. |
 | `clients/` | Every client (decision 0013); see `clients/README.md`. `clients/web` is the Vue 3 browser client; `clients/go/client` is the Go client library implementing the delivery rules. |

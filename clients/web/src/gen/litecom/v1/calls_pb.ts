@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file litecom/v1/calls.proto.
  */
 export const file_litecom_v1_calls: GenFile = /*@__PURE__*/
-  fileDesc("ChZsaXRlY29tL3YxL2NhbGxzLnByb3RvEgpsaXRlY29tLnYxIncKBENhbGwSCgoCaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoAxITCgtzdGFydGVkX3NlcRgDIAEoAxISCgpzdGFydGVkX2J5GAQgASgDEhcKD3N0YXJ0ZWRfdW5peF9tcxgFIAEoAxINCgV2aWRlbxgGIAEoCCJ+Cg9DYWxsUGFydGljaXBhbnQSDwoHdXNlcl9pZBgBIAEoAxIWCg5qb2luZWRfdW5peF9tcxgCIAEoAxINCgVhdWRpbxgDIAEoCBINCgV2aWRlbxgEIAEoCBIOCgZzY3JlZW4YBSABKAgSFAoMcmVjb25uZWN0aW5nGAYgASgIIi0KC0NhbGxTdGFydGVkEg8KB2NhbGxfaWQYASABKAkSDQoFdmlkZW8YAiABKAgiigEKCUNhbGxFbmRlZBIPCgdjYWxsX2lkGAEgASgJEhMKC3N0YXJ0ZWRfc2VxGAIgASgDEhMKC2R1cmF0aW9uX21zGAMgASgDEhcKD3BhcnRpY2lwYW50X2lkcxgEIAMoAxIpCgZyZWFzb24YBSABKA4yGS5saXRlY29tLnYxLkNhbGxFbmRSZWFzb24iLgoJU3RhcnRDYWxsEhIKCmNoYW5uZWxfaWQYASABKAMSDQoFdmlkZW8YAiABKAgiGwoISm9pbkNhbGwSDwoHY2FsbF9pZBgBIAEoCSIcCglMZWF2ZUNhbGwSDwoHY2FsbF9pZBgBIAEoCSIeCgtEZWNsaW5lQ2FsbBIPCgdjYWxsX2lkGAEgASgJIk0KDFNldENhbGxNZWRpYRIPCgdjYWxsX2lkGAEgASgJEg0KBWF1ZGlvGAIgASgIEg0KBXZpZGVvGAMgASgIEg4KBnNjcmVlbhgEIAEoCCJtCglDYWxsU3RhdGUSHgoEY2FsbBgBIAEoCzIQLmxpdGVjb20udjEuQ2FsbBIxCgxwYXJ0aWNpcGFudHMYAiADKAsyGy5saXRlY29tLnYxLkNhbGxQYXJ0aWNpcGFudBINCgVlbmRlZBgDIAEoCCJACgtDYWxsUmluZ2luZxIeCgRjYWxsGAEgASgLMhAubGl0ZWNvbS52MS5DYWxsEhEKCWNhbGxlcl9pZBgCIAEoAyJSCg9DYWxsUmluZ1N0b3BwZWQSDwoHY2FsbF9pZBgBIAEoCRIuCgZyZWFzb24YAiABKA4yHi5saXRlY29tLnYxLkNhbGxSaW5nU3RvcFJlYXNvbiJHCghDYWxsTGVmdBIPCgdjYWxsX2lkGAEgASgJEioKBnJlYXNvbhgCIAEoDjIaLmxpdGVjb20udjEuQ2FsbExlZnRSZWFzb24qqQEKDUNhbGxFbmRSZWFzb24SHwobQ0FMTF9FTkRfUkVBU09OX1VOU1BFQ0lGSUVEEAASGQoVQ0FMTF9FTkRfUkVBU09OX0VOREVEEAESGgoWQ0FMTF9FTkRfUkVBU09OX01JU1NFRBACEhwKGENBTExfRU5EX1JFQVNPTl9ERUNMSU5FRBADEiIKHkNBTExfRU5EX1JFQVNPTl9TRVJWRVJfUkVTVEFSVBAEKscBChJDYWxsUmluZ1N0b3BSZWFzb24SJQohQ0FMTF9SSU5HX1NUT1BfUkVBU09OX1VOU1BFQ0lGSUVEEAASIgoeQ0FMTF9SSU5HX1NUT1BfUkVBU09OX0FOU1dFUkVEEAESIgoeQ0FMTF9SSU5HX1NUT1BfUkVBU09OX0RFQ0xJTkVEEAISIQodQ0FMTF9SSU5HX1NUT1BfUkVBU09OX1RJTUVPVVQQAxIfChtDQUxMX1JJTkdfU1RPUF9SRUFTT05fRU5ERUQQBCrIAQoOQ2FsbExlZnRSZWFzb24SIAocQ0FMTF9MRUZUX1JFQVNPTl9VTlNQRUNJRklFRBAAEhoKFkNBTExfTEVGVF9SRUFTT05fTU9WRUQQARIeChpDQUxMX0xFRlRfUkVBU09OX1RJTUVEX09VVBACEiEKHUNBTExfTEVGVF9SRUFTT05fTEVGVF9DSEFOTkVMEAMSGgoWQ0FMTF9MRUZUX1JFQVNPTl9FTkRFRBAEEhkKFUNBTExfTEVGVF9SRUFTT05fTEVGVBAFQp0BCg5jb20ubGl0ZWNvbS52MUIKQ2FsbHNQcm90b1ABWjZnaXRodWIuY29tL2Rhbmtlbm5lZHkvbGl0ZWNvbS9nZW4vbGl0ZWNvbS92MTtsaXRlY29tdjGiAgNMWFiqAgpMaXRlY29tLlYxygIKTGl0ZWNvbVxWMeICFkxpdGVjb21cVjFcR1BCTWV0YWRhdGHqAgtMaXRlY29tOjpWMWIGcHJvdG8z");
+  fileDesc("ChZsaXRlY29tL3YxL2NhbGxzLnByb3RvEgpsaXRlY29tLnYxIncKBENhbGwSCgoCaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoAxITCgtzdGFydGVkX3NlcRgDIAEoAxISCgpzdGFydGVkX2J5GAQgASgDEhcKD3N0YXJ0ZWRfdW5peF9tcxgFIAEoAxINCgV2aWRlbxgGIAEoCCKNAQoPQ2FsbFBhcnRpY2lwYW50Eg8KB3VzZXJfaWQYASABKAMSFgoOam9pbmVkX3VuaXhfbXMYAiABKAMSDQoFYXVkaW8YAyABKAgSDQoFdmlkZW8YBCABKAgSDgoGc2NyZWVuGAUgASgIEhQKDHJlY29ubmVjdGluZxgGIAEoCBINCgVtZWRpYRgHIAEoCCItCgtDYWxsU3RhcnRlZBIPCgdjYWxsX2lkGAEgASgJEg0KBXZpZGVvGAIgASgIIooBCglDYWxsRW5kZWQSDwoHY2FsbF9pZBgBIAEoCRITCgtzdGFydGVkX3NlcRgCIAEoAxITCgtkdXJhdGlvbl9tcxgDIAEoAxIXCg9wYXJ0aWNpcGFudF9pZHMYBCADKAMSKQoGcmVhc29uGAUgASgOMhkubGl0ZWNvbS52MS5DYWxsRW5kUmVhc29uIi4KCVN0YXJ0Q2FsbBISCgpjaGFubmVsX2lkGAEgASgDEg0KBXZpZGVvGAIgASgIIhsKCEpvaW5DYWxsEg8KB2NhbGxfaWQYASABKAkiHAoJTGVhdmVDYWxsEg8KB2NhbGxfaWQYASABKAkiHgoLRGVjbGluZUNhbGwSDwoHY2FsbF9pZBgBIAEoCSJNCgxTZXRDYWxsTWVkaWESDwoHY2FsbF9pZBgBIAEoCRINCgVhdWRpbxgCIAEoCBINCgV2aWRlbxgDIAEoCBIOCgZzY3JlZW4YBCABKAgibQoJQ2FsbFN0YXRlEh4KBGNhbGwYASABKAsyEC5saXRlY29tLnYxLkNhbGwSMQoMcGFydGljaXBhbnRzGAIgAygLMhsubGl0ZWNvbS52MS5DYWxsUGFydGljaXBhbnQSDQoFZW5kZWQYAyABKAgiQAoLQ2FsbFJpbmdpbmcSHgoEY2FsbBgBIAEoCzIQLmxpdGVjb20udjEuQ2FsbBIRCgljYWxsZXJfaWQYAiABKAMiUgoPQ2FsbFJpbmdTdG9wcGVkEg8KB2NhbGxfaWQYASABKAkSLgoGcmVhc29uGAIgASgOMh4ubGl0ZWNvbS52MS5DYWxsUmluZ1N0b3BSZWFzb24iRwoIQ2FsbExlZnQSDwoHY2FsbF9pZBgBIAEoCRIqCgZyZWFzb24YAiABKA4yGi5saXRlY29tLnYxLkNhbGxMZWZ0UmVhc29uItoBCglSdGNTaWduYWwSDwoHY2FsbF9pZBgBIAEoCRIpCgdjb25uZWN0GAIgASgLMhYubGl0ZWNvbS52MS5SdGNDb25uZWN0SAASMQoLZGVzY3JpcHRpb24YAyABKAsyGi5saXRlY29tLnYxLlJ0Y0Rlc2NyaXB0aW9uSAASLQoJY2FuZGlkYXRlGAQgASgLMhgubGl0ZWNvbS52MS5SdGNDYW5kaWRhdGVIABInCgZjbG9zZWQYBSABKAsyFS5saXRlY29tLnYxLlJ0Y0Nsb3NlZEgAQgYKBGtpbmQiDAoKUnRjQ29ubmVjdCJLCg5SdGNEZXNjcmlwdGlvbhIsCgR0eXBlGAEgASgOMh4ubGl0ZWNvbS52MS5SdGNEZXNjcmlwdGlvblR5cGUSCwoDc2RwGAIgASgJImYKDFJ0Y0NhbmRpZGF0ZRIRCgljYW5kaWRhdGUYASABKAkSDwoHc2RwX21pZBgCIAEoCRIXCg9zZHBfbWxpbmVfaW5kZXgYAyABKA0SGQoRdXNlcm5hbWVfZnJhZ21lbnQYBCABKAkiGwoJUnRjQ2xvc2VkEg4KBnJlYXNvbhgBIAEoCSIzCg5BY3RpdmVTcGVha2VycxIPCgdjYWxsX2lkGAEgASgJEhAKCHVzZXJfaWRzGAIgAygDKqkBCg1DYWxsRW5kUmVhc29uEh8KG0NBTExfRU5EX1JFQVNPTl9VTlNQRUNJRklFRBAAEhkKFUNBTExfRU5EX1JFQVNPTl9FTkRFRBABEhoKFkNBTExfRU5EX1JFQVNPTl9NSVNTRUQQAhIcChhDQUxMX0VORF9SRUFTT05fREVDTElORUQQAxIiCh5DQUxMX0VORF9SRUFTT05fU0VSVkVSX1JFU1RBUlQQBCrHAQoSQ2FsbFJpbmdTdG9wUmVhc29uEiUKIUNBTExfUklOR19TVE9QX1JFQVNPTl9VTlNQRUNJRklFRBAAEiIKHkNBTExfUklOR19TVE9QX1JFQVNPTl9BTlNXRVJFRBABEiIKHkNBTExfUklOR19TVE9QX1JFQVNPTl9ERUNMSU5FRBACEiEKHUNBTExfUklOR19TVE9QX1JFQVNPTl9USU1FT1VUEAMSHwobQ0FMTF9SSU5HX1NUT1BfUkVBU09OX0VOREVEEAQqyAEKDkNhbGxMZWZ0UmVhc29uEiAKHENBTExfTEVGVF9SRUFTT05fVU5TUEVDSUZJRUQQABIaChZDQUxMX0xFRlRfUkVBU09OX01PVkVEEAESHgoaQ0FMTF9MRUZUX1JFQVNPTl9USU1FRF9PVVQQAhIhCh1DQUxMX0xFRlRfUkVBU09OX0xFRlRfQ0hBTk5FTBADEhoKFkNBTExfTEVGVF9SRUFTT05fRU5ERUQQBBIZChVDQUxMX0xFRlRfUkVBU09OX0xFRlQQBSp7ChJSdGNEZXNjcmlwdGlvblR5cGUSJAogUlRDX0RFU0NSSVBUSU9OX1RZUEVfVU5TUEVDSUZJRUQQABIeChpSVENfREVTQ1JJUFRJT05fVFlQRV9PRkZFUhABEh8KG1JUQ19ERVNDUklQVElPTl9UWVBFX0FOU1dFUhACQp0BCg5jb20ubGl0ZWNvbS52MUIKQ2FsbHNQcm90b1ABWjZnaXRodWIuY29tL2Rhbmtlbm5lZHkvbGl0ZWNvbS9nZW4vbGl0ZWNvbS92MTtsaXRlY29tdjGiAgNMWFiqAgpMaXRlY29tLlYxygIKTGl0ZWNvbVxWMeICFkxpdGVjb21cVjFcR1BCTWV0YWRhdGHqAgtMaXRlY29tOjpWMWIGcHJvdG8z");
 
 /**
  * @generated from message litecom.v1.Call
@@ -98,6 +98,13 @@ export type CallParticipant = Message<"litecom.v1.CallParticipant"> & {
    * @generated from field: bool reconnecting = 6;
    */
   reconnecting: boolean;
+
+  /**
+   * The participant's media session with the server is connected.
+   *
+   * @generated from field: bool media = 7;
+   */
+  media: boolean;
 };
 
 /**
@@ -398,6 +405,178 @@ export const CallLeftSchema: GenMessage<CallLeft> = /*@__PURE__*/
   messageDesc(file_litecom_v1_calls, 12);
 
 /**
+ * WebRTC signalling between a participant's client and the server's media relay. Only the
+ * connection holding the user's place in the call may send it. The server makes every offer and
+ * the client answers, so offers never cross.
+ *
+ * @generated from message litecom.v1.RtcSignal
+ */
+export type RtcSignal = Message<"litecom.v1.RtcSignal"> & {
+  /**
+   * @generated from field: string call_id = 1;
+   */
+  callId: string;
+
+  /**
+   * @generated from oneof litecom.v1.RtcSignal.kind
+   */
+  kind: {
+    /**
+     * Client: start a media session for the call, replacing any the user already has. The server
+     * replies with an offer.
+     *
+     * @generated from field: litecom.v1.RtcConnect connect = 2;
+     */
+    value: RtcConnect;
+    case: "connect";
+  } | {
+    /**
+     * Server: an offer, sent again whenever the tracks to send or receive change. Client: the
+     * answer to the latest offer.
+     *
+     * @generated from field: litecom.v1.RtcDescription description = 3;
+     */
+    value: RtcDescription;
+    case: "description";
+  } | {
+    /**
+     * Client: a trickled ICE candidate. The server puts all of its own in its offers.
+     *
+     * @generated from field: litecom.v1.RtcCandidate candidate = 4;
+     */
+    value: RtcCandidate;
+    case: "candidate";
+  } | {
+    /**
+     * Server: the media session ended (it failed, or the user left the call); the client may send
+     * connect again while still in the call.
+     *
+     * @generated from field: litecom.v1.RtcClosed closed = 5;
+     */
+    value: RtcClosed;
+    case: "closed";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message litecom.v1.RtcSignal.
+ * Use `create(RtcSignalSchema)` to create a new message.
+ */
+export const RtcSignalSchema: GenMessage<RtcSignal> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_calls, 13);
+
+/**
+ * @generated from message litecom.v1.RtcConnect
+ */
+export type RtcConnect = Message<"litecom.v1.RtcConnect"> & {
+};
+
+/**
+ * Describes the message litecom.v1.RtcConnect.
+ * Use `create(RtcConnectSchema)` to create a new message.
+ */
+export const RtcConnectSchema: GenMessage<RtcConnect> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_calls, 14);
+
+/**
+ * @generated from message litecom.v1.RtcDescription
+ */
+export type RtcDescription = Message<"litecom.v1.RtcDescription"> & {
+  /**
+   * @generated from field: litecom.v1.RtcDescriptionType type = 1;
+   */
+  type: RtcDescriptionType;
+
+  /**
+   * @generated from field: string sdp = 2;
+   */
+  sdp: string;
+};
+
+/**
+ * Describes the message litecom.v1.RtcDescription.
+ * Use `create(RtcDescriptionSchema)` to create a new message.
+ */
+export const RtcDescriptionSchema: GenMessage<RtcDescription> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_calls, 15);
+
+/**
+ * The fields of a browser's RTCIceCandidateInit.
+ *
+ * @generated from message litecom.v1.RtcCandidate
+ */
+export type RtcCandidate = Message<"litecom.v1.RtcCandidate"> & {
+  /**
+   * @generated from field: string candidate = 1;
+   */
+  candidate: string;
+
+  /**
+   * @generated from field: string sdp_mid = 2;
+   */
+  sdpMid: string;
+
+  /**
+   * @generated from field: uint32 sdp_mline_index = 3;
+   */
+  sdpMlineIndex: number;
+
+  /**
+   * @generated from field: string username_fragment = 4;
+   */
+  usernameFragment: string;
+};
+
+/**
+ * Describes the message litecom.v1.RtcCandidate.
+ * Use `create(RtcCandidateSchema)` to create a new message.
+ */
+export const RtcCandidateSchema: GenMessage<RtcCandidate> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_calls, 16);
+
+/**
+ * @generated from message litecom.v1.RtcClosed
+ */
+export type RtcClosed = Message<"litecom.v1.RtcClosed"> & {
+  /**
+   * @generated from field: string reason = 1;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message litecom.v1.RtcClosed.
+ * Use `create(RtcClosedSchema)` to create a new message.
+ */
+export const RtcClosedSchema: GenMessage<RtcClosed> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_calls, 17);
+
+/**
+ * Who is speaking in a call, loudest first; pushed to its participants when it changes, at most
+ * four times a second. Empty when nobody is.
+ *
+ * @generated from message litecom.v1.ActiveSpeakers
+ */
+export type ActiveSpeakers = Message<"litecom.v1.ActiveSpeakers"> & {
+  /**
+   * @generated from field: string call_id = 1;
+   */
+  callId: string;
+
+  /**
+   * @generated from field: repeated int64 user_ids = 2;
+   */
+  userIds: bigint[];
+};
+
+/**
+ * Describes the message litecom.v1.ActiveSpeakers.
+ * Use `create(ActiveSpeakersSchema)` to create a new message.
+ */
+export const ActiveSpeakersSchema: GenMessage<ActiveSpeakers> = /*@__PURE__*/
+  messageDesc(file_litecom_v1_calls, 18);
+
+/**
  * @generated from enum litecom.v1.CallEndReason
  */
 export enum CallEndReason {
@@ -533,4 +712,30 @@ export enum CallLeftReason {
  */
 export const CallLeftReasonSchema: GenEnum<CallLeftReason> = /*@__PURE__*/
   enumDesc(file_litecom_v1_calls, 2);
+
+/**
+ * @generated from enum litecom.v1.RtcDescriptionType
+ */
+export enum RtcDescriptionType {
+  /**
+   * @generated from enum value: RTC_DESCRIPTION_TYPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: RTC_DESCRIPTION_TYPE_OFFER = 1;
+   */
+  OFFER = 1,
+
+  /**
+   * @generated from enum value: RTC_DESCRIPTION_TYPE_ANSWER = 2;
+   */
+  ANSWER = 2,
+}
+
+/**
+ * Describes the enum litecom.v1.RtcDescriptionType.
+ */
+export const RtcDescriptionTypeSchema: GenEnum<RtcDescriptionType> = /*@__PURE__*/
+  enumDesc(file_litecom_v1_calls, 3);
 

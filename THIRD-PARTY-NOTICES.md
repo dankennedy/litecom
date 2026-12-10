@@ -14,6 +14,8 @@ changes with `go version -m <binary>`.
 | [github.com/google/go-tpm](https://github.com/google/go-tpm) | Apache-2.0 | TPM attestation formats, via go-webauthn. |
 | [github.com/google/uuid](https://github.com/google/uuid) | BSD-3-Clause | Via go-webauthn and modernc.org/sqlite. |
 | github.com/fxamacker/cbor/v2, github.com/x448/float16, github.com/go-viper/mapstructure/v2, github.com/golang-jwt/jwt/v5, github.com/philhofer/fwd, github.com/tinylib/msgp | MIT | Via go-webauthn. |
+| [github.com/pion/webrtc/v4](https://github.com/pion/webrtc) and its modules (datachannel, dtls, ice, interceptor, logging, mdns, randutil, rtcp, rtp, sctp, sdp, srtp, stun, transport, turn) | MIT | The media relay for calls (decision 0015). |
+| [github.com/wlynxg/anet](https://github.com/wlynxg/anet) | BSD-3-Clause | Network interface listing, via Pion. |
 | [golang.org/x/crypto](https://cs.opensource.google/go/x/crypto) | BSD-3-Clause | Argon2id password hashing. |
 | [golang.org/x/image](https://cs.opensource.google/go/x/image) | BSD-3-Clause | WebP decoding and image scaling for avatars. |
 | [golang.org/x/time](https://cs.opensource.google/go/x/time) | BSD-3-Clause | Rate limiting. |
