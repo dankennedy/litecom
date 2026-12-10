@@ -112,6 +112,12 @@ func (h *hub) sendToUser(userID int64, msg *litecomv1.ServerFrame, skip *conn) {
 	}
 }
 
+func (h *hub) broadcast(msg *litecomv1.ServerFrame) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	h.broadcastLocked(msg)
+}
+
 func (h *hub) broadcastLocked(msg *litecomv1.ServerFrame) {
 	o := outbound{frame: newFrame(msg)}
 	for _, cs := range h.conns {

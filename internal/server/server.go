@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dankennedy/litecom/internal/auth"
+	"github.com/dankennedy/litecom/internal/blob"
 	"github.com/dankennedy/litecom/internal/chat"
 	"github.com/dankennedy/litecom/internal/store"
 )
@@ -20,15 +21,25 @@ type Server struct {
 	store store.Store
 	auth  *auth.Service
 	chat  *chat.Service
+	blobs blob.Store
 	log   *slog.Logger
 }
 
-// New builds the HTTP server. chat may be nil, which disables the WebSocket endpoint.
-func New(s store.Store, a *auth.Service, c *chat.Service, log *slog.Logger) *Server {
-	if log == nil {
-		log = slog.Default()
+// Deps are the server's collaborators. Chat and Blobs may be nil, which disables the WebSocket
+// and avatar endpoints respectively (for tests that do not need them).
+type Deps struct {
+	Store store.Store
+	Auth  *auth.Service
+	Chat  *chat.Service
+	Blobs blob.Store
+	Log   *slog.Logger
+}
+
+func New(d Deps) *Server {
+	if d.Log == nil {
+		d.Log = slog.Default()
 	}
-	return &Server{store: s, auth: a, chat: c, log: log}
+	return &Server{store: d.Store, auth: d.Auth, chat: d.Chat, blobs: d.Blobs, log: d.Log}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -44,6 +55,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/invites/lookup", s.lookupInvite)
 	if s.chat != nil {
 		mux.Handle("GET /v1/ws", s.chat)
+	}
+	if s.blobs != nil {
+		mux.HandleFunc("POST /v1/users/me/avatar", s.uploadAvatar)
+		mux.HandleFunc("DELETE /v1/users/me/avatar", s.deleteAvatar)
+		mux.HandleFunc("GET /v1/avatars/{user_id}/{size}", s.getAvatar)
 	}
 	return mux
 }

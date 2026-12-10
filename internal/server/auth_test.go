@@ -53,7 +53,7 @@ func newHarness(t *testing.T) *harness {
 	t.Cleanup(func() { st.Close() })
 	m := &fakeMailer{}
 	a := auth.New(st, auth.Config{PublicURL: "https://chat.example.com/", Mailer: m})
-	srv := httptest.NewServer(server.New(st, a, nil, nil).Handler())
+	srv := httptest.NewServer(server.New(server.Deps{Store: st, Auth: a}).Handler())
 	t.Cleanup(srv.Close)
 	return &harness{t: t, url: srv.URL, auth: a, mailer: m}
 }

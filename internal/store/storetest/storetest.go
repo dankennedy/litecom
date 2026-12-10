@@ -47,6 +47,7 @@ func Run(t *testing.T, open Open) {
 		{"MentionCounts", testMentionCounts},
 		{"NotifyLevel", testNotifyLevel},
 		{"EventsInThread", testEventsInThread},
+		{"Profiles", testProfiles},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -699,6 +700,25 @@ func testEventsInThread(t *testing.T, s store.Store) {
 	evs, err := s.EventsInThread(ctx(t), c.ID, root.Seq, 100)
 	if got := seqsOf(evs); err != nil || !slices.Equal(got, []int64{1, 3, 4, 5}) {
 		t.Fatalf("EventsInThread: %v, %v", got, err)
+	}
+}
+
+func testProfiles(t *testing.T, s store.Store) {
+	a := mustUser(t, s, "alice")
+	u, err := s.UpdateDisplayName(ctx(t), a.ID, "Alice Smith")
+	if err != nil || u.DisplayName != "Alice Smith" {
+		t.Fatalf("UpdateDisplayName: %+v, %v", u, err)
+	}
+	u, err = s.SetAvatar(ctx(t), a.ID, "avatars/1/1")
+	if err != nil || u.AvatarKey != "avatars/1/1" || u.AvatarVersion != 1 {
+		t.Fatalf("SetAvatar: %+v, %v", u, err)
+	}
+	u, err = s.SetAvatar(ctx(t), a.ID, "")
+	if err != nil || u.AvatarKey != "" || u.AvatarVersion != 2 {
+		t.Fatalf("SetAvatar back to the identicon: %+v, %v", u, err)
+	}
+	if _, err := s.SetAvatar(ctx(t), a.ID+100, "x"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("missing user: got %v, want ErrNotFound", err)
 	}
 }
 

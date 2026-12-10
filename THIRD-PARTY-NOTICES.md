@@ -11,6 +11,7 @@ changes with `go version -m <binary>`.
 | [google.golang.org/protobuf](https://github.com/protocolbuffers/protobuf-go) | BSD-3-Clause | Protocol Buffers runtime for the generated code in `gen/`. |
 | [github.com/coder/websocket](https://github.com/coder/websocket) | ISC | WebSocket server and test client. |
 | [golang.org/x/crypto](https://cs.opensource.google/go/x/crypto) | BSD-3-Clause | Argon2id password hashing. |
+| [golang.org/x/image](https://cs.opensource.google/go/x/image) | BSD-3-Clause | WebP decoding and image scaling for avatars. |
 | [golang.org/x/time](https://cs.opensource.google/go/x/time) | BSD-3-Clause | Rate limiting. |
 | [golang.org/x/sys](https://cs.opensource.google/go/x/sys) | BSD-3-Clause | |
 | [github.com/dustin/go-humanize](https://github.com/dustin/go-humanize) | MIT | |

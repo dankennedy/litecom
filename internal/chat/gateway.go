@@ -269,6 +269,8 @@ func (s *Service) handle(ctx context.Context, c *conn, u store.User, f *litecomv
 		return s.replyWith(c, id)(s.fetchThread(ctx, u, k.FetchThread))
 	case *litecomv1.ClientFrame_SetNotifyLevel:
 		return s.setNotifyLevel(ctx, c, id, u, k.SetNotifyLevel)
+	case *litecomv1.ClientFrame_UpdateProfile:
+		return s.updateProfile(ctx, c, id, u, k.UpdateProfile)
 	case *litecomv1.ClientFrame_ListChannels:
 		return s.replyWith(c, id)(s.listChannels(ctx))
 	case *litecomv1.ClientFrame_ListUsers:
