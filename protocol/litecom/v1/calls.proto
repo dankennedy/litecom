@@ -1,0 +1,146 @@
+syntax = "proto3";
+
+package litecom.v1;
+
+// Voice and video calls (decision 0015). A call belongs to a channel, at most one active call per
+// channel. Its history is in the channel's event log (CallStarted, CallEnded); who is in it right
+// now is pushed in CallState frames and never stored.
+
+message Call {
+  // Server-assigned, unique across restarts.
+  string id = 1;
+  int64 channel_id = 2;
+  // Seq of the call's CallStarted event.
+  int64 started_seq = 3;
+  int64 started_by = 4;
+  int64 started_unix_ms = 5;
+  // Whether the starter asked for video; participants may turn video on or off at any time.
+  bool video = 6;
+}
+
+message CallParticipant {
+  int64 user_id = 1;
+  int64 joined_unix_ms = 2;
+  // What the participant is sending, as reported with SetCallMedia.
+  bool audio = 3;
+  bool video = 4;
+  bool screen = 5;
+  // The participant's connection dropped; they stay in the call for a grace period while their
+  // client reconnects and rejoins.
+  bool reconnecting = 6;
+}
+
+// Event: a call started in the channel. Authored by the user who started it.
+message CallStarted {
+  string call_id = 1;
+  bool video = 2;
+}
+
+enum CallEndReason {
+  CALL_END_REASON_UNSPECIFIED = 0;
+  // Everyone left.
+  CALL_END_REASON_ENDED = 1;
+  // Nobody answered a ringing call. The event mentions everyone it rang, so it counts as unread.
+  CALL_END_REASON_MISSED = 2;
+  // A one-to-one call was declined (the event's author declined), or every callee declined.
+  CALL_END_REASON_DECLINED = 3;
+  // The server stopped while the call was active.
+  CALL_END_REASON_SERVER_RESTART = 4;
+}
+
+// Event: a call ended. Authored by the user whose action ended it; by the starter for missed
+// calls and restarts.
+message CallEnded {
+  string call_id = 1;
+  int64 started_seq = 2;
+  // 0 when the end time is unknown (the server stopped without ending the call).
+  int64 duration_ms = 3;
+  // Everyone who was in the call at any point, sorted.
+  repeated int64 participant_ids = 4;
+  CallEndReason reason = 5;
+}
+
+// Start a call in a channel, or join the channel's active call if it has one. Reply: CallState.
+// Calls in direct channels ring the other members.
+message StartCall {
+  int64 channel_id = 1;
+  bool video = 2;
+}
+
+// Join a call, which also answers it when it is ringing, or move the call to this connection
+// from another of the user's devices. Joining leaves any other call the user is in. Reply:
+// CallState. A client whose connection dropped sends JoinCall again after reconnecting.
+message JoinCall {
+  string call_id = 1;
+}
+
+// Leave a call. Reply: Ok. A call ends when its last participant leaves; a call in a one-to-one
+// direct channel also ends when either person leaves after both were in it.
+message LeaveCall {
+  string call_id = 1;
+}
+
+// Stop a call ringing on all the user's devices. In a one-to-one direct channel this ends the
+// call. Reply: Ok.
+message DeclineCall {
+  string call_id = 1;
+}
+
+// Report what this participant is sending, so others can show mute and camera state. Reply: Ok.
+message SetCallMedia {
+  string call_id = 1;
+  bool audio = 2;
+  bool video = 3;
+  bool screen = 4;
+}
+
+// The full current state of a call, pushed to every member of its channel whenever it changes,
+// and after Welcome for each active call in the user's channels. The last one received wins.
+message CallState {
+  Call call = 1;
+  repeated CallParticipant participants = 2;
+  // The call is over; clients drop it.
+  bool ended = 3;
+}
+
+// The user is being called: pushed to all their connections, and after Welcome while it lasts.
+message CallRinging {
+  Call call = 1;
+  int64 caller_id = 2;
+}
+
+enum CallRingStopReason {
+  CALL_RING_STOP_REASON_UNSPECIFIED = 0;
+  // The user joined, possibly on another device.
+  CALL_RING_STOP_REASON_ANSWERED = 1;
+  CALL_RING_STOP_REASON_DECLINED = 2;
+  // Nobody answered within 30 seconds.
+  CALL_RING_STOP_REASON_TIMEOUT = 3;
+  // The call ended before it was answered.
+  CALL_RING_STOP_REASON_ENDED = 4;
+}
+
+message CallRingStopped {
+  string call_id = 1;
+  CallRingStopReason reason = 2;
+}
+
+enum CallLeftReason {
+  CALL_LEFT_REASON_UNSPECIFIED = 0;
+  // The user joined the call, or another call, from another connection.
+  CALL_LEFT_REASON_MOVED = 1;
+  // The connection was gone longer than the reconnect grace period.
+  CALL_LEFT_REASON_TIMED_OUT = 2;
+  // The user left the call's channel.
+  CALL_LEFT_REASON_LEFT_CHANNEL = 3;
+  // The call ended.
+  CALL_LEFT_REASON_ENDED = 4;
+  // The user left from another connection.
+  CALL_LEFT_REASON_LEFT = 5;
+}
+
+// This connection is no longer in the call. Not sent in reply to the connection's own LeaveCall.
+message CallLeft {
+  string call_id = 1;
+  CallLeftReason reason = 2;
+}

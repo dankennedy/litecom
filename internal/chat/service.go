@@ -87,6 +87,13 @@ type Config struct {
 	GiphyBaseURL string
 	// HTTPClient makes calls to Giphy and extension commands; defaults to http.DefaultClient.
 	HTTPClient *http.Client
+	// CallsDisabled turns calls off. CallRingTimeout is how long a call rings (default 30 s),
+	// CallGrace how long a participant whose connection dropped stays in a call (default 30 s),
+	// and MaxCallParticipants the most people in one call (default 25, Q-71).
+	CallsDisabled       bool
+	CallRingTimeout     time.Duration
+	CallGrace           time.Duration
+	MaxCallParticipants int
 	// AfterAppend, when set, runs in the sequencer after an event is committed and before it is
 	// acked or published. Tests use it to inject failures at that point.
 	AfterAppend func(store.Event)
@@ -104,6 +111,7 @@ type Service struct {
 	extensions map[string]store.Command
 
 	responses responseGrants
+	calls     callRegistry
 	// defaultChannel is the id of the channel everyone belongs to (0 when there is none yet).
 	defaultChannel atomic.Int64
 
@@ -113,9 +121,10 @@ type Service struct {
 	outboxWake     chan struct{}
 	dispatcherDone chan struct{}
 
-	work    chan func()
-	stop    chan struct{}
-	stopped chan struct{}
+	work      chan func()
+	stop      chan struct{}
+	closeOnce sync.Once
+	stopped   chan struct{}
 }
 
 func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Service, error) {
@@ -144,10 +153,13 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	cfg.StatusSweep = cmp.Or(cfg.StatusSweep, time.Minute)
 	cfg.FileSweep = cmp.Or(cfg.FileSweep, time.Hour)
 	cfg.RetentionSweep = cmp.Or(cfg.RetentionSweep, time.Hour)
+	cfg.CallRingTimeout = cmp.Or(cfg.CallRingTimeout, 30*time.Second)
+	cfg.CallGrace = cmp.Or(cfg.CallGrace, 30*time.Second)
+	cfg.MaxCallParticipants = cmp.Or(cfg.MaxCallParticipants, 25)
 	svc := &Service{
 		store: s, auth: a, hub: newHub(cfg.PresenceGrace), log: cfg.Log, cfg: cfg,
 		work: make(chan func()), stop: make(chan struct{}), stopped: make(chan struct{}),
-		httpClient:     cfg.HTTPClient,
+		httpClient: cfg.HTTPClient, calls: newCallRegistry(),
 		incomingLimits: map[int64]*rate.Limiter{}, outboxWake: make(chan struct{}, 1), dispatcherDone: make(chan struct{}),
 	}
 	if err := svc.hub.load(ctx, s); err != nil {
@@ -167,6 +179,10 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	go svc.expireStatuses()
 	go svc.sweepFiles()
 	go svc.enforceRetention()
+	if err := svc.endInterruptedCalls(ctx); err != nil {
+		svc.Close()
+		return nil, fmt.Errorf("chat: ending interrupted calls: %w", err)
+	}
 	if err := svc.EnsureDefaultChannel(ctx); err != nil {
 		svc.Close()
 		return nil, fmt.Errorf("chat: default channel: %w", err)
@@ -201,12 +217,15 @@ func (s *Service) inSequence(ctx context.Context, fn func() error) error {
 	return <-done
 }
 
-// Close disconnects every client and stops the sequencer.
+// Close ends active calls, disconnects every client and stops the sequencer.
 func (s *Service) Close() {
-	s.hub.closeAll("server shutting down")
-	close(s.stop)
-	<-s.stopped
-	<-s.dispatcherDone
+	s.closeOnce.Do(func() {
+		s.endAllCalls(context.Background())
+		s.hub.closeAll("server shutting down")
+		close(s.stop)
+		<-s.stopped
+		<-s.dispatcherDone
+	})
 }
 
 // CloseSession disconnects the connections of a session that has signed out.
@@ -734,7 +753,7 @@ func (s *Service) leaveChannel(ctx context.Context, c *conn, requestID uint64, u
 		removed := &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_MembershipRemoved{MembershipRemoved: &litecomv1.MembershipRemoved{ChannelId: channelID}}}
 		c.reply(requestID, proto.CloneOf(removed))
 		s.hub.sendToUser(u.ID, removed, c)
-		return nil
+		return s.callMemberLeft(ctx, channelID, u.ID)
 	})
 }
 

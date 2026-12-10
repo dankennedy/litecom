@@ -51,6 +51,8 @@ type Event struct {
 	//	*Event_ChannelUpdated
 	//	*Event_MessagePinned
 	//	*Event_MessageUnpinned
+	//	*Event_CallStarted
+	//	*Event_CallEnded
 	Body          isEvent_Body `protobuf_oneof:"body"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -232,6 +234,24 @@ func (x *Event) GetMessageUnpinned() *MessageUnpinned {
 	return nil
 }
 
+func (x *Event) GetCallStarted() *CallStarted {
+	if x != nil {
+		if x, ok := x.Body.(*Event_CallStarted); ok {
+			return x.CallStarted
+		}
+	}
+	return nil
+}
+
+func (x *Event) GetCallEnded() *CallEnded {
+	if x != nil {
+		if x, ok := x.Body.(*Event_CallEnded); ok {
+			return x.CallEnded
+		}
+	}
+	return nil
+}
+
 type isEvent_Body interface {
 	isEvent_Body()
 }
@@ -276,6 +296,14 @@ type Event_MessageUnpinned struct {
 	MessageUnpinned *MessageUnpinned `protobuf:"bytes,19,opt,name=message_unpinned,json=messageUnpinned,proto3,oneof"`
 }
 
+type Event_CallStarted struct {
+	CallStarted *CallStarted `protobuf:"bytes,20,opt,name=call_started,json=callStarted,proto3,oneof"`
+}
+
+type Event_CallEnded struct {
+	CallEnded *CallEnded `protobuf:"bytes,21,opt,name=call_ended,json=callEnded,proto3,oneof"`
+}
+
 func (*Event_MessagePosted) isEvent_Body() {}
 
 func (*Event_MessageEdited) isEvent_Body() {}
@@ -295,6 +323,10 @@ func (*Event_ChannelUpdated) isEvent_Body() {}
 func (*Event_MessagePinned) isEvent_Body() {}
 
 func (*Event_MessageUnpinned) isEvent_Body() {}
+
+func (*Event_CallStarted) isEvent_Body() {}
+
+func (*Event_CallEnded) isEvent_Body() {}
 
 // Any member may pin a message to the channel (Q-62); deleting a message unpins it.
 type MessagePinned struct {
@@ -1083,7 +1115,7 @@ var File_litecom_v1_events_proto protoreflect.FileDescriptor
 const file_litecom_v1_events_proto_rawDesc = "" +
 	"\n" +
 	"\x17litecom/v1/events.proto\x12\n" +
-	"litecom.v1\"\x91\a\n" +
+	"litecom.v1\x1a\x16litecom/v1/calls.proto\"\x87\b\n" +
 	"\x05Event\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\x03R\tchannelId\x12\x10\n" +
@@ -1104,7 +1136,10 @@ const file_litecom_v1_events_proto_rawDesc = "" +
 	"memberLeft\x12E\n" +
 	"\x0fchannel_updated\x18\x11 \x01(\v2\x1a.litecom.v1.ChannelUpdatedH\x00R\x0echannelUpdated\x12B\n" +
 	"\x0emessage_pinned\x18\x12 \x01(\v2\x19.litecom.v1.MessagePinnedH\x00R\rmessagePinned\x12H\n" +
-	"\x10message_unpinned\x18\x13 \x01(\v2\x1b.litecom.v1.MessageUnpinnedH\x00R\x0fmessageUnpinnedB\x06\n" +
+	"\x10message_unpinned\x18\x13 \x01(\v2\x1b.litecom.v1.MessageUnpinnedH\x00R\x0fmessageUnpinned\x12<\n" +
+	"\fcall_started\x18\x14 \x01(\v2\x17.litecom.v1.CallStartedH\x00R\vcallStarted\x126\n" +
+	"\n" +
+	"call_ended\x18\x15 \x01(\v2\x15.litecom.v1.CallEndedH\x00R\tcallEndedB\x06\n" +
 	"\x04body\".\n" +
 	"\rMessagePinned\x12\x1d\n" +
 	"\n" +
@@ -1198,6 +1233,8 @@ var file_litecom_v1_events_proto_goTypes = []any{
 	(*MemberJoined)(nil),    // 11: litecom.v1.MemberJoined
 	(*MemberLeft)(nil),      // 12: litecom.v1.MemberLeft
 	(*ChannelUpdated)(nil),  // 13: litecom.v1.ChannelUpdated
+	(*CallStarted)(nil),     // 14: litecom.v1.CallStarted
+	(*CallEnded)(nil),       // 15: litecom.v1.CallEnded
 }
 var file_litecom_v1_events_proto_depIdxs = []int32{
 	3,  // 0: litecom.v1.Event.message_posted:type_name -> litecom.v1.MessagePosted
@@ -1210,15 +1247,17 @@ var file_litecom_v1_events_proto_depIdxs = []int32{
 	13, // 7: litecom.v1.Event.channel_updated:type_name -> litecom.v1.ChannelUpdated
 	1,  // 8: litecom.v1.Event.message_pinned:type_name -> litecom.v1.MessagePinned
 	2,  // 9: litecom.v1.Event.message_unpinned:type_name -> litecom.v1.MessageUnpinned
-	7,  // 10: litecom.v1.MessagePosted.attachments:type_name -> litecom.v1.Attachment
-	6,  // 11: litecom.v1.MessagePosted.mentions:type_name -> litecom.v1.Mentions
-	4,  // 12: litecom.v1.MessagePosted.files:type_name -> litecom.v1.FileRef
-	6,  // 13: litecom.v1.MessageEdited.mentions:type_name -> litecom.v1.Mentions
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	14, // 10: litecom.v1.Event.call_started:type_name -> litecom.v1.CallStarted
+	15, // 11: litecom.v1.Event.call_ended:type_name -> litecom.v1.CallEnded
+	7,  // 12: litecom.v1.MessagePosted.attachments:type_name -> litecom.v1.Attachment
+	6,  // 13: litecom.v1.MessagePosted.mentions:type_name -> litecom.v1.Mentions
+	4,  // 14: litecom.v1.MessagePosted.files:type_name -> litecom.v1.FileRef
+	6,  // 15: litecom.v1.MessageEdited.mentions:type_name -> litecom.v1.Mentions
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_litecom_v1_events_proto_init() }
@@ -1226,6 +1265,7 @@ func file_litecom_v1_events_proto_init() {
 	if File_litecom_v1_events_proto != nil {
 		return
 	}
+	file_litecom_v1_calls_proto_init()
 	file_litecom_v1_events_proto_msgTypes[0].OneofWrappers = []any{
 		(*Event_MessagePosted)(nil),
 		(*Event_MessageEdited)(nil),
@@ -1237,6 +1277,8 @@ func file_litecom_v1_events_proto_init() {
 		(*Event_ChannelUpdated)(nil),
 		(*Event_MessagePinned)(nil),
 		(*Event_MessageUnpinned)(nil),
+		(*Event_CallStarted)(nil),
+		(*Event_CallEnded)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

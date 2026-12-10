@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package litecom.v1;
 
+import "litecom/v1/calls.proto";
+
 // An Event is one entry in a channel's ordered log. Messages, edits, deletes, reactions and
 // membership changes are all events, so one ordering and one catch-up mechanism covers them all.
 message Event {
@@ -31,6 +33,8 @@ message Event {
     ChannelUpdated channel_updated = 17;
     MessagePinned message_pinned = 18;
     MessageUnpinned message_unpinned = 19;
+    CallStarted call_started = 20;
+    CallEnded call_ended = 21;
   }
 }
 

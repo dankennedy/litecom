@@ -201,6 +201,40 @@ Message text is Markdown source. Clients render this subset and show anything el
 
 There is no raw HTML and no inline images; images come as attachments.
 
+## Calls
+
+Voice and video calls (decision 0015, plan 006). `calls.proto` holds the messages. Media will
+flow over WebRTC to the server; until then these frames carry only call signalling and state.
+
+- **One call per channel.** A call belongs to a channel; `StartCall` in a channel with an active
+  call joins it instead, so two people starting a call at once end up in the same one. Only
+  members can start, join or see a call. `Welcome.calls_enabled` is false when an admin turned
+  calls off, and call requests then fail with `ERROR_CODE_FORBIDDEN`.
+- **History is events; live state is not.** `CallStarted` and `CallEnded` are ordinary events
+  with a `seq`, replayed and fetched like messages. Who is in a call, and their mute and camera
+  state, arrive as `CallState` frames: pushed to every member of the channel on each change, and
+  queued after `Welcome` (and the replay) for each active call in the user's channels. Each
+  `CallState` is the complete state, so the last one received wins; `ended = true` means drop it.
+- **One call per user.** Joining or starting a call leaves the user's current call. A user is
+  in a call on one connection at a time: `JoinCall` from another connection moves the call
+  there, and the old connection gets `CallLeft` with reason `MOVED`.
+- **Ringing.** A call in a direct channel rings the other members on all their connections with
+  `CallRinging` (also queued after `Welcome` while it lasts), for 30 seconds. Answering on any
+  device, declining, the timeout or the call ending sends `CallRingStopped` to all of them.
+  Calls in channels do not ring.
+- **Ending.** A call ends when its last participant leaves. In a one-to-one direct channel it
+  also ends when either person leaves after both were in it, and when the callee declines. A
+  call nobody answered ends as `MISSED`; that `CallEnded` mentions everyone it was still ringing,
+  so it counts in their `mention_count`. A server stopping ends its calls (`SERVER_RESTART`);
+  after a crash, the server ends them when it starts, with `duration_ms = 0`.
+- **Dropped connections.** A participant whose connection drops stays in the call, shown with
+  `reconnecting = true`, for 30 seconds. A client that reconnects within that time sends
+  `JoinCall` again for its call and carries on; after it, the participant is removed. A client
+  that gets `ERROR_CODE_NOT_FOUND` for that `JoinCall` treats the call as over.
+- `CallLeft` tells a connection it is no longer in a call (moved, timed out, left the channel,
+  the call ended, or the user left from another device); it is not sent in reply to the
+  connection's own `LeaveCall`. `StartCall`, `JoinCall` and `DeclineCall` share the send rate.
+
 ## Versioning
 
 The `v1` package only changes compatibly (new fields and messages). `buf breaking` enforces this

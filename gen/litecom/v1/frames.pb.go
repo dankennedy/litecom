@@ -121,6 +121,11 @@ type ClientFrame struct {
 	//	*ClientFrame_MarkThreadRead
 	//	*ClientFrame_SetThreadFollow
 	//	*ClientFrame_SetRetention
+	//	*ClientFrame_StartCall
+	//	*ClientFrame_JoinCall
+	//	*ClientFrame_LeaveCall
+	//	*ClientFrame_DeclineCall
+	//	*ClientFrame_SetCallMedia
 	Kind          isClientFrame_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -404,6 +409,51 @@ func (x *ClientFrame) GetSetRetention() *SetRetention {
 	return nil
 }
 
+func (x *ClientFrame) GetStartCall() *StartCall {
+	if x != nil {
+		if x, ok := x.Kind.(*ClientFrame_StartCall); ok {
+			return x.StartCall
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetJoinCall() *JoinCall {
+	if x != nil {
+		if x, ok := x.Kind.(*ClientFrame_JoinCall); ok {
+			return x.JoinCall
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetLeaveCall() *LeaveCall {
+	if x != nil {
+		if x, ok := x.Kind.(*ClientFrame_LeaveCall); ok {
+			return x.LeaveCall
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetDeclineCall() *DeclineCall {
+	if x != nil {
+		if x, ok := x.Kind.(*ClientFrame_DeclineCall); ok {
+			return x.DeclineCall
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetSetCallMedia() *SetCallMedia {
+	if x != nil {
+		if x, ok := x.Kind.(*ClientFrame_SetCallMedia); ok {
+			return x.SetCallMedia
+		}
+	}
+	return nil
+}
+
 type isClientFrame_Kind interface {
 	isClientFrame_Kind()
 }
@@ -512,6 +562,26 @@ type ClientFrame_SetRetention struct {
 	SetRetention *SetRetention `protobuf:"bytes,35,opt,name=set_retention,json=setRetention,proto3,oneof"`
 }
 
+type ClientFrame_StartCall struct {
+	StartCall *StartCall `protobuf:"bytes,36,opt,name=start_call,json=startCall,proto3,oneof"`
+}
+
+type ClientFrame_JoinCall struct {
+	JoinCall *JoinCall `protobuf:"bytes,37,opt,name=join_call,json=joinCall,proto3,oneof"`
+}
+
+type ClientFrame_LeaveCall struct {
+	LeaveCall *LeaveCall `protobuf:"bytes,38,opt,name=leave_call,json=leaveCall,proto3,oneof"`
+}
+
+type ClientFrame_DeclineCall struct {
+	DeclineCall *DeclineCall `protobuf:"bytes,39,opt,name=decline_call,json=declineCall,proto3,oneof"`
+}
+
+type ClientFrame_SetCallMedia struct {
+	SetCallMedia *SetCallMedia `protobuf:"bytes,40,opt,name=set_call_media,json=setCallMedia,proto3,oneof"`
+}
+
 func (*ClientFrame_Hello) isClientFrame_Kind() {}
 
 func (*ClientFrame_Send) isClientFrame_Kind() {}
@@ -564,6 +634,16 @@ func (*ClientFrame_SetThreadFollow) isClientFrame_Kind() {}
 
 func (*ClientFrame_SetRetention) isClientFrame_Kind() {}
 
+func (*ClientFrame_StartCall) isClientFrame_Kind() {}
+
+func (*ClientFrame_JoinCall) isClientFrame_Kind() {}
+
+func (*ClientFrame_LeaveCall) isClientFrame_Kind() {}
+
+func (*ClientFrame_DeclineCall) isClientFrame_Kind() {}
+
+func (*ClientFrame_SetCallMedia) isClientFrame_Kind() {}
+
 // Every WebSocket frame from the server is one ServerFrame.
 type ServerFrame struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -591,6 +671,10 @@ type ServerFrame struct {
 	//	*ServerFrame_SearchResults
 	//	*ServerFrame_PinList
 	//	*ServerFrame_ThreadList
+	//	*ServerFrame_CallState
+	//	*ServerFrame_CallRinging
+	//	*ServerFrame_CallRingStopped
+	//	*ServerFrame_CallLeft
 	Kind          isServerFrame_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -820,6 +904,42 @@ func (x *ServerFrame) GetThreadList() *ThreadList {
 	return nil
 }
 
+func (x *ServerFrame) GetCallState() *CallState {
+	if x != nil {
+		if x, ok := x.Kind.(*ServerFrame_CallState); ok {
+			return x.CallState
+		}
+	}
+	return nil
+}
+
+func (x *ServerFrame) GetCallRinging() *CallRinging {
+	if x != nil {
+		if x, ok := x.Kind.(*ServerFrame_CallRinging); ok {
+			return x.CallRinging
+		}
+	}
+	return nil
+}
+
+func (x *ServerFrame) GetCallRingStopped() *CallRingStopped {
+	if x != nil {
+		if x, ok := x.Kind.(*ServerFrame_CallRingStopped); ok {
+			return x.CallRingStopped
+		}
+	}
+	return nil
+}
+
+func (x *ServerFrame) GetCallLeft() *CallLeft {
+	if x != nil {
+		if x, ok := x.Kind.(*ServerFrame_CallLeft); ok {
+			return x.CallLeft
+		}
+	}
+	return nil
+}
+
 type isServerFrame_Kind interface {
 	isServerFrame_Kind()
 }
@@ -911,6 +1031,22 @@ type ServerFrame_ThreadList struct {
 	ThreadList *ThreadList `protobuf:"bytes,29,opt,name=thread_list,json=threadList,proto3,oneof"`
 }
 
+type ServerFrame_CallState struct {
+	CallState *CallState `protobuf:"bytes,30,opt,name=call_state,json=callState,proto3,oneof"`
+}
+
+type ServerFrame_CallRinging struct {
+	CallRinging *CallRinging `protobuf:"bytes,31,opt,name=call_ringing,json=callRinging,proto3,oneof"`
+}
+
+type ServerFrame_CallRingStopped struct {
+	CallRingStopped *CallRingStopped `protobuf:"bytes,32,opt,name=call_ring_stopped,json=callRingStopped,proto3,oneof"`
+}
+
+type ServerFrame_CallLeft struct {
+	CallLeft *CallLeft `protobuf:"bytes,33,opt,name=call_left,json=callLeft,proto3,oneof"`
+}
+
 func (*ServerFrame_Welcome) isServerFrame_Kind() {}
 
 func (*ServerFrame_SendAck) isServerFrame_Kind() {}
@@ -950,6 +1086,14 @@ func (*ServerFrame_SearchResults) isServerFrame_Kind() {}
 func (*ServerFrame_PinList) isServerFrame_Kind() {}
 
 func (*ServerFrame_ThreadList) isServerFrame_Kind() {}
+
+func (*ServerFrame_CallState) isServerFrame_Kind() {}
+
+func (*ServerFrame_CallRinging) isServerFrame_Kind() {}
+
+func (*ServerFrame_CallRingStopped) isServerFrame_Kind() {}
+
+func (*ServerFrame_CallLeft) isServerFrame_Kind() {}
 
 // First frame on a connection.
 type Hello struct {
@@ -1045,8 +1189,11 @@ type Welcome struct {
 	// True when the client was too far behind to replay: nothing is replayed, and the client should
 	// discard its local history, fetch recent events per channel, and continue from head_pos.
 	ResumeTruncated bool `protobuf:"varint,6,opt,name=resume_truncated,json=resumeTruncated,proto3" json:"resume_truncated,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The server allows calls (an admin can turn them off). Active calls and ringing follow as
+	// CallState and CallRinging frames.
+	CallsEnabled  bool `protobuf:"varint,7,opt,name=calls_enabled,json=callsEnabled,proto3" json:"calls_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Welcome) Reset() {
@@ -1117,6 +1264,13 @@ func (x *Welcome) GetPresence() []*PresenceChanged {
 func (x *Welcome) GetResumeTruncated() bool {
 	if x != nil {
 		return x.ResumeTruncated
+	}
+	return false
+}
+
+func (x *Welcome) GetCallsEnabled() bool {
+	if x != nil {
+		return x.CallsEnabled
 	}
 	return false
 }
@@ -3765,7 +3919,7 @@ var File_litecom_v1_frames_proto protoreflect.FileDescriptor
 const file_litecom_v1_frames_proto_rawDesc = "" +
 	"\n" +
 	"\x17litecom/v1/frames.proto\x12\n" +
-	"litecom.v1\x1a\x17litecom/v1/events.proto\x1a\x16litecom/v1/types.proto\"\xc9\f\n" +
+	"litecom.v1\x1a\x16litecom/v1/calls.proto\x1a\x17litecom/v1/events.proto\x1a\x16litecom/v1/types.proto\"\xee\x0e\n" +
 	"\vClientFrame\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\x04R\trequestId\x12)\n" +
@@ -3800,8 +3954,15 @@ const file_litecom_v1_frames_proto_rawDesc = "" +
 	"\flist_threads\x18  \x01(\v2\x17.litecom.v1.ListThreadsH\x00R\vlistThreads\x12F\n" +
 	"\x10mark_thread_read\x18! \x01(\v2\x1a.litecom.v1.MarkThreadReadH\x00R\x0emarkThreadRead\x12I\n" +
 	"\x11set_thread_follow\x18\" \x01(\v2\x1b.litecom.v1.SetThreadFollowH\x00R\x0fsetThreadFollow\x12?\n" +
-	"\rset_retention\x18# \x01(\v2\x18.litecom.v1.SetRetentionH\x00R\fsetRetentionB\x06\n" +
-	"\x04kind\"\xa0\t\n" +
+	"\rset_retention\x18# \x01(\v2\x18.litecom.v1.SetRetentionH\x00R\fsetRetention\x126\n" +
+	"\n" +
+	"start_call\x18$ \x01(\v2\x15.litecom.v1.StartCallH\x00R\tstartCall\x123\n" +
+	"\tjoin_call\x18% \x01(\v2\x14.litecom.v1.JoinCallH\x00R\bjoinCall\x126\n" +
+	"\n" +
+	"leave_call\x18& \x01(\v2\x15.litecom.v1.LeaveCallH\x00R\tleaveCall\x12<\n" +
+	"\fdecline_call\x18' \x01(\v2\x17.litecom.v1.DeclineCallH\x00R\vdeclineCall\x12@\n" +
+	"\x0eset_call_media\x18( \x01(\v2\x18.litecom.v1.SetCallMediaH\x00R\fsetCallMediaB\x06\n" +
+	"\x04kind\"\x96\v\n" +
 	"\vServerFrame\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\x04R\trequestId\x12/\n" +
@@ -3830,7 +3991,12 @@ const file_litecom_v1_frames_proto_rawDesc = "" +
 	"\x0esearch_results\x18\x1b \x01(\v2\x19.litecom.v1.SearchResultsH\x00R\rsearchResults\x120\n" +
 	"\bpin_list\x18\x1c \x01(\v2\x13.litecom.v1.PinListH\x00R\apinList\x129\n" +
 	"\vthread_list\x18\x1d \x01(\v2\x16.litecom.v1.ThreadListH\x00R\n" +
-	"threadListB\x06\n" +
+	"threadList\x126\n" +
+	"\n" +
+	"call_state\x18\x1e \x01(\v2\x15.litecom.v1.CallStateH\x00R\tcallState\x12<\n" +
+	"\fcall_ringing\x18\x1f \x01(\v2\x17.litecom.v1.CallRingingH\x00R\vcallRinging\x12I\n" +
+	"\x11call_ring_stopped\x18  \x01(\v2\x1b.litecom.v1.CallRingStoppedH\x00R\x0fcallRingStopped\x123\n" +
+	"\tcall_left\x18! \x01(\v2\x14.litecom.v1.CallLeftH\x00R\bcallLeftB\x06\n" +
 	"\x04kind\"\xbf\x01\n" +
 	"\x05Hello\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12(\n" +
@@ -3839,14 +4005,15 @@ const file_litecom_v1_frames_proto_rawDesc = "" +
 	"clientName\x12%\n" +
 	"\x0eclient_version\x18\x04 \x01(\tR\rclientVersion\x12\x1f\n" +
 	"\vskip_replay\x18\x05 \x01(\bR\n" +
-	"skipReplay\"\x8f\x02\n" +
+	"skipReplay\"\xb4\x02\n" +
 	"\aWelcome\x12$\n" +
 	"\x04user\x18\x01 \x01(\v2\x10.litecom.v1.UserR\x04user\x128\n" +
 	"\vmemberships\x18\x02 \x03(\v2\x16.litecom.v1.MembershipR\vmemberships\x12%\n" +
 	"\x0eserver_version\x18\x03 \x01(\tR\rserverVersion\x12\x19\n" +
 	"\bhead_pos\x18\x04 \x01(\x03R\aheadPos\x127\n" +
 	"\bpresence\x18\x05 \x03(\v2\x1b.litecom.v1.PresenceChangedR\bpresence\x12)\n" +
-	"\x10resume_truncated\x18\x06 \x01(\bR\x0fresumeTruncated\"\xe4\x04\n" +
+	"\x10resume_truncated\x18\x06 \x01(\bR\x0fresumeTruncated\x12#\n" +
+	"\rcalls_enabled\x18\a \x01(\bR\fcallsEnabled\"\xe4\x04\n" +
 	"\x04Send\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\x03R\tchannelId\x12\"\n" +
@@ -4112,21 +4279,30 @@ var file_litecom_v1_frames_proto_goTypes = []any{
 	(*Ping)(nil),              // 49: litecom.v1.Ping
 	(*Pong)(nil),              // 50: litecom.v1.Pong
 	(*Error)(nil),             // 51: litecom.v1.Error
-	(*Membership)(nil),        // 52: litecom.v1.Membership
-	(*User)(nil),              // 53: litecom.v1.User
-	(*MessagePosted)(nil),     // 54: litecom.v1.MessagePosted
-	(*MessageEdited)(nil),     // 55: litecom.v1.MessageEdited
-	(*MessageDeleted)(nil),    // 56: litecom.v1.MessageDeleted
-	(*ReactionAdded)(nil),     // 57: litecom.v1.ReactionAdded
-	(*ReactionRemoved)(nil),   // 58: litecom.v1.ReactionRemoved
-	(*MessagePinned)(nil),     // 59: litecom.v1.MessagePinned
-	(*MessageUnpinned)(nil),   // 60: litecom.v1.MessageUnpinned
-	(*Event)(nil),             // 61: litecom.v1.Event
-	(NotifyLevel)(0),          // 62: litecom.v1.NotifyLevel
-	(Presence)(0),             // 63: litecom.v1.Presence
-	(ChannelKind)(0),          // 64: litecom.v1.ChannelKind
-	(*Channel)(nil),           // 65: litecom.v1.Channel
-	(*Attachment)(nil),        // 66: litecom.v1.Attachment
+	(*StartCall)(nil),         // 52: litecom.v1.StartCall
+	(*JoinCall)(nil),          // 53: litecom.v1.JoinCall
+	(*LeaveCall)(nil),         // 54: litecom.v1.LeaveCall
+	(*DeclineCall)(nil),       // 55: litecom.v1.DeclineCall
+	(*SetCallMedia)(nil),      // 56: litecom.v1.SetCallMedia
+	(*Membership)(nil),        // 57: litecom.v1.Membership
+	(*CallState)(nil),         // 58: litecom.v1.CallState
+	(*CallRinging)(nil),       // 59: litecom.v1.CallRinging
+	(*CallRingStopped)(nil),   // 60: litecom.v1.CallRingStopped
+	(*CallLeft)(nil),          // 61: litecom.v1.CallLeft
+	(*User)(nil),              // 62: litecom.v1.User
+	(*MessagePosted)(nil),     // 63: litecom.v1.MessagePosted
+	(*MessageEdited)(nil),     // 64: litecom.v1.MessageEdited
+	(*MessageDeleted)(nil),    // 65: litecom.v1.MessageDeleted
+	(*ReactionAdded)(nil),     // 66: litecom.v1.ReactionAdded
+	(*ReactionRemoved)(nil),   // 67: litecom.v1.ReactionRemoved
+	(*MessagePinned)(nil),     // 68: litecom.v1.MessagePinned
+	(*MessageUnpinned)(nil),   // 69: litecom.v1.MessageUnpinned
+	(*Event)(nil),             // 70: litecom.v1.Event
+	(NotifyLevel)(0),          // 71: litecom.v1.NotifyLevel
+	(Presence)(0),             // 72: litecom.v1.Presence
+	(ChannelKind)(0),          // 73: litecom.v1.ChannelKind
+	(*Channel)(nil),           // 74: litecom.v1.Channel
+	(*Attachment)(nil),        // 75: litecom.v1.Attachment
 }
 var file_litecom_v1_frames_proto_depIdxs = []int32{
 	3,  // 0: litecom.v1.ClientFrame.hello:type_name -> litecom.v1.Hello
@@ -4155,59 +4331,68 @@ var file_litecom_v1_frames_proto_depIdxs = []int32{
 	37, // 23: litecom.v1.ClientFrame.mark_thread_read:type_name -> litecom.v1.MarkThreadRead
 	38, // 24: litecom.v1.ClientFrame.set_thread_follow:type_name -> litecom.v1.SetThreadFollow
 	39, // 25: litecom.v1.ClientFrame.set_retention:type_name -> litecom.v1.SetRetention
-	4,  // 26: litecom.v1.ServerFrame.welcome:type_name -> litecom.v1.Welcome
-	6,  // 27: litecom.v1.ServerFrame.send_ack:type_name -> litecom.v1.SendAck
-	7,  // 28: litecom.v1.ServerFrame.event:type_name -> litecom.v1.EventPush
-	9,  // 29: litecom.v1.ServerFrame.event_batch:type_name -> litecom.v1.EventBatch
-	11, // 30: litecom.v1.ServerFrame.read_marker:type_name -> litecom.v1.ReadMarker
-	14, // 31: litecom.v1.ServerFrame.presence_changed:type_name -> litecom.v1.PresenceChanged
-	51, // 32: litecom.v1.ServerFrame.error:type_name -> litecom.v1.Error
-	50, // 33: litecom.v1.ServerFrame.pong:type_name -> litecom.v1.Pong
-	48, // 34: litecom.v1.ServerFrame.ok:type_name -> litecom.v1.Ok
-	52, // 35: litecom.v1.ServerFrame.membership:type_name -> litecom.v1.Membership
-	47, // 36: litecom.v1.ServerFrame.membership_removed:type_name -> litecom.v1.MembershipRemoved
-	22, // 37: litecom.v1.ServerFrame.channel_list:type_name -> litecom.v1.ChannelList
-	24, // 38: litecom.v1.ServerFrame.user_list:type_name -> litecom.v1.UserList
-	41, // 39: litecom.v1.ServerFrame.user_updated:type_name -> litecom.v1.UserUpdated
-	43, // 40: litecom.v1.ServerFrame.ephemeral:type_name -> litecom.v1.Ephemeral
-	45, // 41: litecom.v1.ServerFrame.command_list:type_name -> litecom.v1.CommandList
-	40, // 42: litecom.v1.ServerFrame.typing_changed:type_name -> litecom.v1.TypingChanged
-	29, // 43: litecom.v1.ServerFrame.search_results:type_name -> litecom.v1.SearchResults
-	32, // 44: litecom.v1.ServerFrame.pin_list:type_name -> litecom.v1.PinList
-	35, // 45: litecom.v1.ServerFrame.thread_list:type_name -> litecom.v1.ThreadList
-	53, // 46: litecom.v1.Welcome.user:type_name -> litecom.v1.User
-	52, // 47: litecom.v1.Welcome.memberships:type_name -> litecom.v1.Membership
-	14, // 48: litecom.v1.Welcome.presence:type_name -> litecom.v1.PresenceChanged
-	54, // 49: litecom.v1.Send.message_posted:type_name -> litecom.v1.MessagePosted
-	55, // 50: litecom.v1.Send.message_edited:type_name -> litecom.v1.MessageEdited
-	56, // 51: litecom.v1.Send.message_deleted:type_name -> litecom.v1.MessageDeleted
-	57, // 52: litecom.v1.Send.reaction_added:type_name -> litecom.v1.ReactionAdded
-	58, // 53: litecom.v1.Send.reaction_removed:type_name -> litecom.v1.ReactionRemoved
-	59, // 54: litecom.v1.Send.message_pinned:type_name -> litecom.v1.MessagePinned
-	60, // 55: litecom.v1.Send.message_unpinned:type_name -> litecom.v1.MessageUnpinned
-	61, // 56: litecom.v1.EventPush.event:type_name -> litecom.v1.Event
-	61, // 57: litecom.v1.EventBatch.events:type_name -> litecom.v1.Event
-	62, // 58: litecom.v1.SetNotifyLevel.level:type_name -> litecom.v1.NotifyLevel
-	63, // 59: litecom.v1.PresenceChanged.presence:type_name -> litecom.v1.Presence
-	64, // 60: litecom.v1.CreateChannel.kind:type_name -> litecom.v1.ChannelKind
-	65, // 61: litecom.v1.ChannelList.channels:type_name -> litecom.v1.Channel
-	53, // 62: litecom.v1.UserList.users:type_name -> litecom.v1.User
-	14, // 63: litecom.v1.UserList.presence:type_name -> litecom.v1.PresenceChanged
-	63, // 64: litecom.v1.SetPresence.presence:type_name -> litecom.v1.Presence
-	30, // 65: litecom.v1.SearchResults.hits:type_name -> litecom.v1.SearchHit
-	33, // 66: litecom.v1.PinList.pins:type_name -> litecom.v1.Pin
-	61, // 67: litecom.v1.Pin.message:type_name -> litecom.v1.Event
-	36, // 68: litecom.v1.ThreadList.threads:type_name -> litecom.v1.ThreadSummary
-	61, // 69: litecom.v1.ThreadSummary.root:type_name -> litecom.v1.Event
-	53, // 70: litecom.v1.UserUpdated.user:type_name -> litecom.v1.User
-	66, // 71: litecom.v1.Ephemeral.attachments:type_name -> litecom.v1.Attachment
-	46, // 72: litecom.v1.CommandList.commands:type_name -> litecom.v1.CommandInfo
-	0,  // 73: litecom.v1.Error.code:type_name -> litecom.v1.ErrorCode
-	74, // [74:74] is the sub-list for method output_type
-	74, // [74:74] is the sub-list for method input_type
-	74, // [74:74] is the sub-list for extension type_name
-	74, // [74:74] is the sub-list for extension extendee
-	0,  // [0:74] is the sub-list for field type_name
+	52, // 26: litecom.v1.ClientFrame.start_call:type_name -> litecom.v1.StartCall
+	53, // 27: litecom.v1.ClientFrame.join_call:type_name -> litecom.v1.JoinCall
+	54, // 28: litecom.v1.ClientFrame.leave_call:type_name -> litecom.v1.LeaveCall
+	55, // 29: litecom.v1.ClientFrame.decline_call:type_name -> litecom.v1.DeclineCall
+	56, // 30: litecom.v1.ClientFrame.set_call_media:type_name -> litecom.v1.SetCallMedia
+	4,  // 31: litecom.v1.ServerFrame.welcome:type_name -> litecom.v1.Welcome
+	6,  // 32: litecom.v1.ServerFrame.send_ack:type_name -> litecom.v1.SendAck
+	7,  // 33: litecom.v1.ServerFrame.event:type_name -> litecom.v1.EventPush
+	9,  // 34: litecom.v1.ServerFrame.event_batch:type_name -> litecom.v1.EventBatch
+	11, // 35: litecom.v1.ServerFrame.read_marker:type_name -> litecom.v1.ReadMarker
+	14, // 36: litecom.v1.ServerFrame.presence_changed:type_name -> litecom.v1.PresenceChanged
+	51, // 37: litecom.v1.ServerFrame.error:type_name -> litecom.v1.Error
+	50, // 38: litecom.v1.ServerFrame.pong:type_name -> litecom.v1.Pong
+	48, // 39: litecom.v1.ServerFrame.ok:type_name -> litecom.v1.Ok
+	57, // 40: litecom.v1.ServerFrame.membership:type_name -> litecom.v1.Membership
+	47, // 41: litecom.v1.ServerFrame.membership_removed:type_name -> litecom.v1.MembershipRemoved
+	22, // 42: litecom.v1.ServerFrame.channel_list:type_name -> litecom.v1.ChannelList
+	24, // 43: litecom.v1.ServerFrame.user_list:type_name -> litecom.v1.UserList
+	41, // 44: litecom.v1.ServerFrame.user_updated:type_name -> litecom.v1.UserUpdated
+	43, // 45: litecom.v1.ServerFrame.ephemeral:type_name -> litecom.v1.Ephemeral
+	45, // 46: litecom.v1.ServerFrame.command_list:type_name -> litecom.v1.CommandList
+	40, // 47: litecom.v1.ServerFrame.typing_changed:type_name -> litecom.v1.TypingChanged
+	29, // 48: litecom.v1.ServerFrame.search_results:type_name -> litecom.v1.SearchResults
+	32, // 49: litecom.v1.ServerFrame.pin_list:type_name -> litecom.v1.PinList
+	35, // 50: litecom.v1.ServerFrame.thread_list:type_name -> litecom.v1.ThreadList
+	58, // 51: litecom.v1.ServerFrame.call_state:type_name -> litecom.v1.CallState
+	59, // 52: litecom.v1.ServerFrame.call_ringing:type_name -> litecom.v1.CallRinging
+	60, // 53: litecom.v1.ServerFrame.call_ring_stopped:type_name -> litecom.v1.CallRingStopped
+	61, // 54: litecom.v1.ServerFrame.call_left:type_name -> litecom.v1.CallLeft
+	62, // 55: litecom.v1.Welcome.user:type_name -> litecom.v1.User
+	57, // 56: litecom.v1.Welcome.memberships:type_name -> litecom.v1.Membership
+	14, // 57: litecom.v1.Welcome.presence:type_name -> litecom.v1.PresenceChanged
+	63, // 58: litecom.v1.Send.message_posted:type_name -> litecom.v1.MessagePosted
+	64, // 59: litecom.v1.Send.message_edited:type_name -> litecom.v1.MessageEdited
+	65, // 60: litecom.v1.Send.message_deleted:type_name -> litecom.v1.MessageDeleted
+	66, // 61: litecom.v1.Send.reaction_added:type_name -> litecom.v1.ReactionAdded
+	67, // 62: litecom.v1.Send.reaction_removed:type_name -> litecom.v1.ReactionRemoved
+	68, // 63: litecom.v1.Send.message_pinned:type_name -> litecom.v1.MessagePinned
+	69, // 64: litecom.v1.Send.message_unpinned:type_name -> litecom.v1.MessageUnpinned
+	70, // 65: litecom.v1.EventPush.event:type_name -> litecom.v1.Event
+	70, // 66: litecom.v1.EventBatch.events:type_name -> litecom.v1.Event
+	71, // 67: litecom.v1.SetNotifyLevel.level:type_name -> litecom.v1.NotifyLevel
+	72, // 68: litecom.v1.PresenceChanged.presence:type_name -> litecom.v1.Presence
+	73, // 69: litecom.v1.CreateChannel.kind:type_name -> litecom.v1.ChannelKind
+	74, // 70: litecom.v1.ChannelList.channels:type_name -> litecom.v1.Channel
+	62, // 71: litecom.v1.UserList.users:type_name -> litecom.v1.User
+	14, // 72: litecom.v1.UserList.presence:type_name -> litecom.v1.PresenceChanged
+	72, // 73: litecom.v1.SetPresence.presence:type_name -> litecom.v1.Presence
+	30, // 74: litecom.v1.SearchResults.hits:type_name -> litecom.v1.SearchHit
+	33, // 75: litecom.v1.PinList.pins:type_name -> litecom.v1.Pin
+	70, // 76: litecom.v1.Pin.message:type_name -> litecom.v1.Event
+	36, // 77: litecom.v1.ThreadList.threads:type_name -> litecom.v1.ThreadSummary
+	70, // 78: litecom.v1.ThreadSummary.root:type_name -> litecom.v1.Event
+	62, // 79: litecom.v1.UserUpdated.user:type_name -> litecom.v1.User
+	75, // 80: litecom.v1.Ephemeral.attachments:type_name -> litecom.v1.Attachment
+	46, // 81: litecom.v1.CommandList.commands:type_name -> litecom.v1.CommandInfo
+	0,  // 82: litecom.v1.Error.code:type_name -> litecom.v1.ErrorCode
+	83, // [83:83] is the sub-list for method output_type
+	83, // [83:83] is the sub-list for method input_type
+	83, // [83:83] is the sub-list for extension type_name
+	83, // [83:83] is the sub-list for extension extendee
+	0,  // [0:83] is the sub-list for field type_name
 }
 
 func init() { file_litecom_v1_frames_proto_init() }
@@ -4215,6 +4400,7 @@ func file_litecom_v1_frames_proto_init() {
 	if File_litecom_v1_frames_proto != nil {
 		return
 	}
+	file_litecom_v1_calls_proto_init()
 	file_litecom_v1_events_proto_init()
 	file_litecom_v1_types_proto_init()
 	file_litecom_v1_frames_proto_msgTypes[0].OneofWrappers = []any{
@@ -4244,6 +4430,11 @@ func file_litecom_v1_frames_proto_init() {
 		(*ClientFrame_MarkThreadRead)(nil),
 		(*ClientFrame_SetThreadFollow)(nil),
 		(*ClientFrame_SetRetention)(nil),
+		(*ClientFrame_StartCall)(nil),
+		(*ClientFrame_JoinCall)(nil),
+		(*ClientFrame_LeaveCall)(nil),
+		(*ClientFrame_DeclineCall)(nil),
+		(*ClientFrame_SetCallMedia)(nil),
 	}
 	file_litecom_v1_frames_proto_msgTypes[1].OneofWrappers = []any{
 		(*ServerFrame_Welcome)(nil),
@@ -4266,6 +4457,10 @@ func file_litecom_v1_frames_proto_init() {
 		(*ServerFrame_SearchResults)(nil),
 		(*ServerFrame_PinList)(nil),
 		(*ServerFrame_ThreadList)(nil),
+		(*ServerFrame_CallState)(nil),
+		(*ServerFrame_CallRinging)(nil),
+		(*ServerFrame_CallRingStopped)(nil),
+		(*ServerFrame_CallLeft)(nil),
 	}
 	file_litecom_v1_frames_proto_msgTypes[4].OneofWrappers = []any{
 		(*Send_MessagePosted)(nil),

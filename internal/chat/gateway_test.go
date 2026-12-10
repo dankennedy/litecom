@@ -28,6 +28,7 @@ type env struct {
 	httpURL string
 	auth    *auth.Service
 	chat    *chat.Service
+	store   *sqlite.Store
 	tokens  map[string]string
 	ids     map[string]int64
 }
@@ -45,7 +46,7 @@ func newEnv(t *testing.T, cfg chat.Config, names ...string) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{t: t, auth: a, tokens: map[string]string{"root": root.Token}, ids: map[string]int64{"root": root.User.ID}}
+	e := &env{t: t, auth: a, store: st, tokens: map[string]string{"root": root.Token}, ids: map[string]int64{"root": root.User.ID}}
 	for _, name := range names {
 		inv, err := a.CreateInvite(t.Context(), root.User, name+"@example.com")
 		if err != nil {

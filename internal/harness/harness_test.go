@@ -184,6 +184,9 @@ type participant struct {
 	client *client.Client
 	sent   []string // client_msg_ids, in send order
 	failed atomic.Int64
+	// calls counts call starts and leaves; callErrs holds any that the server rejected.
+	calls    int
+	callErrs []error
 }
 
 func TestNoLossDuplicationOrReordering(t *testing.T) {
@@ -466,8 +469,12 @@ func setUpChannels(t *testing.T, ctx context.Context, parts []*participant) map[
 
 // workload posts messages at random intervals and sometimes edits, deletes, replies to or
 // reacts to one of its own acked messages. Acting only on its own messages keeps every send
-// valid regardless of what other clients do, so any rejection is a delivery bug.
+// valid regardless of what other clients do, so any rejection is a delivery bug. It also starts
+// and leaves calls in the public channels (the first three), whose CallStarted and CallEnded
+// events must reach every member exactly once like any other; it leaves its call at the end so
+// no call ends on a timer while the run is being verified.
 func workload(ctx context.Context, pt *participant, channels []int64, rng *lockedRand) {
+	defer callStep(ctx, pt, 0, true)
 	deleted := map[string]bool{}
 	isReply := map[string]bool{}
 	reacted := map[string]bool{}
@@ -477,6 +484,9 @@ func workload(ctx context.Context, pt *participant, channels []int64, rng *locke
 		case <-ctx.Done():
 			return
 		case <-time.After(time.Duration(rng.intN(25)) * time.Millisecond):
+		}
+		if rng.float() < 0.08 {
+			callStep(ctx, pt, channels[rng.intN(3)], false)
 		}
 		ch := channels[rng.intN(len(channels))]
 		id := pt.client.Post(ch, fmt.Sprintf("%s message %d", pt.name, i))
@@ -520,6 +530,33 @@ func workload(ctx context.Context, pt *participant, channels []int64, rng *locke
 			posts = append(posts, sent)
 			isReply[sent] = true
 		}
+	}
+}
+
+// callStep leaves the participant's call if it is in one (or must leave), and otherwise starts
+// or joins the call in channelID. Requests are retried across reconnects; a start whose reply
+// was lost joins the same call when retried, and leaving a call that already ended is fine.
+func callStep(ctx context.Context, pt *participant, channelID int64, leaveOnly bool) {
+	var mine string
+	pt.client.Inspect(func(v client.View) { mine = v.MyCall() })
+	if mine == "" && leaveOnly {
+		return
+	}
+	for ctx.Err() == nil {
+		var err error
+		if mine != "" {
+			err = pt.client.LeaveCall(ctx, mine)
+		} else {
+			_, err = pt.client.StartCall(ctx, channelID, false)
+		}
+		if errors.Is(err, client.ErrNotConnected) {
+			continue
+		}
+		if err != nil && ctx.Err() == nil {
+			pt.callErrs = append(pt.callErrs, err)
+		}
+		pt.calls++
+		return
 	}
 }
 
@@ -574,11 +611,15 @@ func verify(t *testing.T, ctx context.Context, st store.Store, parts []*particip
 		}
 	}
 
-	total, duplicates := 0, 0
+	total, duplicates, calls := 0, 0, 0
 	for _, pt := range parts {
 		if pt.failed.Load() > 0 {
 			t.Fatalf("%s had %d sends rejected", pt.name, pt.failed.Load())
 		}
+		if len(pt.callErrs) > 0 {
+			t.Fatalf("%s had call requests rejected: %v", pt.name, pt.callErrs)
+		}
+		calls += pt.calls
 		for _, id := range pt.sent {
 			if n := counts[fmt.Sprint(pt.id, "/", id)]; n != 1 {
 				t.Fatalf("%s: message %s stored %d times", pt.name, id, n)
@@ -610,6 +651,7 @@ func verify(t *testing.T, ctx context.Context, st store.Store, parts []*particip
 	}
 	t.Logf("%d clients sent %d messages, edits and deletes across %d channels; all delivered exactly once, in order", len(parts), total, len(logs))
 	t.Logf("%d sends were retried after a lost ack and acknowledged as duplicates", duplicates)
+	t.Logf("%d call starts and leaves; their events were checked with the rest", calls)
 }
 
 func decode(ev store.Event) (*litecomv1.Event, error) {
