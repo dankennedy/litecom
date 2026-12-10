@@ -24,14 +24,18 @@ dates.
     - screens for sign-in, setup, invites, channels, DMs, messages, threads, reactions, profile
       and notifications;
     - passkeys (enabled only when `LITECOM_PUBLIC_URL` names a domain) and an admin
-      integrations dialog.
+      integrations dialog;
+    - a format-as-you-type editor (decision 0014, PR #13) that still sends Markdown, with escapes
+      and `---` dividers added to the subset.
 - **Manually checked in Chrome** (2026-12-10) against a local server:
   - setup, channel creation, Markdown, `/me`, a reaction and a thread reply;
   - an outage while sending: the message was delivered once after the restart.
 - **Proof:** `internal/harness` (exactly-once to clients, at-least-once to webhooks, under faults);
   the web core is tested against a real `litecomd` in CI.
-- **Measured:** image 17.6 MB; idle memory 6.9 MiB; web bundle 76.8 KiB gzipped (budget 150).
-- **Decided:** 0001 to 0013.
+- **Measured:** image 17.6 MB; idle memory 6.9 MiB; web bundle 212 KiB gzipped (budget 250, decision
+  0014): sign-in screen about 35 KiB, chat screen with the editor 178 KiB loaded separately.
+- **Decided:** 0001 to 0014. Other clients (mobile, TUI, desktop) are parked at the owner's request
+  (2026-12-10).
 
 ## Branches
 
@@ -41,9 +45,8 @@ dates.
 
 1. Owner: try passkeys with a real authenticator (needs HTTPS and a domain) and the integrations
    dialog in a browser; neither has been checked by hand.
-2. Next phases, each needing a plan: the Capacitor mobile app (`clients/mobile`), the TUI
-   (`clients/tui`, Q-42), the Avalonia desktop client, and the v1 items in plan 003 §10 (files,
-   search, pins, bot tokens, thread follow).
+2. Next, each needing a plan: the v1 items in plan 003 §10 (files, search, pins, bot tokens,
+   thread follow). Mobile, TUI and desktop clients are parked.
 
 ## Environment notes
 

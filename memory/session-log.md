@@ -6,6 +6,20 @@ Distil the session; never paste raw transcripts, credentials or real data.
 
 > New machine: clone, then follow `memory/project-state.md` → "▶ Start here".
 
+## 2026-12-10 (late night): Rich editor
+
+- **Owner:** parked the other clients; asked how clients find the server (answer: the web client is
+  served by `litecomd`, so the browser just opens the server's URL; only non-browser clients will
+  need a server address setting); chose a format-as-you-type editor over a toolbar (decision 0014).
+- **PR #13:**
+  - a Tiptap editor converting to and from Markdown, with round-trip tests;
+  - backslash escapes and `---` dividers in the subset;
+  - the server ignores escaped `\@mentions`;
+  - the chat screen is split into its own download, and the bundle budget raised to 250 KiB.
+- **Found in a Chrome check:** after a page load the restored channel never loaded (it asked before
+  the connection was up); fixed.
+- **Next:** v1 items when the owner wants them.
+
 ## 2026-12-10 (night): Web client
 
 - **Owner:** Vue 3 (decision 0012); group clients for future TUI, Avalonia desktop and Capacitor
