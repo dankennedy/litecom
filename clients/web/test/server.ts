@@ -55,6 +55,13 @@ export default async function setup(project: TestProject) {
     })
   })
   const httpURL = `http://127.0.0.1:${port}`
+  // The setup token is logged before the listener opens, so wait until the server answers.
+  for (let i = 0; ; i++) {
+    const up = await fetch(`${httpURL}/healthz`).then((r) => r.ok, () => false)
+    if (up) break
+    if (i >= 150) throw new Error('litecomd did not start listening')
+    await new Promise((r) => setTimeout(r, 100))
+  }
   const root = await post<Auth>(`${httpURL}/v1/auth/setup`, { setupToken, username: 'root', password: 'long enough' })
   const invite = await post<{ inviteToken: string }>(`${httpURL}/v1/invites`, { email: 'bob@example.com' }, root.sessionToken)
   const bob = await post<Auth>(`${httpURL}/v1/auth/register`, { inviteToken: invite.inviteToken, username: 'bob', password: 'long enough' })
