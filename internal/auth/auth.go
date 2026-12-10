@@ -55,8 +55,9 @@ type Service struct {
 	byName    *limiter
 	byAddr    *limiter
 	// dummyHash is verified when a username does not exist, so a failed login takes the same
-	// time either way and does not reveal which usernames exist.
-	dummyHash []byte
+	// time either way and does not reveal which usernames exist. It is made on first use: hashing
+	// allocates 19 MiB, which would otherwise sit in an idle server's memory from startup.
+	dummyHash func() []byte
 
 	mu           sync.Mutex
 	setupHash    []byte
@@ -78,7 +79,7 @@ func New(s store.Store, cfg Config) *Service {
 		now:       cfg.Now,
 		byName:    newLimiter(loginAttemptGap, loginBurst),
 		byAddr:    newLimiter(loginAttemptGap, loginBurst*3),
-		dummyHash: HashPassword("not a real password"),
+		dummyHash: sync.OnceValue(func() []byte { return HashPassword("not a real password") }),
 	}
 }
 
@@ -146,7 +147,7 @@ func (s *Service) Login(ctx context.Context, req *litecomv1.LoginRequest, remote
 	u, err := s.store.UserByUsername(ctx, username)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		VerifyPassword(s.dummyHash, req.GetPassword())
+		VerifyPassword(s.dummyHash(), req.GetPassword())
 		return Result{}, apierr.New(litecomv1.ErrorCode_ERROR_CODE_UNAUTHENTICATED, "wrong username or password")
 	case err != nil:
 		return Result{}, err

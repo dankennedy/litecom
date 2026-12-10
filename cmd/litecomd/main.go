@@ -89,7 +89,7 @@ func run(log *slog.Logger, addr, dataDir string) error {
 		return err
 	}
 
-	chatService, err := chat.New(ctx, st, authService, chat.Config{Version: server.Version, Log: log, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY")})
+	chatService, err := chat.New(ctx, st, authService, chat.Config{Version: server.Version, Log: log, PublicURL: publicURL, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY")})
 	if err != nil {
 		return err
 	}

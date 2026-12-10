@@ -27,6 +27,8 @@ const (
 	UserRole_USER_ROLE_UNSPECIFIED UserRole = 0
 	UserRole_USER_ROLE_MEMBER      UserRole = 1
 	UserRole_USER_ROLE_ADMIN       UserRole = 2
+	// An integration's identity: posts for a webhook, cannot sign in.
+	UserRole_USER_ROLE_BOT UserRole = 3
 )
 
 // Enum value maps for UserRole.
@@ -35,11 +37,13 @@ var (
 		0: "USER_ROLE_UNSPECIFIED",
 		1: "USER_ROLE_MEMBER",
 		2: "USER_ROLE_ADMIN",
+		3: "USER_ROLE_BOT",
 	}
 	UserRole_value = map[string]int32{
 		"USER_ROLE_UNSPECIFIED": 0,
 		"USER_ROLE_MEMBER":      1,
 		"USER_ROLE_ADMIN":       2,
+		"USER_ROLE_BOT":         3,
 	}
 )
 
@@ -486,11 +490,12 @@ const file_litecom_v1_types_proto_rawDesc = "" +
 	"\n" +
 	"member_ids\x18\x03 \x03(\x03R\tmemberIds\x12#\n" +
 	"\rmention_count\x18\x04 \x01(\x03R\fmentionCount\x12:\n" +
-	"\fnotify_level\x18\x05 \x01(\x0e2\x17.litecom.v1.NotifyLevelR\vnotifyLevel*P\n" +
+	"\fnotify_level\x18\x05 \x01(\x0e2\x17.litecom.v1.NotifyLevelR\vnotifyLevel*c\n" +
 	"\bUserRole\x12\x19\n" +
 	"\x15USER_ROLE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10USER_ROLE_MEMBER\x10\x01\x12\x13\n" +
-	"\x0fUSER_ROLE_ADMIN\x10\x02*w\n" +
+	"\x0fUSER_ROLE_ADMIN\x10\x02\x12\x11\n" +
+	"\rUSER_ROLE_BOT\x10\x03*w\n" +
 	"\vChannelKind\x12\x1c\n" +
 	"\x18CHANNEL_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13CHANNEL_KIND_PUBLIC\x10\x01\x12\x18\n" +

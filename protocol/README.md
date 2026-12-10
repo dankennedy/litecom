@@ -109,6 +109,27 @@ what the schema cannot say: transport, ordering and delivery rules.
   "title_link", "text", "image_url", "color"}]}` is posted or shown to the sender (ephemeral is the
   default, as in Slack). An empty reply means done; a plain-text body is shown as ephemeral.
 
+## Webhooks
+
+Admins manage webhooks under `/v1/integrations/incoming` and `/v1/integrations/outgoing`. Each
+webhook posts as its own bot user (`USER_ROLE_BOT`), which cannot sign in and joins the channels
+it posts in.
+
+- **Incoming:** `POST /hooks/{token}` with Slack-compatible JSON (`text`, `username` shown as the
+  sender name, `attachments`), or a form field `payload` holding that JSON. Replies are plain
+  text, as Slack's: `ok`, `invalid_payload` (400), `no_service` (404), `rate_limited` (429, more
+  than 1 a second with bursts of 10). Send an `Idempotency-Key` header (up to 61 characters) to
+  make retries safe.
+- **Outgoing:** each message a person posts in the watched channel (or any public channel when
+  `channel_id` is 0), optionally only when its first word is a trigger word, is POSTed as JSON:
+  `delivery_id`, `webhook_id`, `channel_id`, `channel_name`, `seq`, `pos`, `thread_root_seq`,
+  `user_id`, `user_name`, `text`, `trigger_word`, `timestamp_ms`. Delivery is **at least once**:
+  the delivery is stored in the same transaction as the message, retried with exponential backoff
+  for up to 24 hours, and survives restarts. De-duplicate on `delivery_id` (also in the
+  `X-Litecom-Delivery` header). A 2xx reply `{"text": ...}` is posted by the webhook's bot, once
+  per delivery however many times it is retried. Bot messages are never delivered, so integrations
+  cannot loop through each other.
+
 ## Signed requests to integrations
 
 Every request litecom sends to an integration carries `X-Litecom-Request-Timestamp` (Unix

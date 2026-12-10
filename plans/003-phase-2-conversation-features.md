@@ -1,7 +1,8 @@
 # 003: Phase 2, conversation features and integrations
 
 - **Status:** Accepted (2026-12-10): the owner chose Slack-style threads (decision 0011) and asked
-  to continue; open points proceed on the defaults in Q-30 to Q-32.
+  to continue; open points proceed on the defaults in Q-30 to Q-32. **Implemented** 2026-12-10 in
+  PRs #5 (2a), #6 (2b), #7 (2c) and #8 (2d); see §11.
 - **Scope:** the remaining MVP rows of plan 001: threads, reactions, mentions and per-channel
   notification settings, markdown rules, profiles and avatars, slash commands (with `/giphy`), and
   incoming and outgoing webhooks. The web client is phase 3.
@@ -112,3 +113,20 @@ bot users; integrations; the outbox (enqueue with an event, claim due rows, comp
 
 "Also send to channel" for thread replies, thread follow and unread tracking, delayed command
 responses (`response_url`), bot accounts with their own API tokens, file uploads, search, pins.
+
+## 11. Outcome (2026-12-10)
+
+- All four PRs merged; the MVP feature table is complete at the protocol level.
+- The harness workload now includes thread replies, reaction toggles and an outgoing webhook on
+  every public channel whose receiver fails 20% of attempts during faults. It verifies exactly-once
+  delivery to clients, at-least-once delivery to the webhook (no deliveries for direct or bot
+  messages), and exactly one bot reply per delivery that asked for one. 30/30 seeds pass.
+- Bugs found and fixed on the way:
+  - CI caught a client stuck behind the server on a slow runner. Four stall paths were fixed: failed
+    gap fills were not retried; a truncated resume never refilled; any policy close stopped the
+    client for good (bad sessions now close with code 4001); the harness misjudged empty channels.
+  - Duplicate reactions reported "that name is taken"; they are now `ERROR_CODE_INVALID`.
+  - The blob store accepted `..` key segments; keys must now start each segment with a letter or
+    digit.
+- Deviation: outgoing webhook replies post in the triggering message's thread when it was a reply,
+  and in the channel otherwise.

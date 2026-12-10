@@ -5,6 +5,7 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -12,8 +13,11 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -81,8 +85,11 @@ func (c *cluster) start(ctx context.Context) error {
 	quiet := slog.New(slog.DiscardHandler)
 	a := auth.New(st, auth.Config{PublicURL: "http://harness", Log: quiet})
 	cs, err := chat.New(ctx, st, a, chat.Config{
-		Log:           quiet,
-		PresenceGrace: 50 * time.Millisecond,
+		Log:             quiet,
+		PresenceGrace:   50 * time.Millisecond,
+		OutboxPoll:      20 * time.Millisecond,
+		OutboxBaseDelay: 20 * time.Millisecond,
+		OutboxMaxDelay:  200 * time.Millisecond,
 		// The hook runs after commit and before the ack: cutting every connection here is the
 		// "ack lost" case, whose retry must come back as a duplicate.
 		AfterAppend: func(store.Event) {
@@ -127,6 +134,48 @@ func (c *cluster) store() store.Store {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.current.store
+}
+
+func (c *cluster) chat() *chat.Service {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.current.chat
+}
+
+// receiver is an outgoing webhook endpoint that fails some deliveries while faults run and asks
+// the bot to reply to every fifth delivery.
+type receiver struct {
+	mu         sync.Mutex
+	deliveries map[string][]map[string]any // delivery id -> every attempt that reached it
+	failed     int
+}
+
+func (r *receiver) replies(id string) bool {
+	n, _ := strconv.Atoi(id)
+	return n%5 == 0
+}
+
+func (r *receiver) handler(cl *cluster) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		var p map[string]any
+		if err := json.NewDecoder(req.Body).Decode(&p); err != nil {
+			w.WriteHeader(400)
+			return
+		}
+		id := req.Header.Get(chat.HeaderDeliveryID)
+		r.mu.Lock()
+		if cl.faults.Load() && cl.rng.float() < 0.2 {
+			r.failed++
+			r.mu.Unlock()
+			w.WriteHeader(503)
+			return
+		}
+		r.deliveries[id] = append(r.deliveries[id], p)
+		r.mu.Unlock()
+		if r.replies(id) {
+			fmt.Fprintf(w, `{"text":"bot reply to delivery %s"}`, id)
+		}
+	})
 }
 
 type participant struct {
@@ -176,6 +225,16 @@ func TestNoLossDuplicationOrReordering(t *testing.T) {
 	defer cancel()
 
 	channels := setUpChannels(t, ctx, parts)
+	rcv := &receiver{deliveries: map[string][]map[string]any{}}
+	hookServer := httptest.NewServer(rcv.handler(cl))
+	defer hookServer.Close()
+	root, err := cl.store().UserByID(ctx, parts[0].id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cl.chat().CreateOutgoingWebhook(ctx, root, "Every public message", 0, nil, hookServer.URL); err != nil {
+		t.Fatal(err)
+	}
 
 	// Workload and faults run together.
 	cl.faults.Store(true)
@@ -225,6 +284,23 @@ func TestNoLossDuplicationOrReordering(t *testing.T) {
 
 	waitCtx, waitCancel := context.WithTimeout(ctx, *converged)
 	defer waitCancel()
+	// Order matters: sends still draining create webhook deliveries, and deliveries create bot
+	// replies, so wait for each stage before the next, and only then for clients to catch up.
+	for _, pt := range parts {
+		if err := pt.client.WaitFor(waitCtx, func(v client.View) bool { return v.Pending() == 0 }); err != nil {
+			t.Fatalf("%s still has unacked sends", pt.name)
+		}
+	}
+	for {
+		n, err := cl.store().PendingOutbox(waitCtx)
+		if err == nil && n == 0 {
+			break
+		}
+		if waitCtx.Err() != nil {
+			t.Fatalf("%d webhook deliveries still pending", n)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 	for _, pt := range parts {
 		if err := pt.client.WaitFor(waitCtx, func(v client.View) bool { return caughtUp(waitCtx, cl.store(), pt, v) }); err != nil {
 			chans, _, _ := cl.store().ChannelsForUser(ctx, pt.id)
@@ -239,6 +315,69 @@ func TestNoLossDuplicationOrReordering(t *testing.T) {
 		}
 	}
 	verify(t, ctx, cl.store(), parts)
+	verifyWebhook(t, ctx, cl.store(), rcv)
+}
+
+// verifyWebhook checks at-least-once delivery: every message a person posted in a public channel
+// reached the receiver, nothing else did, every delivery id always carried the same message, and
+// each requested bot reply was posted exactly once.
+func verifyWebhook(t *testing.T, ctx context.Context, st store.Store, rcv *receiver) {
+	rcv.mu.Lock()
+	defer rcv.mu.Unlock()
+	delivered := map[string]bool{} // "channel/seq"
+	redelivered := 0
+	for id, attempts := range rcv.deliveries {
+		key := fmt.Sprint(attempts[0]["channel_id"], "/", attempts[0]["seq"])
+		for _, a := range attempts[1:] {
+			if fmt.Sprint(a["channel_id"], "/", a["seq"]) != key || a["text"] != attempts[0]["text"] {
+				t.Fatalf("delivery %s carried different messages: %v", id, attempts)
+			}
+		}
+		redelivered += len(attempts) - 1
+		delivered[key] = true
+	}
+	users, _ := st.ListUsers(ctx)
+	role := map[int64]store.Role{}
+	for _, u := range users {
+		role[u.ID] = u.Role
+	}
+	chans, err := st.PublicChannels(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wanted, replies := 0, map[string]int{}
+	for _, ch := range chans {
+		evs, _ := st.Events(ctx, ch.ID, 0, 1_000_000)
+		for _, ev := range evs {
+			if role[ev.AuthorID] == store.RoleBot {
+				if id, ok := strings.CutPrefix(ev.ClientMsgID, "out-"); ok {
+					replies[id]++
+				}
+				continue
+			}
+			pe, _ := decode(ev)
+			if pe.GetMessagePosted() == nil {
+				continue
+			}
+			wanted++
+			if !delivered[fmt.Sprint(ev.ChannelID, "/", ev.Seq)] {
+				t.Fatalf("message %d/%d was never delivered to the webhook", ev.ChannelID, ev.Seq)
+			}
+		}
+	}
+	if len(delivered) != wanted {
+		t.Fatalf("%d messages delivered, want %d (deliveries for direct or bot messages?)", len(delivered), wanted)
+	}
+	for id := range rcv.deliveries {
+		want := 0
+		if rcv.replies(id) {
+			want = 1
+		}
+		if replies[id] != want {
+			t.Fatalf("delivery %s produced %d bot replies, want %d", id, replies[id], want)
+		}
+	}
+	t.Logf("webhook: %d messages delivered at least once (%d redeliveries, %d failed attempts), %d bot replies each posted once", wanted, redelivered, rcv.failed, len(replies))
 }
 
 var tokens = map[string]string{}

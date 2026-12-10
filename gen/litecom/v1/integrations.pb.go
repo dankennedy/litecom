@@ -266,6 +266,479 @@ func (x *ListCommandsResponse) GetCommands() []*ExtensionCommand {
 	return nil
 }
 
+// Posts messages sent to its URL into one channel, as its bot user.
+type IncomingWebhook struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	ChannelId     int64                  `protobuf:"varint,3,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	BotUserId     int64                  `protobuf:"varint,4,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IncomingWebhook) Reset() {
+	*x = IncomingWebhook{}
+	mi := &file_litecom_v1_integrations_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IncomingWebhook) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IncomingWebhook) ProtoMessage() {}
+
+func (x *IncomingWebhook) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_integrations_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IncomingWebhook.ProtoReflect.Descriptor instead.
+func (*IncomingWebhook) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_integrations_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *IncomingWebhook) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *IncomingWebhook) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *IncomingWebhook) GetChannelId() int64 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *IncomingWebhook) GetBotUserId() int64 {
+	if x != nil {
+		return x.BotUserId
+	}
+	return 0
+}
+
+// POST /v1/integrations/incoming
+type CreateIncomingWebhookRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	ChannelId     int64                  `protobuf:"varint,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateIncomingWebhookRequest) Reset() {
+	*x = CreateIncomingWebhookRequest{}
+	mi := &file_litecom_v1_integrations_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateIncomingWebhookRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateIncomingWebhookRequest) ProtoMessage() {}
+
+func (x *CreateIncomingWebhookRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_integrations_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateIncomingWebhookRequest.ProtoReflect.Descriptor instead.
+func (*CreateIncomingWebhookRequest) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_integrations_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CreateIncomingWebhookRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateIncomingWebhookRequest) GetChannelId() int64 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+type CreateIncomingWebhookResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Webhook *IncomingWebhook       `protobuf:"bytes,1,opt,name=webhook,proto3" json:"webhook,omitempty"`
+	// Shown once: POST Slack-compatible JSON here. The URL itself is the credential.
+	Url           string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateIncomingWebhookResponse) Reset() {
+	*x = CreateIncomingWebhookResponse{}
+	mi := &file_litecom_v1_integrations_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateIncomingWebhookResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateIncomingWebhookResponse) ProtoMessage() {}
+
+func (x *CreateIncomingWebhookResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_integrations_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateIncomingWebhookResponse.ProtoReflect.Descriptor instead.
+func (*CreateIncomingWebhookResponse) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_integrations_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *CreateIncomingWebhookResponse) GetWebhook() *IncomingWebhook {
+	if x != nil {
+		return x.Webhook
+	}
+	return nil
+}
+
+func (x *CreateIncomingWebhookResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+// GET /v1/integrations/incoming
+type ListIncomingWebhooksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Webhooks      []*IncomingWebhook     `protobuf:"bytes,1,rep,name=webhooks,proto3" json:"webhooks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListIncomingWebhooksResponse) Reset() {
+	*x = ListIncomingWebhooksResponse{}
+	mi := &file_litecom_v1_integrations_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListIncomingWebhooksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListIncomingWebhooksResponse) ProtoMessage() {}
+
+func (x *ListIncomingWebhooksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_integrations_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListIncomingWebhooksResponse.ProtoReflect.Descriptor instead.
+func (*ListIncomingWebhooksResponse) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_integrations_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListIncomingWebhooksResponse) GetWebhooks() []*IncomingWebhook {
+	if x != nil {
+		return x.Webhooks
+	}
+	return nil
+}
+
+// Delivers matching messages to url, at least once, signed with its secret.
+type OutgoingWebhook struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// 0 watches every public channel.
+	ChannelId int64 `protobuf:"varint,3,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	// When set, only messages starting with one of these words (case-insensitive) are delivered.
+	TriggerWords  []string `protobuf:"bytes,4,rep,name=trigger_words,json=triggerWords,proto3" json:"trigger_words,omitempty"`
+	Url           string   `protobuf:"bytes,5,opt,name=url,proto3" json:"url,omitempty"`
+	BotUserId     int64    `protobuf:"varint,6,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OutgoingWebhook) Reset() {
+	*x = OutgoingWebhook{}
+	mi := &file_litecom_v1_integrations_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OutgoingWebhook) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OutgoingWebhook) ProtoMessage() {}
+
+func (x *OutgoingWebhook) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_integrations_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OutgoingWebhook.ProtoReflect.Descriptor instead.
+func (*OutgoingWebhook) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_integrations_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *OutgoingWebhook) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *OutgoingWebhook) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *OutgoingWebhook) GetChannelId() int64 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *OutgoingWebhook) GetTriggerWords() []string {
+	if x != nil {
+		return x.TriggerWords
+	}
+	return nil
+}
+
+func (x *OutgoingWebhook) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *OutgoingWebhook) GetBotUserId() int64 {
+	if x != nil {
+		return x.BotUserId
+	}
+	return 0
+}
+
+// POST /v1/integrations/outgoing
+type CreateOutgoingWebhookRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	ChannelId     int64                  `protobuf:"varint,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	TriggerWords  []string               `protobuf:"bytes,3,rep,name=trigger_words,json=triggerWords,proto3" json:"trigger_words,omitempty"`
+	Url           string                 `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateOutgoingWebhookRequest) Reset() {
+	*x = CreateOutgoingWebhookRequest{}
+	mi := &file_litecom_v1_integrations_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateOutgoingWebhookRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateOutgoingWebhookRequest) ProtoMessage() {}
+
+func (x *CreateOutgoingWebhookRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_integrations_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateOutgoingWebhookRequest.ProtoReflect.Descriptor instead.
+func (*CreateOutgoingWebhookRequest) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_integrations_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *CreateOutgoingWebhookRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateOutgoingWebhookRequest) GetChannelId() int64 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *CreateOutgoingWebhookRequest) GetTriggerWords() []string {
+	if x != nil {
+		return x.TriggerWords
+	}
+	return nil
+}
+
+func (x *CreateOutgoingWebhookRequest) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type CreateOutgoingWebhookResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Webhook       *OutgoingWebhook       `protobuf:"bytes,1,opt,name=webhook,proto3" json:"webhook,omitempty"`
+	SigningSecret string                 `protobuf:"bytes,2,opt,name=signing_secret,json=signingSecret,proto3" json:"signing_secret,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateOutgoingWebhookResponse) Reset() {
+	*x = CreateOutgoingWebhookResponse{}
+	mi := &file_litecom_v1_integrations_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateOutgoingWebhookResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateOutgoingWebhookResponse) ProtoMessage() {}
+
+func (x *CreateOutgoingWebhookResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_integrations_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateOutgoingWebhookResponse.ProtoReflect.Descriptor instead.
+func (*CreateOutgoingWebhookResponse) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_integrations_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *CreateOutgoingWebhookResponse) GetWebhook() *OutgoingWebhook {
+	if x != nil {
+		return x.Webhook
+	}
+	return nil
+}
+
+func (x *CreateOutgoingWebhookResponse) GetSigningSecret() string {
+	if x != nil {
+		return x.SigningSecret
+	}
+	return ""
+}
+
+// GET /v1/integrations/outgoing
+type ListOutgoingWebhooksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Webhooks      []*OutgoingWebhook     `protobuf:"bytes,1,rep,name=webhooks,proto3" json:"webhooks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOutgoingWebhooksResponse) Reset() {
+	*x = ListOutgoingWebhooksResponse{}
+	mi := &file_litecom_v1_integrations_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOutgoingWebhooksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOutgoingWebhooksResponse) ProtoMessage() {}
+
+func (x *ListOutgoingWebhooksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_litecom_v1_integrations_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOutgoingWebhooksResponse.ProtoReflect.Descriptor instead.
+func (*ListOutgoingWebhooksResponse) Descriptor() ([]byte, []int) {
+	return file_litecom_v1_integrations_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListOutgoingWebhooksResponse) GetWebhooks() []*OutgoingWebhook {
+	if x != nil {
+		return x.Webhooks
+	}
+	return nil
+}
+
 var File_litecom_v1_integrations_proto protoreflect.FileDescriptor
 
 const file_litecom_v1_integrations_proto_rawDesc = "" +
@@ -287,7 +760,41 @@ const file_litecom_v1_integrations_proto_rawDesc = "" +
 	"\acommand\x18\x01 \x01(\v2\x1c.litecom.v1.ExtensionCommandR\acommand\x12%\n" +
 	"\x0esigning_secret\x18\x02 \x01(\tR\rsigningSecret\"P\n" +
 	"\x14ListCommandsResponse\x128\n" +
-	"\bcommands\x18\x01 \x03(\v2\x1c.litecom.v1.ExtensionCommandR\bcommandsB\xa4\x01\n" +
+	"\bcommands\x18\x01 \x03(\v2\x1c.litecom.v1.ExtensionCommandR\bcommands\"t\n" +
+	"\x0fIncomingWebhook\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x03 \x01(\x03R\tchannelId\x12\x1e\n" +
+	"\vbot_user_id\x18\x04 \x01(\x03R\tbotUserId\"Q\n" +
+	"\x1cCreateIncomingWebhookRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x02 \x01(\x03R\tchannelId\"h\n" +
+	"\x1dCreateIncomingWebhookResponse\x125\n" +
+	"\awebhook\x18\x01 \x01(\v2\x1b.litecom.v1.IncomingWebhookR\awebhook\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\"W\n" +
+	"\x1cListIncomingWebhooksResponse\x127\n" +
+	"\bwebhooks\x18\x01 \x03(\v2\x1b.litecom.v1.IncomingWebhookR\bwebhooks\"\xab\x01\n" +
+	"\x0fOutgoingWebhook\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x03 \x01(\x03R\tchannelId\x12#\n" +
+	"\rtrigger_words\x18\x04 \x03(\tR\ftriggerWords\x12\x10\n" +
+	"\x03url\x18\x05 \x01(\tR\x03url\x12\x1e\n" +
+	"\vbot_user_id\x18\x06 \x01(\x03R\tbotUserId\"\x88\x01\n" +
+	"\x1cCreateOutgoingWebhookRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x02 \x01(\x03R\tchannelId\x12#\n" +
+	"\rtrigger_words\x18\x03 \x03(\tR\ftriggerWords\x12\x10\n" +
+	"\x03url\x18\x04 \x01(\tR\x03url\"}\n" +
+	"\x1dCreateOutgoingWebhookResponse\x125\n" +
+	"\awebhook\x18\x01 \x01(\v2\x1b.litecom.v1.OutgoingWebhookR\awebhook\x12%\n" +
+	"\x0esigning_secret\x18\x02 \x01(\tR\rsigningSecret\"W\n" +
+	"\x1cListOutgoingWebhooksResponse\x127\n" +
+	"\bwebhooks\x18\x01 \x03(\v2\x1b.litecom.v1.OutgoingWebhookR\bwebhooksB\xa4\x01\n" +
 	"\x0ecom.litecom.v1B\x11IntegrationsProtoP\x01Z6github.com/dankennedy/litecom/gen/litecom/v1;litecomv1\xa2\x02\x03LXX\xaa\x02\n" +
 	"Litecom.V1\xca\x02\n" +
 	"Litecom\\V1\xe2\x02\x16Litecom\\V1\\GPBMetadata\xea\x02\vLitecom::V1b\x06proto3"
@@ -304,21 +811,33 @@ func file_litecom_v1_integrations_proto_rawDescGZIP() []byte {
 	return file_litecom_v1_integrations_proto_rawDescData
 }
 
-var file_litecom_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_litecom_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_litecom_v1_integrations_proto_goTypes = []any{
-	(*ExtensionCommand)(nil),      // 0: litecom.v1.ExtensionCommand
-	(*CreateCommandRequest)(nil),  // 1: litecom.v1.CreateCommandRequest
-	(*CreateCommandResponse)(nil), // 2: litecom.v1.CreateCommandResponse
-	(*ListCommandsResponse)(nil),  // 3: litecom.v1.ListCommandsResponse
+	(*ExtensionCommand)(nil),              // 0: litecom.v1.ExtensionCommand
+	(*CreateCommandRequest)(nil),          // 1: litecom.v1.CreateCommandRequest
+	(*CreateCommandResponse)(nil),         // 2: litecom.v1.CreateCommandResponse
+	(*ListCommandsResponse)(nil),          // 3: litecom.v1.ListCommandsResponse
+	(*IncomingWebhook)(nil),               // 4: litecom.v1.IncomingWebhook
+	(*CreateIncomingWebhookRequest)(nil),  // 5: litecom.v1.CreateIncomingWebhookRequest
+	(*CreateIncomingWebhookResponse)(nil), // 6: litecom.v1.CreateIncomingWebhookResponse
+	(*ListIncomingWebhooksResponse)(nil),  // 7: litecom.v1.ListIncomingWebhooksResponse
+	(*OutgoingWebhook)(nil),               // 8: litecom.v1.OutgoingWebhook
+	(*CreateOutgoingWebhookRequest)(nil),  // 9: litecom.v1.CreateOutgoingWebhookRequest
+	(*CreateOutgoingWebhookResponse)(nil), // 10: litecom.v1.CreateOutgoingWebhookResponse
+	(*ListOutgoingWebhooksResponse)(nil),  // 11: litecom.v1.ListOutgoingWebhooksResponse
 }
 var file_litecom_v1_integrations_proto_depIdxs = []int32{
 	0, // 0: litecom.v1.CreateCommandResponse.command:type_name -> litecom.v1.ExtensionCommand
 	0, // 1: litecom.v1.ListCommandsResponse.commands:type_name -> litecom.v1.ExtensionCommand
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	4, // 2: litecom.v1.CreateIncomingWebhookResponse.webhook:type_name -> litecom.v1.IncomingWebhook
+	4, // 3: litecom.v1.ListIncomingWebhooksResponse.webhooks:type_name -> litecom.v1.IncomingWebhook
+	8, // 4: litecom.v1.CreateOutgoingWebhookResponse.webhook:type_name -> litecom.v1.OutgoingWebhook
+	8, // 5: litecom.v1.ListOutgoingWebhooksResponse.webhooks:type_name -> litecom.v1.OutgoingWebhook
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_litecom_v1_integrations_proto_init() }
@@ -332,7 +851,7 @@ func file_litecom_v1_integrations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_litecom_v1_integrations_proto_rawDesc), len(file_litecom_v1_integrations_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
