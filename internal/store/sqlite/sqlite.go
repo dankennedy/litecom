@@ -476,6 +476,9 @@ func (s *Store) AppendEvent(ctx context.Context, n store.NewEvent) (store.Event,
 				return err
 			}
 		}
+		if err := applyChange(ctx, tx, n.ChannelID, n.Change); err != nil {
+			return err
+		}
 		var seq int64
 		if err := tx.QueryRowContext(ctx,
 			`UPDATE channels SET last_seq = last_seq + 1 WHERE id = ? RETURNING last_seq`, n.ChannelID).Scan(&seq); err != nil {
@@ -493,6 +496,40 @@ func (s *Store) AppendEvent(ctx context.Context, n store.NewEvent) (store.Event,
 		return err
 	})
 	return ev, duplicate, mapErr(err)
+}
+
+func applyChange(ctx context.Context, tx *sql.Tx, channelID int64, c *store.ChannelChange) error {
+	if c == nil {
+		return nil
+	}
+	if c.AddMember != 0 {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO members (channel_id, user_id, joined_unix_ms) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`,
+			channelID, c.AddMember, ms(time.Now())); err != nil {
+			return err
+		}
+	}
+	if c.RemoveMember != 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM members WHERE channel_id = ? AND user_id = ?`, channelID, c.RemoveMember); err != nil {
+			return err
+		}
+	}
+	if c.Name != "" {
+		if _, err := tx.ExecContext(ctx, `UPDATE channels SET name = ? WHERE id = ?`, c.Name, channelID); err != nil {
+			return err
+		}
+	}
+	if c.Topic != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE channels SET topic = ? WHERE id = ?`, *c.Topic, channelID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) EventsTargeting(ctx context.Context, channelID, seq int64) ([]store.Event, error) {
+	return s.queryEvents(ctx,
+		`SELECT `+eventCols+` FROM events WHERE channel_id = ? AND target_seq = ? ORDER BY seq`, channelID, seq)
 }
 
 func (s *Store) queryEvents(ctx context.Context, query string, args ...any) ([]store.Event, error) {

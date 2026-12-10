@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dankennedy/litecom/internal/auth"
+	"github.com/dankennedy/litecom/internal/chat"
 	"github.com/dankennedy/litecom/internal/store"
 )
 
@@ -18,14 +19,16 @@ var Version = "dev"
 type Server struct {
 	store store.Store
 	auth  *auth.Service
+	chat  *chat.Service
 	log   *slog.Logger
 }
 
-func New(s store.Store, a *auth.Service, log *slog.Logger) *Server {
+// New builds the HTTP server. chat may be nil, which disables the WebSocket endpoint.
+func New(s store.Store, a *auth.Service, c *chat.Service, log *slog.Logger) *Server {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Server{store: s, auth: a, log: log}
+	return &Server{store: s, auth: a, chat: c, log: log}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -39,6 +42,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/auth/logout", s.logout)
 	mux.HandleFunc("POST /v1/invites", s.createInvite)
 	mux.HandleFunc("POST /v1/invites/lookup", s.lookupInvite)
+	if s.chat != nil {
+		mux.Handle("GET /v1/ws", s.chat)
+	}
 	return mux
 }
 

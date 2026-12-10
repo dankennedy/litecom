@@ -29,8 +29,9 @@ what the schema cannot say: transport, ordering and delivery rules.
 1. **Send:** the client generates a `client_msg_id` (a UUID), stores the pending message locally,
    and sends `Send`. Until it receives `SendAck` it retries with the same `client_msg_id`, including
    after reconnecting.
-2. **Durable before ack:** the server acks only after the event is committed to storage, then
-   pushes it to every connected member, including the sender's other clients.
+2. **Durable before ack, ack before fan-out:** the server acks only after the event is committed
+   to storage, then pushes it to every connected member, including the sender. On the sender's
+   connection the `SendAck` therefore arrives before its own `EventPush`.
 3. **Idempotency:** a retry of an already stored event returns `SendAck` with `duplicate = true`
    and the original `seq`. Reusing a `client_msg_id` for a different channel is
    `ERROR_CODE_CONFLICT`.
@@ -39,8 +40,27 @@ what the schema cannot say: transport, ordering and delivery rules.
 5. **Resume:** `Hello.resume_after_pos` is the highest `pos` the client has stored. After
    `Welcome`, the server replays every event visible to the user with a higher `pos` (in
    `EventBatch` frames, oldest first) up to `Welcome.head_pos`, then pushes live events.
-6. **Read markers** only move forward. The server stores the highest `seq` reported by any of a
+6. **Truncated resume:** if the client is more than the server's replay limit (10,000 events)
+   behind, or ahead of the server, `Welcome.resume_truncated` is set and nothing is replayed. The
+   client discards local history, fetches recent events per channel with `FetchEvents`
+   (`backwards = true`), and continues from `head_pos`.
+7. **Memberships:** `Welcome.memberships` is the complete list of the user's channels; a client
+   drops any other channel it holds. During a session, `Membership` arrives before the first event
+   of a newly joined channel and `MembershipRemoved` after leaving.
+8. **Slow clients:** a connection that falls 1,024 frames behind is closed rather than waited for.
+   The client reconnects and resumes, losing nothing.
+9. **Read markers** only move forward. The server stores the highest `seq` reported by any of a
    user's clients and sends the effective `ReadMarker` to all of them.
+
+## Requests and limits
+
+- Every request with a non-zero `request_id` gets exactly one reply frame with that id: the
+  natural result (`SendAck`, `EventBatch`, `Membership`, ...), `Ok`, or `Error`.
+- Message text: 1 byte to 16 KiB of valid UTF-8. Frames: 64 KiB. Sends: 10 a second per
+  connection with bursts of 20, beyond which `ERROR_CODE_RATE_LIMITED`.
+- `Hello` must arrive within 10 seconds. The server pings every 30 seconds and closes connections
+  that stop answering.
+- Threads and reactions are rejected with `ERROR_CODE_INVALID` until phase 2.
 
 ## Versioning
 

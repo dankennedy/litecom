@@ -40,6 +40,8 @@ func Run(t *testing.T, open Open) {
 		{"DirectChannels", testDirectChannels},
 		{"PublicChannelDirectory", testPublicChannels},
 		{"EventBySeq", testEventBySeq},
+		{"ChangesApplyWithTheirEvent", testChannelChanges},
+		{"EventsTargeting", testEventsTargeting},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -516,6 +518,51 @@ func testEventBySeq(t *testing.T, s store.Store) {
 	}
 	if _, err := s.EventBySeq(ctx(t), c.ID, 3); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("missing seq: got %v, want ErrNotFound", err)
+	}
+}
+
+func testChannelChanges(t *testing.T, s store.Store) {
+	a, b := mustUser(t, s, "alice"), mustUser(t, s, "bob")
+	c := mustChannel(t, s, "general", a.ID)
+	mustChannel(t, s, "taken", a.ID)
+	topic := "Daily chatter"
+	if _, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: a.ID, Kind: 1, Change: &store.ChannelChange{AddMember: b.ID, Name: "chat", Topic: &topic}}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.ChannelByID(ctx(t), c.ID)
+	if ms, _ := s.Members(ctx(t), c.ID); len(ms) != 2 || got.Name != "chat" || got.Topic != topic || got.LastSeq != 1 {
+		t.Fatalf("after change: %+v, %d members", got, len(ms))
+	}
+
+	// A failing change stores nothing: no event, no partial change.
+	if _, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: a.ID, Kind: 1, Change: &store.ChannelChange{RemoveMember: b.ID, Name: "taken"}}); !errors.Is(err, store.ErrExists) {
+		t.Fatalf("rename to a taken name: got %v, want ErrExists", err)
+	}
+	got, _ = s.ChannelByID(ctx(t), c.ID)
+	if ms, _ := s.Members(ctx(t), c.ID); len(ms) != 2 || got.LastSeq != 1 || got.Name != "chat" {
+		t.Fatalf("failed change was partly applied: %+v, %d members", got, len(ms))
+	}
+
+	if _, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: b.ID, Kind: 1, Change: &store.ChannelChange{RemoveMember: b.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if ms, _ := s.Members(ctx(t), c.ID); len(ms) != 1 || ms[0].UserID != a.ID {
+		t.Fatalf("after removal: %+v", ms)
+	}
+}
+
+func testEventsTargeting(t *testing.T, s store.Store) {
+	a := mustUser(t, s, "alice")
+	c := mustChannel(t, s, "general", a.ID)
+	mustAppend(t, s, c.ID, a.ID, "m1")
+	for i := range 2 {
+		if _, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: a.ID, ClientMsgID: fmt.Sprintf("edit%d", i), Kind: 2, TargetSeq: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	evs, err := s.EventsTargeting(ctx(t), c.ID, 1)
+	if err != nil || len(evs) != 2 || evs[0].ClientMsgID != "edit0" {
+		t.Fatalf("EventsTargeting: %v, %v", seqsOf(evs), err)
 	}
 }
 

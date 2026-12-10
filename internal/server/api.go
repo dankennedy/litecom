@@ -91,6 +91,9 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, r, err)
 		return
 	}
+	if s.chat != nil {
+		s.chat.CloseSession(bearerToken(r))
+	}
 	write(w, r, http.StatusOK, &litecomv1.LogoutResponse{})
 }
 
