@@ -1,0 +1,53 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import type { LitecomClient } from '../core/client'
+import { strings } from '../strings'
+import Composer from './Composer.vue'
+import MessageList from './MessageList.vue'
+import { pendingViews } from './pending'
+import { state } from './store'
+
+const props = defineProps<{ client: LitecomClient; channelId: bigint; rootSeq: bigint; token: string }>()
+const emit = defineEmits<{ close: [] }>()
+const editing = ref<bigint | null>(null)
+
+watch(
+  () => [props.channelId, props.rootSeq] as const,
+  ([ch, root], old) => {
+    if (old) props.client.closeThread(old[0], old[1])
+    void props.client.openThread(ch, root).catch(() => {})
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => props.client.closeThread(props.channelId, props.rootSeq))
+
+const messages = computed(() => {
+  void state.tick
+  return props.client.threadMessages(props.channelId, props.rootSeq)
+})
+const pending = computed(() => {
+  void state.tick
+  return pendingViews(props.client.pending(props.channelId), props.client.user?.id ?? 0n, props.rootSeq)
+})
+</script>
+
+<template>
+  <aside class="pane thread">
+    <header class="pane-header">
+      <h1>{{ strings.thread }}</h1>
+      <button class="icon" :aria-label="strings.close" @click="emit('close')">✕</button>
+    </header>
+    <MessageList
+      :client="client"
+      :channel-id="channelId"
+      :token="token"
+      :messages="messages"
+      :pending="pending"
+      :has-older="false"
+      :editing="editing"
+      in-thread
+      @edit="editing = $event"
+    />
+    <Composer :client="client" :channel-id="channelId" :thread-root-seq="rootSeq" :placeholder="strings.replyPlaceholder" />
+  </aside>
+</template>

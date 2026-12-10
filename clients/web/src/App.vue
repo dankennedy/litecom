@@ -1,34 +1,24 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { strings } from './strings'
+import { computed, ref } from 'vue'
+import { loadSession, saveSession, type Session } from './api'
+import AuthView from './ui/AuthView.vue'
+import ChatView from './ui/ChatView.vue'
+import './ui/style.css'
 
-const version = ref<string | null>(null)
-const unreachable = ref(false)
+const session = ref<Session | null>(loadSession())
+const path = ref(location.pathname)
+const token = location.hash.slice(1)
 
-onMounted(async () => {
-  try {
-    const res = await fetch('/version')
-    version.value = ((await res.json()) as { version: string }).version
-  } catch {
-    unreachable.value = true
-  }
-})
+const mode = computed(() => (path.value.startsWith('/setup') ? 'setup' : path.value.startsWith('/invite') ? 'invite' : 'login'))
+
+function signedIn(s: Session) {
+  saveSession(s)
+  session.value = s
+  path.value = '/'
+}
 </script>
 
 <template>
-  <main class="app">
-    <h1>{{ strings.appName }}</h1>
-    <p v-if="version">{{ strings.serverVersion(version) }}</p>
-    <p v-else-if="unreachable" role="alert">{{ strings.serverUnreachable }}</p>
-  </main>
+  <ChatView v-if="session && mode === 'login'" :session="session" @signed-out="session = null" />
+  <AuthView v-else :mode="mode" :token="token" @signed-in="signedIn" />
 </template>
-
-<style>
-:root {
-  font-family: system-ui, sans-serif;
-  color-scheme: light dark;
-}
-.app {
-  padding: 2rem;
-}
-</style>

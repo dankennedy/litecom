@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import type { LitecomClient } from '../core/client'
+import { ChannelKind, NotifyLevel } from '../gen/litecom/v1/types_pb'
+import { strings } from '../strings'
+import Composer from './Composer.vue'
+import Markdown from './Markdown.vue'
+import MessageList from './MessageList.vue'
+import { pendingViews } from './pending'
+import { displayName, state } from './store'
+
+const props = defineProps<{ client: LitecomClient; channelId: bigint; token: string }>()
+const emit = defineEmits<{ thread: [seq: bigint] }>()
+
+const editing = ref<bigint | null>(null)
+const composer = ref<InstanceType<typeof Composer>>()
+
+const ch = computed(() => {
+  void state.tick
+  return props.client.channels.get(props.channelId)
+})
+const title = computed(() => {
+  const info = ch.value?.membership.channel
+  if (!info) return ''
+  if (info.kind !== ChannelKind.DIRECT) return `#${info.name}`
+  const me = props.client.user?.id
+  const others = ch.value!.membership.memberIds.filter((id) => id !== me)
+  return others.length ? others.map((id) => displayName(props.client, id)).join(', ') : strings.you
+})
+const messages = computed(() => {
+  void state.tick
+  return props.client.messages(props.channelId)
+})
+const pending = computed(() => {
+  void state.tick
+  return pendingViews(props.client.pending(props.channelId), props.client.user?.id ?? 0n, 0n)
+})
+const ephemeral = computed(() => {
+  void state.tick
+  return (props.client.ephemeral.get(props.channelId) ?? []).filter((e) => e.threadRootSeq === 0n)
+})
+const failed = computed(() => {
+  void state.tick
+  return props.client.failed.filter((f) => f.channelId === props.channelId)
+})
+
+watch(
+  () => props.channelId,
+  async (id) => {
+    editing.value = null
+    void props.client.loadLatest(id).catch(() => {})
+    await nextTick()
+    composer.value?.focus()
+  },
+  { immediate: true },
+)
+
+// Opening a channel, or new messages arriving while it is open and the window is focused,
+// marks it read.
+watch(
+  () => [props.channelId, ch.value?.membership.channel?.lastSeq, state.tick],
+  () => {
+    if (document.visibilityState === 'visible' && document.hasFocus()) props.client.markRead(props.channelId)
+  },
+  { immediate: true },
+)
+
+let loadingOlder = false
+async function older() {
+  if (loadingOlder) return
+  loadingOlder = true
+  try {
+    await props.client.loadOlder(props.channelId)
+  } finally {
+    loadingOlder = false
+  }
+}
+
+function editLast() {
+  const me = props.client.user?.id
+  const last = [...messages.value].reverse().find((m) => m.kind === 'message' && m.authorId === me && !m.deleted && m.threadRootSeq === 0n)
+  if (last) editing.value = last.seq
+}
+
+function setLevel(e: globalThis.Event) {
+  const level = Number((e.target as HTMLSelectElement).value) as NotifyLevel
+  void props.client.request({ case: 'setNotifyLevel', value: { channelId: props.channelId, level } }).catch(() => {})
+}
+</script>
+
+<template>
+  <section v-if="ch" class="pane">
+    <header class="pane-header">
+      <div>
+        <h1>{{ title }}</h1>
+        <Markdown v-if="ch.membership.channel?.topic" class="topic" :text="ch.membership.channel.topic" />
+      </div>
+      <label class="notify">
+        <span class="sr-only">{{ strings.notifyLevel }}</span>
+        <select :value="ch.membership.notifyLevel || NotifyLevel.ALL" :title="strings.notifyLevel" @change="setLevel">
+          <option :value="NotifyLevel.ALL">{{ strings.notifyAll }}</option>
+          <option :value="NotifyLevel.MENTIONS">{{ strings.notifyMentions }}</option>
+          <option :value="NotifyLevel.NONE">{{ strings.notifyNone }}</option>
+        </select>
+      </label>
+    </header>
+    <MessageList
+      :client="client"
+      :channel-id="channelId"
+      :token="token"
+      :messages="messages"
+      :pending="pending"
+      :has-older="!ch.loaded || ch.hasOlder"
+      :editing="editing"
+      @thread="emit('thread', $event)"
+      @edit="editing = $event"
+      @older="older"
+    >
+      <div v-for="(e, i) in ephemeral" :key="`e${i}`" class="ephemeral">
+        <span class="muted small">{{ strings.onlyYou }}</span>
+        <Markdown :text="e.text" />
+        <div v-for="(a, j) in e.attachments" :key="j" class="attachment">
+          <strong v-if="a.title">{{ a.title }}</strong>
+          <Markdown v-if="a.text" :text="a.text" />
+        </div>
+      </div>
+      <p v-for="f in failed" :key="f.id" class="error">{{ strings.failed(f.error.message) }}</p>
+    </MessageList>
+    <Composer ref="composer" :client="client" :channel-id="channelId" :placeholder="strings.messagePlaceholder(title)" @edit-last="editLast" />
+  </section>
+  <section v-else class="pane empty">
+    <p class="muted">{{ strings.noChannel }}</p>
+  </section>
+</template>

@@ -10,7 +10,7 @@ import {
   type Send,
   type ServerFrame,
 } from '../gen/litecom/v1/frames_pb'
-import { ErrorCode } from '../gen/litecom/v1/frames_pb'
+import { ErrorCode, type CommandInfo, type Ephemeral } from '../gen/litecom/v1/frames_pb'
 import { Presence, type Membership, type User } from '../gen/litecom/v1/types_pb'
 import { fold, type MessageView } from './fold'
 import { memoryStorage, type KeyValue } from './storage'
@@ -84,6 +84,10 @@ export class LitecomClient {
   readonly users = new Map<bigint, User>()
   readonly presence = new Map<bigint, Presence>()
   readonly failed: FailedSend[] = []
+  // Command replies shown only to this user, per channel; never stored on the server.
+  readonly ephemeral = new Map<bigint, Ephemeral[]>()
+  commands: CommandInfo[] = []
+  private threads = new Map<string, { channelId: bigint; rootSeq: bigint; events: Event[]; version: number; cache?: { version: number; messages: MessageView[] } }>()
 
   private ws?: WebSocket
   private nextId = 0
@@ -95,6 +99,7 @@ export class LitecomClient {
   private awaitingEvent = new Map<string, { send: Send; channelId: bigint; seq: bigint }>()
   private waiting = new Map<number, { resolve: (f: ServerFrame) => void; reject: (e: Error) => void }>()
   private listeners = new Set<() => void>()
+  private eventListeners = new Set<(ev: Event) => void>()
   private notifyScheduled = false
   private backoff: number
   private reconnectTimer?: ReturnType<typeof setTimeout>
@@ -113,6 +118,13 @@ export class LitecomClient {
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn)
     return () => this.listeners.delete(fn)
+  }
+
+  // onEvent registers a callback for each new event as it arrives live (not history loads),
+  // for notifications.
+  onEvent(fn: (ev: Event) => void): () => void {
+    this.eventListeners.add(fn)
+    return () => this.eventListeners.delete(fn)
   }
 
   private changed() {
@@ -320,11 +332,13 @@ export class LitecomClient {
   private apply(ev: Event) {
     const ch = this.channels.get(ev.channelId)
     if (!ch) return
+    this.applyToThreads(ev)
     if (ev.pos > this.cursor) this.cursor = ev.pos
     const info = ch.membership.channel!
     if (ev.seq > info.lastSeq) {
       info.lastSeq = ev.seq
       if (this.mentionsMe(ev) && ev.seq > ch.membership.readSeq) ch.membership.mentionCount++
+      if (this.status === 'ready') for (const fn of this.eventListeners) fn(ev)
     }
     if (!ch.loaded) return
     if (ch.filling) {
@@ -343,7 +357,7 @@ export class LitecomClient {
     this.fill(ev.channelId, ch)
   }
 
-  private mentionsMe(ev: Event): boolean {
+  mentionsMe(ev: Event): boolean {
     if (ev.body.case !== 'messagePosted' || !this.user || ev.authorId === this.user.id) return false
     const m = ev.body.value.mentions
     return !!m && (m.channel || m.userIds.includes(this.user.id) || (m.here && this.status === 'ready'))
@@ -400,6 +414,59 @@ export class LitecomClient {
     ch.version++
     this.changed()
     return ch.hasOlder
+  }
+
+  // openThread loads a thread (its root, replies and their edits and reactions) and keeps it live
+  // until closeThread.
+  async openThread(channelId: bigint, rootSeq: bigint): Promise<void> {
+    const key = `${channelId}/${rootSeq}`
+    const f = await this.request({ case: 'fetchThread', value: { channelId, rootSeq } })
+    if (f.kind.case !== 'eventBatch') return
+    const existing = this.threads.get(key)
+    const merged = new Map<bigint, Event>()
+    for (const ev of [...(existing?.events ?? []), ...f.kind.value.events]) merged.set(ev.seq, ev)
+    const events = [...merged.values()].sort((a, b) => (a.seq < b.seq ? -1 : 1))
+    this.threads.set(key, { channelId, rootSeq, events, version: (existing?.version ?? 0) + 1 })
+    this.changed()
+  }
+
+  closeThread(channelId: bigint, rootSeq: bigint) {
+    this.threads.delete(`${channelId}/${rootSeq}`)
+  }
+
+  threadMessages(channelId: bigint, rootSeq: bigint): MessageView[] {
+    const t = this.threads.get(`${channelId}/${rootSeq}`)
+    if (!t) return []
+    if (t.cache?.version !== t.version) t.cache = { version: t.version, messages: fold(t.events) }
+    return t.cache.messages
+  }
+
+  private applyToThreads(ev: Event) {
+    for (const t of this.threads.values()) {
+      if (t.channelId !== ev.channelId) continue
+      const body = ev.body
+      const target = 'value' in body && body.value && 'targetSeq' in body.value ? body.value.targetSeq : 0n
+      if (ev.threadRootSeq !== t.rootSeq && target !== t.rootSeq) continue
+      if (t.events.length && ev.seq <= t.events[t.events.length - 1].seq) continue
+      t.events.push(ev)
+      t.version++
+    }
+  }
+
+  // runCommand runs a slash command. Ephemeral replies are kept in ephemeral for display.
+  async runCommand(channelId: bigint, text: string, threadRootSeq = 0n): Promise<void> {
+    const f = await this.request({ case: 'runCommand', value: { channelId, threadRootSeq, text, clientMsgId: newClientMsgId() } })
+    if (f.kind.case === 'ephemeral') {
+      this.ephemeral.set(channelId, [...(this.ephemeral.get(channelId) ?? []), f.kind.value])
+      this.changed()
+    }
+  }
+
+  async loadCommands(): Promise<CommandInfo[]> {
+    const f = await this.request({ case: 'listCommands', value: {} })
+    if (f.kind.case === 'commandList') this.commands = f.kind.value.commands
+    this.changed()
+    return this.commands
   }
 
   messages(channelId: bigint): MessageView[] {
