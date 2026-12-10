@@ -599,6 +599,27 @@ func applyChange(ctx context.Context, tx *sql.Tx, n store.NewEvent, seq int64) e
 			return err
 		}
 	}
+	if e := c.Index; e != nil {
+		target := e.Seq
+		if target == 0 {
+			target = seq
+		}
+		author := n.AuthorID
+		if e.Seq != 0 {
+			// An edit keeps the original author.
+			if err := tx.QueryRowContext(ctx, `SELECT author_id FROM events WHERE channel_id = ? AND seq = ?`, channelID, target).Scan(&author); err != nil {
+				return err
+			}
+		}
+		if err := indexMessage(ctx, tx, channelID, target, author, e.Text); err != nil {
+			return err
+		}
+	}
+	if c.Unindex != 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM message_search WHERE channel_id = ? AND seq = ?`, channelID, c.Unindex); err != nil {
+			return err
+		}
+	}
 	if c.DeleteFilesOf != 0 {
 		if _, err := tx.ExecContext(ctx, `UPDATE files SET deleted = 1 WHERE channel_id = ? AND seq = ?`, channelID, c.DeleteFilesOf); err != nil {
 			return err
@@ -944,4 +965,97 @@ func (s *Store) FilesToSweep(ctx context.Context, staleBefore time.Time, limit i
 func (s *Store) DeleteFileRecord(ctx context.Context, id string) error {
 	_, err := s.write.ExecContext(ctx, `DELETE FROM files WHERE id = ?`, id)
 	return err
+}
+
+// Search
+
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func indexMessage(ctx context.Context, db execer, channelID, seq, authorID int64, text string) error {
+	if _, err := db.ExecContext(ctx, `DELETE FROM message_search WHERE channel_id = ? AND seq = ?`, channelID, seq); err != nil {
+		return err
+	}
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	_, err := db.ExecContext(ctx, `INSERT INTO message_search (text, channel_id, seq, author_id) VALUES (?, ?, ?, ?)`, text, channelID, seq, authorID)
+	return err
+}
+
+func (s *Store) IndexMessage(ctx context.Context, channelID, seq, authorID int64, text string) error {
+	return inTx(ctx, s.write, func(tx *sql.Tx) error { return indexMessage(ctx, tx, channelID, seq, authorID, text) })
+}
+
+func (s *Store) UnindexMessage(ctx context.Context, channelID, seq int64) error {
+	_, err := s.write.ExecContext(ctx, `DELETE FROM message_search WHERE channel_id = ? AND seq = ?`, channelID, seq)
+	return err
+}
+
+func (s *Store) Search(ctx context.Context, userID int64, q store.SearchQuery, limit int) ([]store.SearchHit, error) {
+	query := `SELECT s.channel_id, s.seq, e.thread_root_seq, s.author_id, e.created_unix_ms,
+	                 snippet(message_search, 0, char(1), char(2), '…', 16)
+	            FROM message_search s
+	            JOIN members m ON m.channel_id = s.channel_id AND m.user_id = ?
+	            JOIN events e ON e.channel_id = s.channel_id AND e.seq = s.seq
+	           WHERE message_search MATCH ?`
+	args := []any{userID, q.Terms}
+	if q.ChannelID != 0 {
+		query += ` AND s.channel_id = ?`
+		args = append(args, q.ChannelID)
+	}
+	if q.AuthorID != 0 {
+		query += ` AND s.author_id = ?`
+		args = append(args, q.AuthorID)
+	}
+	query += ` ORDER BY e.pos DESC LIMIT ?`
+	args = append(args, limit)
+	rows, err := s.read.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.SearchHit
+	for rows.Next() {
+		var h store.SearchHit
+		var created int64
+		if err := rows.Scan(&h.ChannelID, &h.Seq, &h.ThreadRootSeq, &h.AuthorID, &created, &h.Snippet); err != nil {
+			return nil, err
+		}
+		h.CreatedAt = fromMS(created)
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Meta(ctx context.Context, key string) (string, error) {
+	var v string
+	err := s.read.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = ?`, key).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return v, err
+}
+
+func (s *Store) SetMeta(ctx context.Context, key, value string) error {
+	_, err := s.write.ExecContext(ctx, `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
+	return err
+}
+
+func (s *Store) ChannelIDs(ctx context.Context) ([]int64, error) {
+	rows, err := s.read.QueryContext(ctx, `SELECT id FROM channels ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }

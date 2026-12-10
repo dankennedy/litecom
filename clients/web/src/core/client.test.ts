@@ -148,6 +148,21 @@ describe('LitecomClient against litecomd', () => {
     expect(m.files[0].size).toBe(13n)
   })
 
+  it('searches messages and loads history back to a hit', async () => {
+    const root = connect('root')
+    const bob = connect('bob')
+    const ch = await sharedChannel(root, bob)
+    root.post(ch, 'the zebra crossing plan')
+    for (let i = 0; i < 25; i++) bob.post(ch, `filler ${i}`)
+    await until(bob, () => bob.unacked() === 0 && texts(bob, ch).length === 26, 'posts', 15_000)
+    const hits = await bob.search('zebr')
+    expect(hits).toHaveLength(1)
+    const fresh = connect('bob')
+    await until(fresh, () => fresh.status === 'ready', 'fresh ready')
+    await fresh.loadUntil(ch, hits[0].seq)
+    expect(fresh.messages(ch).some((m) => m.seq === hits[0].seq)).toBe(true)
+  }, 30_000)
+
   it('signs out on an invalid session', async () => {
     const c = connect('root', undefined, 'not-a-token')
     await until(c, () => c.status === 'signedOut', 'signed out')

@@ -152,6 +152,13 @@ seconds) and `X-Litecom-Signature: v1=<hex>`, the HMAC-SHA256 of `v1:<timestamp>
 with the integration's signing secret. Receivers should recompute it, compare in constant time,
 and reject requests more than 5 minutes old. `internal/signing.Verify` does this in Go.
 
+## Search
+
+`Search` matches words (as prefixes, ignoring accents) and `"quoted phrases"` in message text and
+file names, optionally narrowed with `in:#channel` and `from:@username`. Results come only from
+channels the user belongs to now (Q-64), newest first, with matches marked by U+0001 and U+0002 in
+the snippet. The index changes in the same transaction as each post, edit and delete.
+
 ## Markdown
 
 Message text is Markdown source. Clients render this subset and show anything else as text:

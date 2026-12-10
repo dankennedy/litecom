@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -52,6 +53,7 @@ func Run(t *testing.T, open Open) {
 		{"WebhooksAndOutbox", testWebhooksAndOutbox},
 		{"Passkeys", testPasskeys},
 		{"Files", testFiles},
+		{"Search", testSearch},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -911,6 +913,75 @@ func testFiles(t *testing.T, s store.Store) {
 	}
 	if _, err := s.FileByID(ctx(t), "old"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("deleted record: %v", err)
+	}
+}
+
+func testSearch(t *testing.T, s store.Store) {
+	a, b, c := mustUser(t, s, "alice"), mustUser(t, s, "bob"), mustUser(t, s, "carol")
+	shared := mustChannel(t, s, "shared", a.ID, b.ID)
+	private := mustChannel(t, s, "private", a.ID)
+	post := func(ch, author int64, text string) store.Event {
+		ev, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: ch, AuthorID: author, Kind: 10, Change: &store.ChannelChange{Index: &store.SearchEntry{Text: text}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ev
+	}
+	first := post(shared.ID, a.ID, "Deploying the café release tonight")
+	post(shared.ID, b.ID, "the release notes are ready")
+	post(private.ID, a.ID, "secret release plan")
+	search := func(user int64, q store.SearchQuery) []int64 {
+		hits, err := s.Search(ctx(t), user, q, 10)
+		if err != nil {
+			t.Fatalf("Search %+v: %v", q, err)
+		}
+		var seqs []int64
+		for _, h := range hits {
+			seqs = append(seqs, h.ChannelID*100+h.Seq)
+		}
+		return seqs
+	}
+	if got := search(a.ID, store.SearchQuery{Terms: `"release"`}); len(got) != 3 {
+		t.Fatalf("alice sees %v, want 3 hits", got)
+	}
+	if got := search(b.ID, store.SearchQuery{Terms: `"release"`}); len(got) != 2 {
+		t.Fatalf("bob sees %v, want 2 (not alice's private channel)", got)
+	}
+	if got := search(c.ID, store.SearchQuery{Terms: `"release"`}); len(got) != 0 {
+		t.Fatalf("carol, in no channel, sees %v", got)
+	}
+	if got := search(a.ID, store.SearchQuery{Terms: `"cafe"`}); len(got) != 1 {
+		t.Fatalf("accent-insensitive search: %v", got)
+	}
+	if got := search(a.ID, store.SearchQuery{Terms: `"release"`, AuthorID: b.ID}); len(got) != 1 {
+		t.Fatalf("from bob: %v", got)
+	}
+	hits, _ := s.Search(ctx(t), a.ID, store.SearchQuery{Terms: `"tonight"`}, 10)
+	if len(hits) != 1 || !strings.Contains(hits[0].Snippet, "\x01tonight\x02") {
+		t.Fatalf("snippet: %+v", hits)
+	}
+	// An edit replaces the text; a delete removes it.
+	if _, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: shared.ID, AuthorID: a.ID, Kind: 11, TargetSeq: first.Seq, Change: &store.ChannelChange{Index: &store.SearchEntry{Seq: first.Seq, Text: "postponed until Monday"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := search(b.ID, store.SearchQuery{Terms: `"tonight"`}); len(got) != 0 {
+		t.Fatalf("edited-away text still found: %v", got)
+	}
+	if got := search(b.ID, store.SearchQuery{Terms: `"postponed"`, AuthorID: a.ID}); len(got) != 1 {
+		t.Fatalf("edited text keeps its author: %v", got)
+	}
+	if _, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: shared.ID, AuthorID: a.ID, Kind: 12, TargetSeq: first.Seq, Change: &store.ChannelChange{Unindex: first.Seq}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := search(b.ID, store.SearchQuery{Terms: `"postponed"`}); len(got) != 0 {
+		t.Fatalf("deleted text still found: %v", got)
+	}
+	if v, _ := s.Meta(ctx(t), "x"); v != "" {
+		t.Fatal("unset meta")
+	}
+	s.SetMeta(ctx(t), "x", "1")
+	if v, _ := s.Meta(ctx(t), "x"); v != "1" {
+		t.Fatal("meta not stored")
 	}
 }
 

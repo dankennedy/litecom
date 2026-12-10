@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -144,6 +145,9 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	}
 	if err := svc.loadWebhooks(ctx); err != nil {
 		return nil, err
+	}
+	if err := svc.backfillSearch(ctx); err != nil {
+		return nil, fmt.Errorf("chat: search backfill: %w", err)
 	}
 	go svc.sequence()
 	go svc.dispatch()
@@ -371,7 +375,7 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 			return err
 		}
 		mp.Mentions = mentions
-		n.Kind, n.Change = kindPosted, &store.ChannelChange{Mentions: rows}
+		n.Kind, n.Change = kindPosted, &store.ChannelChange{Mentions: rows, Index: &store.SearchEntry{Text: searchText(mp)}}
 		for _, f := range files {
 			n.Change.AttachFiles = append(n.Change.AttachFiles, f.GetId())
 		}
@@ -393,6 +397,7 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 			return err
 		}
 		n.Kind, n.TargetSeq, n.ThreadRootSeq = kindEdited, target.Seq, target.ThreadRootSeq
+		n.Change = &store.ChannelChange{Index: &store.SearchEntry{Seq: target.Seq, Text: me.GetText()}}
 		body.Body = &litecomv1.Event_MessageEdited{MessageEdited: me}
 	case *litecomv1.Send_MessageDeleted:
 		target, err := s.ownTarget(ctx, n.ChannelID, b.MessageDeleted.GetTargetSeq(), u, true)
@@ -400,7 +405,7 @@ func (s *Service) prepare(ctx context.Context, u store.User, req *litecomv1.Send
 			return err
 		}
 		n.Kind, n.TargetSeq, n.ThreadRootSeq = kindDeleted, target.Seq, target.ThreadRootSeq
-		n.Change = &store.ChannelChange{DeleteFilesOf: target.Seq}
+		n.Change = &store.ChannelChange{DeleteFilesOf: target.Seq, Unindex: target.Seq}
 		body.Body = &litecomv1.Event_MessageDeleted{MessageDeleted: b.MessageDeleted}
 	case *litecomv1.Send_ReactionAdded:
 		r := b.ReactionAdded

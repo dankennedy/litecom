@@ -207,3 +207,12 @@ label.button { display: inline-block; border: 1px solid var(--border); backgroun
 .uploads li.failed { border-color: var(--danger); color: var(--danger); }
 .composer.dragging .rich-editor { border-color: var(--accent); border-style: dashed; }
 .drop-hint { margin: 0 0 0.3rem; color: var(--accent); font-size: 0.85rem; }
+
+/* Search */
+.searchbar { padding: 0.4rem 1rem 0; }
+.searchbar input { max-width: 28rem; }
+.search .hit { display: grid; gap: 0.15rem; width: 100%; text-align: left; border: none; border-bottom: 1px solid var(--border); border-radius: 0; background: none; padding: 0.5rem 1rem; }
+.search .hit:hover { background: var(--bg-alt); }
+.search .snippet { white-space: pre-wrap; overflow-wrap: anywhere; }
+mark { background: var(--mention); color: inherit; border-radius: 2px; }
+.message.highlight { background: var(--mention); transition: background 1s; }
