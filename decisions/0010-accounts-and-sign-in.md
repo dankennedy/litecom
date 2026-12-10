@@ -26,5 +26,5 @@ risk. SSO may be considered later.
 - Passwords are always available. Passkeys (WebAuthn) only work over HTTPS with a trusted
   certificate and a domain name, not a bare IP address, and terminal clients cannot use them.
 - Accounts are identified by username; the email address is kept for invites only.
-- Server-side passkey support arrives with the web client (phase 3), where it can be exercised;
-  phase 1 ships password sign-in.
+- Passkeys shipped with the web client (phase 3, 2026-12-10): username-less sign-in, enabled only
+  when `LITECOM_PUBLIC_URL` names a domain; phase 1 shipped password sign-in.

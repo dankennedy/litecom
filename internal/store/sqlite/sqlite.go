@@ -803,3 +803,45 @@ func (s *Store) PendingOutbox(ctx context.Context) (int, error) {
 	err := s.read.QueryRowContext(ctx, `SELECT count(*) FROM outbox WHERE status = 0`).Scan(&n)
 	return n, err
 }
+
+// Passkeys
+
+func (s *Store) AddPasskey(ctx context.Context, p store.Passkey) error {
+	_, err := s.write.ExecContext(ctx,
+		`INSERT INTO passkeys (id, user_id, name, data, created_unix_ms) VALUES (?, ?, ?, ?, ?)`,
+		p.ID, p.UserID, p.Name, p.Data, ms(p.CreatedAt))
+	return mapErr(err)
+}
+
+func (s *Store) PasskeysForUser(ctx context.Context, userID int64) ([]store.Passkey, error) {
+	rows, err := s.read.QueryContext(ctx,
+		`SELECT id, name, data, created_unix_ms, last_used_unix_ms FROM passkeys WHERE user_id = ? ORDER BY created_unix_ms`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Passkey
+	for rows.Next() {
+		p := store.Passkey{UserID: userID}
+		var created, used int64
+		if err := rows.Scan(&p.ID, &p.Name, &p.Data, &created, &used); err != nil {
+			return nil, err
+		}
+		p.CreatedAt = fromMS(created)
+		if used != 0 {
+			p.LastUsedAt = fromMS(used)
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) UsePasskey(ctx context.Context, id, data []byte, at time.Time) error {
+	res, err := s.write.ExecContext(ctx, `UPDATE passkeys SET data = ?, last_used_unix_ms = ? WHERE id = ?`, data, ms(at), id)
+	return affectedOne(res, err)
+}
+
+func (s *Store) DeletePasskey(ctx context.Context, userID int64, id []byte) error {
+	res, err := s.write.ExecContext(ctx, `DELETE FROM passkeys WHERE id = ? AND user_id = ?`, id, userID)
+	return affectedOne(res, err)
+}

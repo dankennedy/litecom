@@ -54,6 +54,85 @@ export const api = {
   },
 }
 
+// Passkeys use the browser's WebAuthn JSON helpers (parse*OptionsFromJSON and toJSON), which
+// current Chrome, Edge, Firefox and Safari provide; passkeysSupported says whether they are here.
+type JSONCredentialAPI = typeof PublicKeyCredential & {
+  parseCreationOptionsFromJSON(o: unknown): PublicKeyCredentialCreationOptions
+  parseRequestOptionsFromJSON(o: unknown): PublicKeyCredentialRequestOptions
+}
+const PKC = () => globalThis.PublicKeyCredential as JSONCredentialAPI | undefined
+
+export function passkeysSupported(): boolean {
+  const pkc = PKC()
+  return !!pkc && isSecureContext && typeof pkc.parseCreationOptionsFromJSON === 'function'
+}
+
+interface Ceremony {
+  sessionId: string
+  options: { publicKey: unknown }
+}
+
+const credentialJSON = (c: Credential | null) => {
+  if (!c) throw new ApiError('No passkey was chosen.')
+  return (c as PublicKeyCredential & { toJSON(): unknown }).toJSON()
+}
+
+export interface PasskeyInfo {
+  id: string
+  name: string
+  createdUnixMs: number
+  lastUsedUnixMs?: number
+}
+
+export const passkeys = {
+  async register(token: string, name: string) {
+    const c = await call<Ceremony>('/v1/passkeys/register/begin', {}, token)
+    const cred = await navigator.credentials.create({ publicKey: PKC()!.parseCreationOptionsFromJSON(c.options.publicKey) })
+    await fetch('/v1/passkeys/register/finish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ sessionId: c.sessionId, name, credential: credentialJSON(cred) }),
+    }).then(async (r) => {
+      if (!r.ok) throw new ApiError(((await r.json().catch(() => ({}))) as { message?: string }).message || 'The passkey was not saved.')
+    })
+  },
+  async signIn(): Promise<Session> {
+    const c = await call<Ceremony>('/v1/passkeys/login/begin', {})
+    const cred = await navigator.credentials.get({ publicKey: PKC()!.parseRequestOptionsFromJSON(c.options.publicKey) })
+    return call<AuthResponse>('/v1/passkeys/login/finish', { sessionId: c.sessionId, credential: credentialJSON(cred) }).then(toSession)
+  },
+  async list(token: string): Promise<PasskeyInfo[]> {
+    const r = await fetch('/v1/passkeys', { headers: { Authorization: `Bearer ${token}` } })
+    return r.ok ? ((await r.json()) as PasskeyInfo[]) : []
+  },
+  remove: (token: string, id: string) => fetch(`/v1/passkeys/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }),
+}
+
+// Integrations, for admins. Bodies are the protocol's JSON form (int64 values as strings).
+export interface Integration {
+  id: string
+  name: string
+  channelId?: string
+  url?: string
+  triggerWords?: string[]
+  description?: string
+  usage?: string
+}
+
+const authed = (token: string) => ({ Authorization: `Bearer ${token}`, Accept: 'application/json' })
+
+export const integrations = {
+  async list(token: string, kind: 'incoming' | 'outgoing' | 'commands'): Promise<Integration[]> {
+    const r = await fetch(`/v1/integrations/${kind}`, { headers: authed(token) })
+    if (!r.ok) return []
+    const body = (await r.json()) as { webhooks?: Integration[]; commands?: Integration[] }
+    return body.webhooks ?? body.commands ?? []
+  },
+  create: <T>(token: string, kind: 'incoming' | 'outgoing' | 'commands', body: unknown) => call<T>(`/v1/integrations/${kind}`, body, token),
+  remove: (token: string, kind: 'incoming' | 'outgoing' | 'commands', id: string) =>
+    fetch(`/v1/integrations/${kind}/${id}`, { method: 'DELETE', headers: authed(token) }),
+}
+
 // Avatars need the session, so they are fetched and shown as blob URLs (Q-31), cached by
 // user and version.
 const avatarCache = new Map<string, Promise<string>>()

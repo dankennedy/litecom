@@ -10,6 +10,10 @@ changes with `go version -m <binary>`.
 | modernc.org/libc, modernc.org/mathutil, modernc.org/memory | BSD-3-Clause | Runtime support for modernc.org/sqlite. |
 | [google.golang.org/protobuf](https://github.com/protocolbuffers/protobuf-go) | BSD-3-Clause | Protocol Buffers runtime for the generated code in `gen/`. |
 | [github.com/coder/websocket](https://github.com/coder/websocket) | ISC | WebSocket server and test client. |
+| [github.com/go-webauthn/webauthn](https://github.com/go-webauthn/webauthn), github.com/go-webauthn/x | BSD-3-Clause | Passkeys (WebAuthn). |
+| [github.com/google/go-tpm](https://github.com/google/go-tpm) | Apache-2.0 | TPM attestation formats, via go-webauthn. |
+| [github.com/google/uuid](https://github.com/google/uuid) | BSD-3-Clause | Via go-webauthn and modernc.org/sqlite. |
+| github.com/fxamacker/cbor/v2, github.com/x448/float16, github.com/go-viper/mapstructure/v2, github.com/golang-jwt/jwt/v5, github.com/philhofer/fwd, github.com/tinylib/msgp | MIT | Via go-webauthn. |
 | [golang.org/x/crypto](https://cs.opensource.google/go/x/crypto) | BSD-3-Clause | Argon2id password hashing. |
 | [golang.org/x/image](https://cs.opensource.google/go/x/image) | BSD-3-Clause | WebP decoding and image scaling for avatars. |
 | [golang.org/x/time](https://cs.opensource.google/go/x/time) | BSD-3-Clause | Rate limiting. |
@@ -25,6 +29,9 @@ The web client bundle (served by the server) includes:
 |---|---|
 | [vue](https://github.com/vuejs/core) | MIT |
 | [@bufbuild/protobuf](https://github.com/bufbuild/protobuf-es) | Apache-2.0 |
+
+Test-only: [github.com/descope/virtualwebauthn](https://github.com/descope/virtualwebauthn) (MIT), a
+software authenticator for passkey tests.
 
 Build-time tools that are not distributed: [buf](https://github.com/bufbuild/buf) (Apache-2.0) and
 `protoc-gen-go` (BSD-3-Clause), and the web client's development dependencies (Vite, TypeScript,

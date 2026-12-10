@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-12-10): the owner chose Vue 3 (decision 0012), the `clients/` layout
   (decision 0013), and asked to continue. Q-43 and Q-44 proceed on their defaults.
+  **Implemented** 2026-12-10 in PRs #9 to #12; see §7.
 - **Scope:** a browser client covering the MVP feature table, served by the server, plus passkeys
   (decision 0010). The Capacitor mobile wrapper, TUI and Avalonia desktop are later phases.
 - **Exit criterion:** a small team can use litecom day to day in a browser: sign up from an
@@ -68,3 +69,15 @@ can use it directly:
   reconnects and the outbox, as the Go harness does.
 - Components: Vitest with Vue Test Utils in jsdom for rendering and interaction.
 - A manual check in a real browser before the phase closes, recorded in the session log.
+
+## 7. Outcome (2026-12-10)
+
+- The web client covers the MVP feature table. Its core is tested against a real `litecomd` in CI,
+  its components in jsdom, and it was checked by hand in Chrome against a local server (setup, a
+  channel, Markdown, `/me`, a reaction, a thread reply, and an outage while sending).
+- Passkeys are tested end to end with a software authenticator: register, username-less sign-in,
+  refusing unknown keys, single-use challenges, removal. They have not been tried with a real
+  authenticator in a browser, which needs HTTPS and a domain.
+- The admin integrations dialog was not checked by hand; the endpoints it calls are tested.
+- Deviation: `skip_replay` was added to the protocol (§2), and sent messages stay "pending" until
+  their own event arrives, because the server acks first.

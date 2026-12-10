@@ -7,7 +7,7 @@ import Avatar from './Avatar.vue'
 import { displayName, state } from './store'
 
 const props = defineProps<{ client: LitecomClient; selected: bigint | null; token: string; isAdmin: boolean }>()
-const emit = defineEmits<{ select: [id: bigint]; dialog: [name: 'channel' | 'direct' | 'profile' | 'invite']; signOut: [] }>()
+const emit = defineEmits<{ select: [id: bigint]; dialog: [name: 'channel' | 'direct' | 'profile' | 'invite' | 'integrations']; signOut: [] }>()
 
 function presenceOf(id: bigint): 'online' | 'away' | 'offline' {
   const p = props.client.presence.get(id)
@@ -84,6 +84,7 @@ const me = computed(() => {
 
     <footer>
       <button v-if="isAdmin" class="link" @click="emit('dialog', 'invite')">{{ strings.inviteSomeone }}</button>
+      <button v-if="isAdmin" class="link" @click="emit('dialog', 'integrations')">{{ strings.integrations }}</button>
       <button class="link" @click="emit('signOut')">{{ strings.signOut }}</button>
     </footer>
   </nav>

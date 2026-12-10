@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { api, ApiError } from '../api'
+import { api, ApiError, passkeys, passkeysSupported, type PasskeyInfo } from '../api'
 import { ServerError, type LitecomClient } from '../core/client'
 import { ChannelKind, Presence, UserRole, type Channel } from '../gen/litecom/v1/types_pb'
 import { strings } from '../strings'
@@ -104,6 +104,32 @@ async function enableNotifications() {
   canNotify.value = false
 }
 
+// Passkeys
+const keys = ref<PasskeyInfo[]>([])
+const keyName = ref('')
+const keyMessage = ref('')
+const canPasskey = passkeysSupported()
+async function loadKeys() {
+  if (props.which === 'profile' && canPasskey) keys.value = await passkeys.list(props.token)
+}
+onMounted(loadKeys)
+async function addKey() {
+  error.value = ''
+  keyMessage.value = ''
+  try {
+    await passkeys.register(props.token, keyName.value)
+    keyName.value = ''
+    keyMessage.value = strings.passkeyAdded
+    await loadKeys()
+  } catch (e) {
+    if ((e as Error).name !== 'NotAllowedError') fail(e)
+  }
+}
+async function removeKey(id: string) {
+  await passkeys.remove(props.token, id)
+  await loadKeys()
+}
+
 // Invite
 const email = ref('')
 const invite = ref<{ inviteUrl: string; emailed?: boolean }>()
@@ -167,6 +193,22 @@ async function copy() {
     </form>
     <button class="link" @click="toggleAway">{{ away ? strings.setOnline : strings.setAway }}</button>
     <button v-if="canNotify" class="link" @click="enableNotifications">{{ strings.enableNotifications }}</button>
+    <template v-if="canPasskey">
+      <h3>{{ strings.passkeys }}</h3>
+      <p class="muted">{{ strings.passkeysIntro }}</p>
+      <ul class="choices">
+        <li v-for="k in keys" :key="k.id">
+          <span>{{ k.name || strings.passkeys }} <span v-if="k.lastUsedUnixMs" class="muted">{{ strings.lastUsed(new Date(k.lastUsedUnixMs).toLocaleDateString()) }}</span></span>
+          <button @click="removeKey(k.id)">{{ strings.remove }}</button>
+        </li>
+        <li v-if="!keys.length" class="muted">{{ strings.noPasskeys }}</li>
+      </ul>
+      <form @submit.prevent="addKey">
+        <input v-model="keyName" :placeholder="strings.passkeyName" maxlength="64" />
+        <button type="submit">{{ strings.addPasskey }}</button>
+      </form>
+      <p v-if="keyMessage" class="muted">{{ keyMessage }}</p>
+    </template>
     <p v-if="error" class="error">{{ error }}</p>
   </Modal>
 
