@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -70,6 +71,9 @@ type Config struct {
 	OutboxPoll, OutboxBaseDelay, OutboxMaxDelay, OutboxGiveUp time.Duration
 	// StatusSweep is how often expired custom statuses are cleared (default 1 minute).
 	StatusSweep time.Duration
+	// DefaultChannel names the public channel everyone is added to and cannot leave; empty for
+	// none. It is created with the first admin, or adopted if a channel of that name exists.
+	DefaultChannel string
 	// DefaultRetentionDays applies to channels without their own setting; 0 keeps everything
 	// (Q-61). RetentionSweep is how often expiry runs (default 1 hour).
 	DefaultRetentionDays int
@@ -100,6 +104,8 @@ type Service struct {
 	extensions map[string]store.Command
 
 	responses responseGrants
+	// defaultChannel is the id of the channel everyone belongs to (0 when there is none yet).
+	defaultChannel atomic.Int64
 
 	hookMu         sync.RWMutex
 	outgoing       []store.Webhook
@@ -161,6 +167,10 @@ func New(ctx context.Context, s store.Store, a *auth.Service, cfg Config) (*Serv
 	go svc.expireStatuses()
 	go svc.sweepFiles()
 	go svc.enforceRetention()
+	if err := svc.EnsureDefaultChannel(ctx); err != nil {
+		svc.Close()
+		return nil, fmt.Errorf("chat: default channel: %w", err)
+	}
 	return svc, nil
 }
 
@@ -580,13 +590,14 @@ func (s *Service) membershipProto(c store.Channel, m store.Member) *litecomv1.Me
 	ids := s.hub.memberIDs(c.ID)
 	slices.Sort(ids)
 	return &litecomv1.Membership{
-		Channel: channelProto(c), ReadSeq: m.ReadSeq, MemberIds: ids,
+		Channel: s.channelProto(c), ReadSeq: m.ReadSeq, MemberIds: ids,
 		MentionCount: m.MentionCount, NotifyLevel: litecomv1.NotifyLevel(m.NotifyLevel),
 	}
 }
 
-func channelProto(c store.Channel) *litecomv1.Channel {
-	return &litecomv1.Channel{Id: c.ID, Kind: litecomv1.ChannelKind(c.Kind), Name: c.Name, Topic: c.Topic, LastSeq: c.LastSeq, RetentionDays: int32(c.RetentionDays)}
+func (s *Service) channelProto(c store.Channel) *litecomv1.Channel {
+	return &litecomv1.Channel{Id: c.ID, Kind: litecomv1.ChannelKind(c.Kind), Name: c.Name, Topic: c.Topic, LastSeq: c.LastSeq,
+		RetentionDays: int32(c.RetentionDays), IsDefault: c.ID != 0 && c.ID == s.defaultChannel.Load()}
 }
 
 func membershipFrame(m *litecomv1.Membership) *litecomv1.ServerFrame {
@@ -695,6 +706,9 @@ func (s *Service) leaveChannel(ctx context.Context, c *conn, requestID uint64, u
 		}
 		if ch.Kind == store.ChannelDirect {
 			return apierr.Invalid("direct channels cannot be left")
+		}
+		if ch.ID == s.defaultChannel.Load() {
+			return apierr.Invalid("everyone stays in #%s", ch.Name)
 		}
 		body := &litecomv1.Event{Body: &litecomv1.Event_MemberLeft{MemberLeft: &litecomv1.MemberLeft{UserId: u.ID}}}
 		ev, _, err := s.append(ctx, store.NewEvent{ChannelID: channelID, AuthorID: u.ID, Kind: kindMemberLeft, Change: &store.ChannelChange{RemoveMember: u.ID}}, body)
@@ -904,7 +918,7 @@ func (s *Service) listChannels(ctx context.Context) (*litecomv1.ServerFrame, err
 	}
 	list := &litecomv1.ChannelList{}
 	for _, ch := range chans {
-		list.Channels = append(list.Channels, channelProto(ch))
+		list.Channels = append(list.Channels, s.channelProto(ch))
 	}
 	return &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_ChannelList{ChannelList: list}}, nil
 }

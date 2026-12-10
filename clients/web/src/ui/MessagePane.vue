@@ -134,20 +134,20 @@ function setLevel(e: globalThis.Event) {
         <Markdown v-if="ch.membership.channel?.topic" class="topic" :text="ch.membership.channel.topic" />
         <p v-if="ch.membership.channel?.retentionDays" class="topic">{{ strings.keptFor(ch.membership.channel.retentionDays) }}</p>
       </div>
+    </header>
+    <!-- The channel's controls sit in the top toolbar, beside search. -->
+    <Teleport defer to="#channel-tools">
+      <button :title="strings.pinnedMessages" @click="emit('pins')">📌 {{ strings.pinned }}</button>
       <select v-if="isAdmin && ch.membership.channel?.kind !== ChannelKind.DIRECT" :value="ch.membership.channel?.retentionDays ?? 0" :title="strings.keepFor" :aria-label="strings.keepFor" @change="setRetention">
         <option :value="0">{{ strings.keepFor }}: {{ strings.keepDefault }}</option>
         <option v-for="d in [30, 90, 365]" :key="d" :value="d">{{ strings.keepFor }}: {{ strings.keepDays(d) }}</option>
       </select>
-      <button class="icon" :title="strings.pinnedMessages" :aria-label="strings.pinnedMessages" @click="emit('pins')">📌</button>
-      <label class="notify">
-        <span class="sr-only">{{ strings.notifyLevel }}</span>
-        <select :value="ch.membership.notifyLevel || NotifyLevel.ALL" :title="strings.notifyLevel" @change="setLevel">
-          <option :value="NotifyLevel.ALL">{{ strings.notifyAll }}</option>
-          <option :value="NotifyLevel.MENTIONS">{{ strings.notifyMentions }}</option>
-          <option :value="NotifyLevel.NONE">{{ strings.notifyNone }}</option>
-        </select>
-      </label>
-    </header>
+      <select :value="ch.membership.notifyLevel || NotifyLevel.ALL" :title="strings.notifyLevel" :aria-label="strings.notifyLevel" @change="setLevel">
+        <option :value="NotifyLevel.ALL">{{ strings.notifyAll }}</option>
+        <option :value="NotifyLevel.MENTIONS">{{ strings.notifyMentions }}</option>
+        <option :value="NotifyLevel.NONE">{{ strings.notifyNone }}</option>
+      </select>
+    </Teleport>
     <MessageList
       :client="client"
       :channel-id="channelId"

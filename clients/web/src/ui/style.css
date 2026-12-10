@@ -209,8 +209,12 @@ label.button { display: inline-block; border: 1px solid var(--border); backgroun
 .drop-hint { margin: 0 0 0.3rem; color: var(--accent); font-size: 0.85rem; }
 
 /* Search */
-.searchbar { padding: 0.4rem 1rem 0; }
-.searchbar input { max-width: 28rem; }
+/* Top toolbar: search, then the open channel's controls, all one height. */
+.toolbar { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1rem; border-bottom: 1px solid var(--border); }
+.searchbar { flex: 1 1 18rem; max-width: 28rem; }
+.channel-tools { display: flex; gap: 0.5rem; margin-left: auto; }
+.toolbar input, .toolbar select, .toolbar button { height: 2rem; font-size: 0.85rem; padding: 0 0.6rem; width: auto; box-sizing: border-box; }
+.toolbar .searchbar input { width: 100%; }
 .search .hit { display: grid; gap: 0.15rem; width: 100%; text-align: left; border: none; border-bottom: 1px solid var(--border); border-radius: 0; background: none; padding: 0.5rem 1rem; }
 .search .hit:hover { background: var(--bg-alt); }
 .search .snippet { white-space: pre-wrap; overflow-wrap: anywhere; }

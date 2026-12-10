@@ -155,6 +155,16 @@ it posts in.
   (as the user who ran the command) or shows it to them alone, up to five times within 30 minutes.
   The URLs live in server memory, so a restart ends them.
 
+## The default channel
+
+The server keeps one public channel (named by `LITECOM_DEFAULT_CHANNEL`, default `general`) that
+every person belongs to: it is created with the first admin (or an existing channel of that name is
+adopted), everyone is added at start-up and on registration, and `LeaveChannel` on it is refused.
+Its `Channel.is_default` is true. Bots are not added automatically.
+
+New accounts (registrations and bots) are announced with `UserUpdated`, so connected clients can
+name them without reloading the user list.
+
 ## Retention
 
 Admins set `SetRetention` per channel; channels without one use `LITECOM_RETENTION_DAYS` (0, the

@@ -1055,6 +1055,20 @@ func testPinsAndThreads(t *testing.T, s store.Store) {
 	if f := state(a.ID); f.ReadSeq != reply.Seq {
 		t.Fatalf("thread read marker moved backwards: %+v", f)
 	}
+
+	// Opening (reading) a thread is not a decision: replying afterwards still follows it.
+	root2 := mustAppend(t, s, c.ID, a.ID, "second root")
+	if err := s.MarkThreadRead(ctx(t), b.ID, c.ID, root2.Seq, root2.Seq); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.AppendEvent(ctx(t), store.NewEvent{ChannelID: c.ID, AuthorID: b.ID, Kind: 1, ThreadRootSeq: root2.Seq,
+		Change: &store.ChannelChange{Follow: &store.ThreadFollowChange{RootSeq: root2.Seq, Users: []int64{b.ID, a.ID}, Reader: b.ID}}}); err != nil {
+		t.Fatal(err)
+	}
+	follows, _ := s.ThreadFollows(ctx(t), b.ID)
+	if !slices.ContainsFunc(follows, func(f store.ThreadFollow) bool { return f.RootSeq == root2.Seq && f.Following }) {
+		t.Fatalf("reading a thread then replying did not follow it: %+v", follows)
+	}
 }
 
 func testRetention(t *testing.T, s store.Store) {

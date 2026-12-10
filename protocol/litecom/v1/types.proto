@@ -42,6 +42,8 @@ message Channel {
   // Messages older than this many days are removed; 0 means the server default (which may be to
   // keep everything).
   int32 retention_days = 6;
+  // The server's default channel (normally #general): everyone is a member and nobody can leave.
+  bool is_default = 7;
 }
 
 // The current user's view of a channel they belong to.

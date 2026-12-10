@@ -11,6 +11,9 @@
 //	                    expects a TLS-terminating proxy in front (decision 0009)
 //	LITECOM_SMTP_ADDR, LITECOM_SMTP_USERNAME, LITECOM_SMTP_PASSWORD, LITECOM_SMTP_FROM
 //	                    optional relay for invite emails (decision 0010)
+//	LITECOM_DEFAULT_CHANNEL
+//	                    the public channel everyone is in and cannot leave (default general;
+//	                    set it empty for none)
 //	LITECOM_RETENTION_DAYS
 //	                    default message retention in days for channels without their own
 //	                    setting (default 0: keep everything)
@@ -101,7 +104,7 @@ func run(log *slog.Logger, addr, dataDir string) error {
 		return err
 	}
 
-	chatService, err := chat.New(ctx, st, authService, chat.Config{Blobs: blobs, Version: server.Version, Log: log, PublicURL: publicURL, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY"), DefaultRetentionDays: atoiOr(os.Getenv("LITECOM_RETENTION_DAYS"), 0)})
+	chatService, err := chat.New(ctx, st, authService, chat.Config{Blobs: blobs, Version: server.Version, Log: log, PublicURL: publicURL, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY"), DefaultRetentionDays: atoiOr(os.Getenv("LITECOM_RETENTION_DAYS"), 0), DefaultChannel: envOr("LITECOM_DEFAULT_CHANNEL", "general")})
 	if err != nil {
 		return err
 	}
@@ -160,6 +163,14 @@ func healthcheck(addr string) error {
 		return fmt.Errorf("healthz returned %d", res.StatusCode)
 	}
 	return nil
+}
+
+// envOr is the variable's value, or fallback when it is unset (set but empty stays empty).
+func envOr(key, fallback string) string {
+	if v, ok := os.LookupEnv(key); ok {
+		return v
+	}
+	return fallback
 }
 
 func atoiOr(s string, fallback int) int {
