@@ -170,6 +170,18 @@ type ChannelChange struct {
 	Mentions []int64
 }
 
+// Command is an extension slash command registered by an admin.
+type Command struct {
+	ID          int64
+	Name        string
+	URL         string
+	Secret      string
+	Description string
+	Usage       string
+	CreatedBy   int64
+	CreatedAt   time.Time
+}
+
 // Store is the persistence contract. All methods are safe for concurrent use.
 type Store interface {
 	CreateUser(ctx context.Context, u NewUser) (User, error)
@@ -239,6 +251,10 @@ type Store interface {
 	// SetReadMarker moves the user's read marker forward to seq and returns the effective value,
 	// which is never lower than before.
 	SetReadMarker(ctx context.Context, channelID, userID, seq int64) (int64, error)
+
+	CreateCommand(ctx context.Context, c Command) (Command, error)
+	ListCommands(ctx context.Context) ([]Command, error)
+	DeleteCommand(ctx context.Context, id int64) error
 
 	Ping(ctx context.Context) error
 	Close() error

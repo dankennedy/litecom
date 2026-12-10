@@ -55,6 +55,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/invites/lookup", s.lookupInvite)
 	if s.chat != nil {
 		mux.Handle("GET /v1/ws", s.chat)
+		mux.HandleFunc("POST /v1/integrations/commands", s.createCommand)
+		mux.HandleFunc("GET /v1/integrations/commands", s.listCommands)
+		mux.HandleFunc("DELETE /v1/integrations/commands/{id}", s.deleteCommand)
 	}
 	if s.blobs != nil {
 		mux.HandleFunc("POST /v1/users/me/avatar", s.uploadAvatar)

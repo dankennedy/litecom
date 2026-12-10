@@ -222,7 +222,7 @@ func (s *Service) readLoop(ctx context.Context, ws *websocket.Conn, c *conn, u s
 		// Sends over the rate are delayed, not rejected. Rejecting one while accepting the next
 		// would let a client's messages overtake each other when it retries; waiting keeps them
 		// in order and pushes back on a flooding client through TCP.
-		if f.GetSend() != nil {
+		if f.GetSend() != nil || f.GetRunCommand() != nil {
 			if err := limiter.Wait(ctx); err != nil {
 				return
 			}
@@ -271,6 +271,11 @@ func (s *Service) handle(ctx context.Context, c *conn, u store.User, f *litecomv
 		return s.setNotifyLevel(ctx, c, id, u, k.SetNotifyLevel)
 	case *litecomv1.ClientFrame_UpdateProfile:
 		return s.updateProfile(ctx, c, id, u, k.UpdateProfile)
+	case *litecomv1.ClientFrame_RunCommand:
+		return s.runCommand(ctx, c, id, u, k.RunCommand)
+	case *litecomv1.ClientFrame_ListCommands:
+		c.reply(id, &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_CommandList{CommandList: &litecomv1.CommandList{Commands: s.commandList()}}})
+		return nil
 	case *litecomv1.ClientFrame_ListChannels:
 		return s.replyWith(c, id)(s.listChannels(ctx))
 	case *litecomv1.ClientFrame_ListUsers:

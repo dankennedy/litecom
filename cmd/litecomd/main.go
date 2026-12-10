@@ -11,6 +11,8 @@
 //	                    expects a TLS-terminating proxy in front (decision 0009)
 //	LITECOM_SMTP_ADDR, LITECOM_SMTP_USERNAME, LITECOM_SMTP_PASSWORD, LITECOM_SMTP_FROM
 //	                    optional relay for invite emails (decision 0010)
+//	LITECOM_GIPHY_API_KEY
+//	                    enables /giphy (needs internet access)
 //
 // "litecomd healthcheck" probes a running server's /healthz and exits non-zero on failure; the
 // container image uses it because the image has no shell or curl.
@@ -87,7 +89,7 @@ func run(log *slog.Logger, addr, dataDir string) error {
 		return err
 	}
 
-	chatService, err := chat.New(ctx, st, authService, chat.Config{Version: server.Version, Log: log})
+	chatService, err := chat.New(ctx, st, authService, chat.Config{Version: server.Version, Log: log, GiphyAPIKey: os.Getenv("LITECOM_GIPHY_API_KEY")})
 	if err != nil {
 		return err
 	}

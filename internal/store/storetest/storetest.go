@@ -48,6 +48,7 @@ func Run(t *testing.T, open Open) {
 		{"NotifyLevel", testNotifyLevel},
 		{"EventsInThread", testEventsInThread},
 		{"Profiles", testProfiles},
+		{"Commands", testCommands},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -719,6 +720,26 @@ func testProfiles(t *testing.T, s store.Store) {
 	}
 	if _, err := s.SetAvatar(ctx(t), a.ID+100, "x"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("missing user: got %v, want ErrNotFound", err)
+	}
+}
+
+func testCommands(t *testing.T, s store.Store) {
+	a := mustUser(t, s, "alice")
+	c, err := s.CreateCommand(ctx(t), store.Command{Name: "deploy", URL: "https://ci.example/hook", Secret: "s3cret", Description: "Deploy", CreatedBy: a.ID})
+	if err != nil || c.ID == 0 || c.Secret != "s3cret" {
+		t.Fatalf("CreateCommand: %+v, %v", c, err)
+	}
+	if _, err := s.CreateCommand(ctx(t), store.Command{Name: "deploy", URL: "x", Secret: "y", CreatedBy: a.ID}); !errors.Is(err, store.ErrExists) {
+		t.Fatalf("duplicate name: got %v, want ErrExists", err)
+	}
+	if all, err := s.ListCommands(ctx(t)); err != nil || len(all) != 1 || all[0].URL != "https://ci.example/hook" {
+		t.Fatalf("ListCommands: %+v, %v", all, err)
+	}
+	if err := s.DeleteCommand(ctx(t), c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteCommand(ctx(t), c.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("second delete: got %v, want ErrNotFound", err)
 	}
 }
 
