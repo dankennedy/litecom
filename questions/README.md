@@ -20,7 +20,12 @@ section with the date, and any resulting decision goes in `decisions/`.
 
 | # | Question | Blocks | Recommended default |
 |---|---|---|---|
-| Q-23 | Message history retention: keep forever by default, with optional per-channel limits? | phase 4 | Keep forever |
+| Q-60 | Largest upload? | 5b | 25 MB, set with `LITECOM_MAX_UPLOAD_MB` |
+| Q-62 | Who may pin messages? | 5d | Any channel member, as in Slack |
+| Q-63 | Who may create bot accounts? | 5e | Admins |
+| Q-64 | Search: only channels the user belongs to now (not ones they have left)? | 5c | Yes |
+| Q-65 | Per-user file storage quota? | 5b | None; the 25 MB per-file limit only |
+| Q-61 | Message history retention: keep forever by default, with optional per-channel limits? (was Q-23) | 5f | Keep forever |
 | Q-28 | Passkeys: also allow them as the only credential (no password) for an account? | phase 3 | No; every account keeps a password, since passkeys fail without a trusted certificate and domain |
 | Q-30 | Who may create integrations (incoming and outgoing webhooks, extension slash commands)? | phase 2 | Admins only |
 | Q-31 | Avatars: served only to signed-in users? | phase 2 | Yes; the web client fetches them with its session |
