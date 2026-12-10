@@ -166,7 +166,7 @@ Desktop: wrap the web client (Tauri, small footprint) rather than writing a sepa
 |---|---|---|
 | 0 | Protocol spec (`.proto` files in `protocol/`, `buf` lint), Go module skeleton, `Store` interface and conformance suite, SQLite store, Dockerfile, CI | Container starts, health check passes, conformance suite green on SQLite |
 | 1 | Accounts, sessions, channels, DMs, send/edit/delete, sequencing, resume and gap fill, read markers, presence | Two scripted clients exchange messages across forced disconnects with no loss, duplicates or reordering. **Done 2026-12-10** (plan 002 §12) |
-| 2 | Threads, reactions, mentions, markdown, avatars, slash-command framework, incoming and outgoing webhooks | MVP feature table complete at the protocol level **Done 2026-12-10** (plan 003 §11) |
+| 2 | Threads, reactions, mentions, markdown, avatars, slash-command framework, incoming and outgoing webhooks | MVP feature table complete at the protocol level. **Done 2026-12-10** (plan 003 §11) |
 | 3 | Web client (MVP surface) | Team can use it day to day in a browser |
 | 4 | TUI client, PostgreSQL store, v1 features (files, search, bots, pins) | As listed |
 | Later | Desktop wrapper, voice (WebRTC), OIDC | Each gets its own plan |
