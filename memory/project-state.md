@@ -45,9 +45,11 @@ dates.
 
 1. Owner: try passkeys with a real authenticator (needs HTTPS and a domain) and the integrations
    dialog in a browser; neither has been checked by hand.
-2. v1 per [plan 005](../plans/005-v1-features.md): 5a typing/status/also-in-channel (#14) and 5b
-   files (#15) merged 2026-12-11; next 5c search, then 5d pins and thread follow, 5e bots and
-   `response_url`, 5f retention. Mobile, TUI and desktop clients are parked.
+2. **v1 complete** per [plan 005](../plans/005-v1-features.md) (PRs #14 to #19, 2026-12-11):
+   typing, custom status, also-in-channel, files, search, pins, thread follow and unread, bot
+   accounts, `response_url`, retention. Still to check by hand in a browser: uploads, pins and
+   threads panels, bots, retention. Mobile, TUI and desktop clients are parked. Remaining "later"
+   items from plan 001: link previews (need internet), OIDC, voice.
 
 ## Working notes
 

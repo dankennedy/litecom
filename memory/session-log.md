@@ -15,8 +15,11 @@ Distil the session; never paste raw transcripts, credentials or real data.
 - **Process slip, caught:** a chained shell command skipped the 5a commit when `gofmt` failed, and
   a CI pass from `main` was briefly taken as the PR's. Nothing was merged wrongly; now a fail-fast
   ship script checks the PR's own head SHA.
-- **Not checked by hand:** uploads in a real browser.
-- **Next:** 5c search.
+- **Then (same day):** #16 search (FTS5 in the event transaction, backfill, safe query quoting;
+  checked in Chrome), #17 pins and thread follow/unread, #18 bot accounts and `response_url`,
+  #19 retention (in-place expiry through the sequencer). v1 complete.
+- **Not checked by hand:** uploads, pins/threads panels, bots, retention in a real browser.
+- **Next:** owner's choice: browser checks of the above, or the parked clients.
 
 ## 2026-12-10 (late night): Rich editor
 
