@@ -26,7 +26,7 @@ dates.
   - Details and measurements: [plan 002 §12](../plans/002-phase-1-messaging.md).
 - **Measured:** image 13.7 MB, idle memory 5.8 MiB (phase 0); durable append about 5.5 ms on Linux;
   fan-out to 100 members 15 µs.
-- **Decided:** 0001 to 0010; see [decisions/](../decisions/README.md).
+- **Decided:** 0001 to 0011; see [decisions/](../decisions/README.md).
 - **Not yet:** threads, reactions, mentions, slash commands, webhooks, avatars (phase 2); any UI
   (web client is phase 3). The server is usable only through the API or the Go client.
 
@@ -37,9 +37,9 @@ dates.
 
 ## Next
 
-1. Plan 003 for phase 2: threads (Q-20, default Slack-style), reactions, mentions and markdown
-   rules, avatars, the slash-command framework (`/giphy` as an optional extension), incoming and
-   outgoing webhooks with the transactional outbox.
+1. Phase 2 per [plan 003](../plans/003-phase-2-conversation-features.md) (accepted 2026-12-10), in
+   four PRs: 2a threads, reactions, mentions; 2b avatars; 2c slash commands; 2d webhooks. The
+   owner asked to continue in the phase 1 way of working (build, merge each PR after CI).
 2. Phase 3 web client follows; passkeys land with it (decision 0010).
 
 ## Environment notes

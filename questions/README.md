@@ -20,9 +20,11 @@ section with the date, and any resulting decision goes in `decisions/`.
 
 | # | Question | Blocks | Recommended default |
 |---|---|---|---|
-| Q-20 | Threads: Slack-style single-level threads, or Zulip-style topics? | phase 2 | Slack-style |
 | Q-23 | Message history retention: keep forever by default, with optional per-channel limits? | phase 4 | Keep forever |
 | Q-28 | Passkeys: also allow them as the only credential (no password) for an account? | phase 3 | No; every account keeps a password, since passkeys fail without a trusted certificate and domain |
+| Q-30 | Who may create integrations (incoming and outgoing webhooks, extension slash commands)? | phase 2 | Admins only |
+| Q-31 | Avatars: served only to signed-in users? | phase 2 | Yes; the web client fetches them with its session |
+| Q-32 | Outgoing webhooks: how long to keep retrying an unreachable receiver? | phase 2 | 24 hours with backoff, then give up and log |
 | Q-24 | Guest (single-channel) accounts needed? | phase 4 | Not in v1 |
 
 ## Clients
@@ -51,3 +53,4 @@ section with the date, and any resulting decision goes in `decisions/`.
 | Q-25 | One-time setup URL in the logs (2026-12-10) | decision 0010 |
 | Q-26 | 30-day sliding sessions (2026-12-10) | decision 0010 |
 | Q-27 | 16 KiB message text limit (2026-12-10) | plan 002 §2 |
+| Q-20 | Slack-style single-level threads (2026-12-10) | decision 0011 |
