@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package litecom.v1;
+
+import "litecom/v1/types.proto";
+
+// REST bodies for profile images. Signed-in users only.
+//
+// POST /v1/users/me/avatar   raw image body (PNG, JPEG, GIF or WebP, up to 5 MB) -> AvatarResponse
+// DELETE /v1/users/me/avatar reverts to the generated image                       -> AvatarResponse
+// GET /v1/avatars/{user_id}/{64|256}?v={avatar_version}                           -> image/png
+//
+// Every change bumps User.avatar_version and pushes UserUpdated to all connections. A GET with the
+// current version is cacheable forever.
+message AvatarResponse {
+  User user = 1;
+}

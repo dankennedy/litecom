@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/dankennedy/litecom/internal/auth"
+	"github.com/dankennedy/litecom/internal/blob"
 	"github.com/dankennedy/litecom/internal/chat"
 	"github.com/dankennedy/litecom/internal/mail"
 	"github.com/dankennedy/litecom/internal/server"
@@ -91,9 +92,14 @@ func run(log *slog.Logger, addr, dataDir string) error {
 		return err
 	}
 
+	blobs, err := blob.NewDir(filepath.Join(dataDir, "blobs"))
+	if err != nil {
+		return err
+	}
+
 	httpServer := &http.Server{
 		Addr:              addr,
-		Handler:           server.New(st, authService, chatService, log).Handler(),
+		Handler:           server.New(server.Deps{Store: st, Auth: authService, Chat: chatService, Blobs: blobs, Log: log}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	certFile, keyFile := os.Getenv("LITECOM_TLS_CERT"), os.Getenv("LITECOM_TLS_KEY")

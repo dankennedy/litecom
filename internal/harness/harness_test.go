@@ -99,7 +99,7 @@ func (c *cluster) start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	srv := &http.Server{Handler: server.New(st, a, cs, quiet).Handler()}
+	srv := &http.Server{Handler: server.New(server.Deps{Store: st, Auth: a, Chat: cs, Log: quiet}).Handler()}
 	go srv.Serve(ln)
 	c.mu.Lock()
 	c.current = &node{store: st, chat: cs, http: srv}

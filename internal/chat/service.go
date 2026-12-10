@@ -722,6 +722,25 @@ func (s *Service) listUsers(ctx context.Context) (*litecomv1.ServerFrame, error)
 	return &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_UserList{UserList: list}}, nil
 }
 
+// UserUpdated tells every connection about a changed profile or avatar.
+func (s *Service) UserUpdated(u store.User) {
+	s.hub.broadcast(&litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_UserUpdated{UserUpdated: &litecomv1.UserUpdated{User: UserProto(u)}}})
+}
+
+func (s *Service) updateProfile(ctx context.Context, c *conn, requestID uint64, u store.User, req *litecomv1.UpdateProfile) error {
+	name := strings.TrimSpace(req.GetDisplayName())
+	if name == "" || utf8.RuneCountInString(name) > 64 {
+		return apierr.Invalid("display names are 1 to 64 characters")
+	}
+	updated, err := s.store.UpdateDisplayName(ctx, u.ID, name)
+	if err != nil {
+		return storeErr(err)
+	}
+	c.reply(requestID, &litecomv1.ServerFrame{Kind: &litecomv1.ServerFrame_Ok{Ok: &litecomv1.Ok{}}})
+	s.UserUpdated(updated)
+	return nil
+}
+
 // UserProto is the public view of a user; it omits email and credentials.
 func UserProto(u store.User) *litecomv1.User {
 	return &litecomv1.User{Id: u.ID, Username: u.Username, DisplayName: u.DisplayName, Role: litecomv1.UserRole(u.Role), AvatarVersion: u.AvatarVersion}

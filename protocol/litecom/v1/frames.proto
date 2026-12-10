@@ -28,6 +28,7 @@ message ClientFrame {
     SetPresence set_presence = 23;
     FetchThread fetch_thread = 24;
     SetNotifyLevel set_notify_level = 25;
+    UpdateProfile update_profile = 26;
   }
 }
 
@@ -54,6 +55,8 @@ message ServerFrame {
     MembershipRemoved membership_removed = 20;
     ChannelList channel_list = 21;
     UserList user_list = 22;
+    // A user's profile or avatar changed; pushed to every connection.
+    UserUpdated user_updated = 23;
   }
 }
 
@@ -213,6 +216,15 @@ message UserList {
 // Mark the user away (for example when the client is idle) or back online.
 message SetPresence {
   Presence presence = 1;
+}
+
+// Change the sender's display name (1 to 64 characters); the reply is Ok.
+message UpdateProfile {
+  string display_name = 1;
+}
+
+message UserUpdated {
+  User user = 1;
 }
 
 message MembershipRemoved {

@@ -37,7 +37,9 @@ type User struct {
 	PasswordHash  []byte
 	Role          Role
 	AvatarVersion int64
-	CreatedAt     time.Time
+	// AvatarKey is the blob key prefix of an uploaded avatar, or empty for the identicon.
+	AvatarKey string
+	CreatedAt time.Time
 }
 
 type NewUser struct {
@@ -177,6 +179,9 @@ type Store interface {
 	UserByID(ctx context.Context, id int64) (User, error)
 	UserByUsername(ctx context.Context, username string) (User, error)
 	ListUsers(ctx context.Context) ([]User, error)
+	UpdateDisplayName(ctx context.Context, userID int64, name string) (User, error)
+	// SetAvatar records a new avatar (or "" for the identicon) and increments AvatarVersion.
+	SetAvatar(ctx context.Context, userID int64, key string) (User, error)
 
 	CreateSession(ctx context.Context, s Session) error
 	SessionByTokenHash(ctx context.Context, tokenHash []byte) (Session, error)

@@ -156,12 +156,12 @@ func (s *Store) Close() error {
 
 // Users
 
-const userCols = `id, username, display_name, email, password_hash, role, avatar_version, created_unix_ms`
+const userCols = `id, username, display_name, email, password_hash, role, avatar_version, avatar_key, created_unix_ms`
 
 func scanUser(row interface{ Scan(...any) error }) (store.User, error) {
 	var u store.User
 	var created int64
-	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.PasswordHash, &u.Role, &u.AvatarVersion, &created)
+	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.PasswordHash, &u.Role, &u.AvatarVersion, &u.AvatarKey, &created)
 	u.CreatedAt = fromMS(created)
 	return u, err
 }
@@ -195,6 +195,17 @@ func (s *Store) CreateFirstUser(ctx context.Context, n store.NewUser) (store.Use
 		u, err = insertUser(ctx, tx, n)
 		return err
 	})
+	return u, mapErr(err)
+}
+
+func (s *Store) UpdateDisplayName(ctx context.Context, userID int64, name string) (store.User, error) {
+	u, err := scanUser(s.write.QueryRowContext(ctx, `UPDATE users SET display_name = ? WHERE id = ? RETURNING `+userCols, name, userID))
+	return u, mapErr(err)
+}
+
+func (s *Store) SetAvatar(ctx context.Context, userID int64, key string) (store.User, error) {
+	u, err := scanUser(s.write.QueryRowContext(ctx,
+		`UPDATE users SET avatar_key = ?, avatar_version = avatar_version + 1 WHERE id = ? RETURNING `+userCols, key, userID))
 	return u, mapErr(err)
 }
 

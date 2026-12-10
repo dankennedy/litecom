@@ -16,18 +16,20 @@ import (
 
 	litecomv1 "github.com/dankennedy/litecom/gen/litecom/v1"
 	"github.com/dankennedy/litecom/internal/auth"
+	"github.com/dankennedy/litecom/internal/blob"
 	"github.com/dankennedy/litecom/internal/chat"
 	"github.com/dankennedy/litecom/internal/server"
 	"github.com/dankennedy/litecom/internal/store/sqlite"
 )
 
 type env struct {
-	t      *testing.T
-	url    string
-	auth   *auth.Service
-	chat   *chat.Service
-	tokens map[string]string
-	ids    map[string]int64
+	t       *testing.T
+	url     string
+	httpURL string
+	auth    *auth.Service
+	chat    *chat.Service
+	tokens  map[string]string
+	ids     map[string]int64
 }
 
 // newEnv starts a server with an admin "root" and members for each extra name.
@@ -62,8 +64,13 @@ func newEnv(t *testing.T, cfg chat.Config, names ...string) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(server.New(st, a, e.chat, nil).Handler())
+	blobs, err := blob.NewDir(filepath.Join(t.TempDir(), "blobs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(server.New(server.Deps{Store: st, Auth: a, Chat: e.chat, Blobs: blobs}).Handler())
 	e.url = "ws" + strings.TrimPrefix(srv.URL, "http") + "/v1/ws"
+	e.httpURL = srv.URL
 	t.Cleanup(func() {
 		e.chat.Close()
 		srv.Close()

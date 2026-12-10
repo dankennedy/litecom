@@ -34,7 +34,7 @@ func startServer(t *testing.T, cfg chat.Config) (url, token string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(server.New(st, a, cs, nil).Handler())
+	srv := httptest.NewServer(server.New(server.Deps{Store: st, Auth: a, Chat: cs}).Handler())
 	t.Cleanup(func() { cs.Close(); srv.Close(); st.Close() })
 	return "ws" + strings.TrimPrefix(srv.URL, "http") + "/v1/ws", res.Token
 }
