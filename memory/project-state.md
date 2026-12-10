@@ -15,28 +15,32 @@ dates.
 
 ## Where things are
 
-- **Phase 0 merged** to `main` (PR #1, 2026-12-10):
-  - `litecom.v1` protobuf schema and delivery rules (`protocol/`), generated Go in `gen/`.
-  - `store.Store`, the `storetest` conformance suite (15 tests, including concurrent appends and
-    retries) and the SQLite store.
-  - `litecomd` with `/healthz`, `/readyz`, `/version`; distroless image with a health check.
-  - CI workflow (decision 0006); all three jobs (go, protocol, image) passed on PR #1.
-- **Measured:** image 13.7 MB; idle memory 5.8 MiB; durable append about 5.5 ms on Linux in
-  Docker on WSL2 (2.8 ms on Windows), fsync-bound.
-- **Decided:** 0001 Go, 0002 MVP scope, 0003 public repo and MIT, 0004 SQLite default (pure-Go
-  driver, benchmarked), 0005 protobuf, 0006 CI, 0007 footprint and hardware, 0008 resume model, 0009 TLS only,
-  0010 local accounts with setup URL, invites, passwords and passkeys.
-- **Not yet:** any messaging over the wire; there is no WebSocket endpoint or authentication.
+- **Phase 1 complete** (2026-12-10; PRs #2, #3, #4 merged at the owner's instruction), on top of
+  phase 0 (PR #1):
+  - Accounts (decision 0010): setup URL in the logs, invites with optional SMTP email, Argon2id
+    passwords, 30-day sliding sessions, login rate limits; optional built-in TLS.
+  - Realtime: WebSocket gateway, sequencer, channels (public, private, direct), post, edit and
+    delete, resume and gap fill, read markers, presence, paced sends.
+  - `client/` Go client; `internal/harness` fault-injection test (20 clients, connection cuts,
+    lost acks, restarts): every send exactly once, every client log equal to the server's.
+  - Details and measurements: [plan 002 §12](../plans/002-phase-1-messaging.md).
+- **Measured:** image 13.7 MB, idle memory 5.8 MiB (phase 0); durable append about 5.5 ms on Linux;
+  fan-out to 100 members 15 µs.
+- **Decided:** 0001 to 0010; see [decisions/](../decisions/README.md).
+- **Not yet:** threads, reactions, mentions, slash commands, webhooks, avatars (phase 2); any UI
+  (web client is phase 3). The server is usable only through the API or the Go client.
 
 ## Branches
 
-- `main`: phase 0, merged from PR #1 on 2026-12-10 at the owner's request. No open branches.
+- `main` only. Phase PRs merge with merge commits once CI passes; the owner authorised merging
+  the phase 1 PRs on 2026-12-10.
 
 ## Next
 
-1. Phase 1 per [plan 002](../plans/002-phase-1-messaging.md) (accepted 2026-12-10), in three PRs:
-   1a auth and store additions, 1b gateway and sequencer, 1c Go client and fault-injection
-   harness.
+1. Plan 003 for phase 2: threads (Q-20, default Slack-style), reactions, mentions and markdown
+   rules, avatars, the slash-command framework (`/giphy` as an optional extension), incoming and
+   outgoing webhooks with the transactional outbox.
+2. Phase 3 web client follows; passkeys land with it (decision 0010).
 
 ## Environment notes
 

@@ -6,6 +6,23 @@ Distil the session; never paste raw transcripts, credentials or real data.
 
 > New machine: clone, then follow `memory/project-state.md` → "▶ Start here".
 
+## 2026-12-10 (later): Phase 1 built and merged
+
+- **Owner:** "merge the PRs and continue": build phase 1 and merge each PR after CI.
+- **PR #2 (1a):** setup token, invites (email optional), password sign-in, sessions, REST codec,
+  optional TLS. Setup token kept in memory (new each start) rather than in the store.
+- **PR #3 (1b):** gateway, sequencer, hub, channels and DMs, edit/delete rules, resume without a
+  race, read markers, presence, logout closing connections. Membership and channel changes are
+  applied in the same transaction as their event (`store.NewEvent.Change`).
+- **PR #4 (1c):** Go client package, fault-injection harness, fan-out benchmark.
+- **Harness findings (fixed):** a retried edit or delete whose ack was lost failed validation
+  instead of returning its original ack; rate-limit rejections let later sends overtake earlier
+  ones (sends are now paced). Two earlier test-only failures were test bugs, not server bugs.
+- **Checks:** 20/20 harness seeds; all tests clean under `-race` in a Linux container (the Windows
+  machine has no cgo for `-race`); a de-duplication mutation makes the harness fail.
+- **Next:** plan 003 (phase 2).
+- **Environment:** run `-race` via `wsl docker run golang:1.27-alpine` with `build-base`.
+
 ## 2026-12-10: Phase 0 merged, phase 1 planned
 
 - **Owner:** confirmed CI is GitHub Actions (already so, decision 0006); approved merging PR #1
